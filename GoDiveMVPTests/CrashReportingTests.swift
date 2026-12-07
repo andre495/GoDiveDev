@@ -1385,6 +1385,11 @@ struct CrashReportingTests {
         #expect(GoDiveUnitTestHost.isActive())
     }
 
+    @Test func appendCloudKitAccountStatusDiagnostics_doesNotOpenContainerOnUnitTestHost() async {
+        #expect(GoDiveUnitTestHost.isActive())
+        await AppSwiftDataDualStoreFactory.appendCloudKitAccountStatusDiagnostics()
+    }
+
     @Test func appSwiftDataDualStoreFactory_cloudKitOpenPolicy_versionBumpClearsStickyOnce() {
         let suite = "godive.ckPolicyBump.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!

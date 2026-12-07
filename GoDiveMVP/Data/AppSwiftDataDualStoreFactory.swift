@@ -309,7 +309,12 @@ enum AppSwiftDataDualStoreFactory {
     }
 
     /// Appends iCloud account status for the shared container (call after launch; async-safe).
+    ///
+    /// Skipped on the unit-test host. `CKContainer(identifier:)` SIGTRAPs there before
+    /// `accountStatus()` can throw, because the CI simulator build is unsigned and has no
+    /// iCloud entitlement.
     static func appendCloudKitAccountStatusDiagnostics() async {
+        guard !GoDiveUnitTestHost.isActive() else { return }
         guard let root = try? defaultRootDirectory() else { return }
         let container = CKContainer(
             identifier: AppSwiftDataCloudKitCompatibility.iCloudContainerIdentifier
