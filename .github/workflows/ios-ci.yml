@@ -115,7 +115,9 @@ jobs:
     needs: select-tests
     if: needs.select-tests.outputs.run_ios_tests == 'true'
     runs-on: xcode-27
-    timeout-minutes: 45
+    # Build is ~12 minutes. The full GoDiveMVPTests suite keeps running past the
+    # old 45-minute job limit, so xcodebuild was cancelled before it could exit.
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
@@ -212,6 +214,9 @@ jobs:
       - name: Run unit tests
         env:
           TEST_ARGS: ${{ needs.select-tests.outputs.test_args }}
+          # xcodebuild block-buffers when stdout is a pipe. Without this, a
+          # cancelled or long run shows no test names in the Actions log.
+          NSUnbufferedIO: "YES"
         run: |
           set -o pipefail
           echo "Test arguments: $TEST_ARGS"
