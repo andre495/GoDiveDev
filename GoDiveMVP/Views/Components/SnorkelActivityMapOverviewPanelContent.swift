@@ -107,6 +107,7 @@ struct SnorkelActivityMapOverviewPanelContent: View {
                     seedLikeCount: 0,
                     seedCommentCount: 0,
                     authorDisplayName: accountSession.currentProfile?.displayName ?? "A dive buddy",
+                    activityKind: .snorkel,
                     opensCommentsOnAppear: opensCommentsOnAppear,
                     onOpenCommentsOnAppearConsumed: onOpenCommentsOnAppearConsumed,
                     allowsLiking: OwnedActivityMapSocialPresentation.allowsOwnerLiking

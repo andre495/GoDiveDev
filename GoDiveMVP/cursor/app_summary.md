@@ -123,7 +123,7 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 ## Friends and sharing
 
 - **Invites:** QR / **`links.godiveios.com/invite/{token}`**; 24h **`friendInvites`**; mutual **`friendships`**.
-- **Buddy feed:** Firestore **`sharedDives`** projections; Me \| Buddies pager on Logbook; likes, comments, @mentions.
+- **Buddy feed:** Firestore **`sharedDives`** projections; Me \| Buddies pager on Logbook; likes, comments, @mentions. The comments sheet previews likers (“Alex and 3 others liked your dive”) and expands to the full list; on your activity the like icon opens that sheet.
 - **Friend profile:** shared stats, activities, media — read-only; distinct from local **`ViewDiveBuddyDetails`**.
 - **Owner sharing:** Settings master toggle + per-activity **Activity Settings** (activity / media / private notes). New activities default sharing off with optional publish checkpoint banner.
 - **Push:** FCM for invite accepted and buddy activity shared (batched, deduped server-side).
