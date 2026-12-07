@@ -6,6 +6,17 @@ Agents: append summaries and bullets here during work; refresh **`cursor/app_sum
 
 ---
 
+## Keep the unit-test host off private CloudKit
+
+The GoDiveMVP unit-test host crashed with SIGTRAP in CloudKit store setup before any test connected. That launch now opens the on-disk stores local-only. A normal app launch still uses private CloudKit.
+
+### Changes
+
+- Detect the unit-test host via `XCTestConfigurationFilePath`.
+- `AppSwiftDataSchema.makeContainer` skips private CloudKit when that host is active.
+
+---
+
 ## Show who liked an activity in the comments sheet
 
 The comments sheet on a shared dive or snorkel now starts with a likes line such as “Sam and 3 others liked your dive.” Tapping “and 3 others” lists everyone who liked. On your own activity the like icon opens that sheet (keyboard stays down). On a friend’s activity the like number opens it; the OK hand still likes.
