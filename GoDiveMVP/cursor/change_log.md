@@ -16,6 +16,7 @@ The GoDiveMVP unit-test host crashed with SIGTRAP in CloudKit store setup before
 - `AppSwiftDataSchema.makeContainer` skips private CloudKit when that host is active.
 - Launch maintenance does not create a `CKContainer` on that host. `CKContainer(identifier:)` traps in the unsigned CI simulator before `accountStatus()` can fail.
 - iOS CI gives Build & Test 90 minutes. The suite was still running when the 45-minute job limit cancelled it.
+- Unit tests run on one simulator. Parallel Clone 1 lost the instruments connection, then the job sat until the limit. A test that runs longer than 3 minutes fails on its own.
 
 ---
 

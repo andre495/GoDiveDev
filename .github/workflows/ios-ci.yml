@@ -222,13 +222,20 @@ jobs:
           echo "Test arguments: $TEST_ARGS"
 
           # Build xcodebuild command with selective test args
+          # Parallel clones hang this runner: Clone 1 times out connecting to
+          # instruments lockdown, a handful of tests pass, then xcodebuild
+          # sits until the job limit. One simulator, and a per-test cap so a
+          # single stall fails that test instead of the whole job.
           cmd=(xcodebuild test-without-building
             -project GoDiveMVP.xcodeproj
             -scheme GoDiveMVP
             -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.0'
             -derivedDataPath DerivedData
             -resultBundlePath TestResults.xcresult
-            -parallel-testing-enabled YES)
+            -parallel-testing-enabled NO
+            -test-timeouts-enabled YES
+            -default-test-execution-time-allowance 180
+            -maximum-test-execution-time-allowance 300)
 
           # Add test selection args (may be multiple -only-testing flags)
           if [[ -n "$TEST_ARGS" ]]; then
