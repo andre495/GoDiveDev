@@ -123,7 +123,7 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 ## Friends and sharing
 
 - **Invites:** QR / **`links.godiveios.com/invite/{token}`**; 24h **`friendInvites`**; mutual **`friendships`**.
-- **Buddy feed:** Firestore **`sharedDives`** projections; Me \| Buddies pager on Logbook; likes, comments, @mentions.
+- **Buddy feed:** Firestore **`sharedDives`** projections; Me \| Buddies pager on Logbook; likes, comments, @mentions. The comments sheet previews likers (“Alex and 3 others liked your dive”) and expands to the full list; on your activity the like icon opens that sheet.
 - **Friend profile:** shared stats, activities, media — read-only; distinct from local **`ViewDiveBuddyDetails`**.
 - **Owner sharing:** Settings master toggle + per-activity **Activity Settings** (activity / media / private notes). New activities default sharing off with optional publish checkpoint banner.
 - **Push:** FCM for invite accepted and buddy activity shared (batched, deduped server-side).
@@ -136,8 +136,8 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 |--------|---------|
 | **Home** | Featured media carousel (3 daily picks), lifetime stats tiles, top buddies/species leaderboards, notifications bell |
 | **Logbook** | Me: merged dives + snorkels, filters, trip grouping, swipe delete. Buddies: friend feed with social actions |
-| **Dive detail** | Map-first; icon tabs map / tank / media; embedded blue overview sheet; landscape on phone sideways |
-| **Snorkel detail** | Same shell; map / heart-rate / media; map tagging parity (buddies, marine life, tags) |
+| **Dive detail** | Map-first; icon tabs map / tank / media; embedded blue overview sheet; map Marine Life empty state prompts tagging, and the tag sheet browses Field Guide categories with Search-style results; landscape on phone sideways |
+| **Snorkel detail** | Same shell; map / heart-rate / media; map tagging parity (buddies, marine life, tags), including the Field Guide category tag sheet |
 | **Field Guide** | Category hub → subcategory → species detail (about, range, similar, tagged dives/media) |
 | **Explore** | Map or list; My Sites vs All Sites; catalog + user sites; add/edit site sheets with searchable country picker + world-scale map pin start |
 | **Search** | Unified index: dives, snorkels, buddies, sites, species, trips, gear, certs, media grid |
