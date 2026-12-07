@@ -5,7 +5,11 @@ import Foundation
 enum DiveActivityMarineLifeOverviewPresentation: Sendable {
 
     nonisolated static let sectionTitle = "Marine Life"
+    /// Compact summary when a field value has no species (not the map-tab section prompt).
     nonisolated static let emptyValue = "—"
+    /// Map-tab **Marine Life** section when the activity has no species tags.
+    nonisolated static let emptyPlaceholder = "Tap + to tag marine life"
+    nonisolated static let emptyAccessibilityLabel = "Marine life. Tap + to tag marine life"
     nonisolated static let avatarDiameter: CGFloat = 56
 
     /// Fixed RealityKit fit for the circular avatar — every species renders at the same

@@ -2934,6 +2934,94 @@ struct DiveActivityMediaTests {
                 #expect(filtered.count == 1)
                 #expect(filtered[0].marineLifeUUID == "marine-life-grouper")
             }
+            @Test func diveActivityMarineLifeOverviewPresentation_emptyPlaceholder_promptsToTag() {
+                #expect(DiveActivityMarineLifeOverviewPresentation.emptyValue == "—")
+                #expect(
+                    DiveActivityMarineLifeOverviewPresentation.emptyPlaceholder
+                        == "Tap + to tag marine life"
+                )
+                #expect(
+                    DiveActivityMarineLifeOverviewPresentation.emptyAccessibilityLabel
+                        == "Marine life. Tap + to tag marine life"
+                )
+            }
+
+            @Test func activityMarineLifeTagCatalogBrowse_searchRows_useSearchMatchReasons() {
+                let angelfish = MarineLifeCatalogSnapshot(
+                    uuid: "marine-life-french-angelfish",
+                    commonName: "French Angelfish",
+                    scientificName: "Pomacanthus paru",
+                    category: "fishes",
+                    subcategory: "angelfishes",
+                    featureImageURL: "",
+                    minSizeMeters: 0,
+                    maxSizeMeters: 0,
+                    avgDepthMeters: 0,
+                    distinctiveFeatures: "Blue body with yellow scale edges"
+                )
+                let grouper = MarineLifeCatalogSnapshot(
+                    uuid: "marine-life-grouper",
+                    commonName: "Black Grouper",
+                    scientificName: "Mycteroperca bonaci",
+                    category: "fishes",
+                    subcategory: "groupers",
+                    featureImageURL: "",
+                    minSizeMeters: 0,
+                    maxSizeMeters: 0,
+                    avgDepthMeters: 0
+                )
+                let snapshots = [grouper, angelfish]
+                let searchable = FieldGuideSpeciesSearchResultsPresentation.searchableTextByUUID(
+                    for: snapshots
+                )
+
+                let blank = ActivityMarineLifeTagCatalogBrowsePresentation.searchRows(
+                    snapshots: snapshots,
+                    searchableTextByUUID: searchable,
+                    query: "   ",
+                    unitSystem: .metric
+                )
+                #expect(blank.isEmpty)
+
+                let byScience = ActivityMarineLifeTagCatalogBrowsePresentation.searchRows(
+                    snapshots: snapshots,
+                    searchableTextByUUID: searchable,
+                    query: "paru",
+                    unitSystem: .metric
+                )
+                #expect(byScience.count == 1)
+                #expect(byScience[0].marineLifeUUID == angelfish.uuid)
+                #expect(byScience[0].title == "French Angelfish")
+                #expect(byScience[0].subtitle?.contains("Pomacanthus paru") == true)
+                #expect(byScience[0].matchReasons.contains { $0.label == "Scientific name" })
+                #expect(byScience[0].matchReasons.contains { $0.label == "Common name" } == false)
+
+                let byName = ActivityMarineLifeTagCatalogBrowsePresentation.searchRows(
+                    snapshots: snapshots,
+                    searchableTextByUUID: searchable,
+                    query: "grouper",
+                    unitSystem: .metric
+                )
+                #expect(byName.map(\.marineLifeUUID) == [grouper.uuid])
+
+                let hub = FieldGuideCatalogIndex.summaries(for: snapshots)
+                #expect(FieldGuideTaxonomy.categories.count == 7)
+                #expect(hub.count == FieldGuideTaxonomy.categories.count)
+                #expect(hub.contains { $0.categoryID == "fishes" && $0.speciesCount == 2 })
+            }
+
+            @Test func activityMarineLifeTagCatalogBrowse_emptySearchCopy_matchesSearchTab() {
+                #expect(ActivityMarineLifeTagCatalogBrowsePresentation.emptySearchTitle == "No Results")
+                #expect(
+                    ActivityMarineLifeTagCatalogBrowsePresentation.emptySearchMessage(query: "ray")
+                        == "No matches for \"ray\"."
+                )
+                #expect(
+                    ActivityMarineLifeTagCatalogBrowsePresentation.searchPlaceholder
+                        == "Search Marine Life"
+                )
+            }
+
             @Test func diveMarineLifeTagPickerPresentation_rowMarkedTagged_updatesTaggedState() {
                 let row = DiveMarineLifeTagPickerPresentation.RowDisplayData(
                     marineLifeUUID: "marine-life-angelfish",
