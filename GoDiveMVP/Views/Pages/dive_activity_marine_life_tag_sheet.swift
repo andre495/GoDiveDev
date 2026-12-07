@@ -20,20 +20,13 @@ struct DiveActivityMarineLifeTagPickerSheet: View {
         searchableTextByUUID: [:]
     )
     @State private var catalogByUUID: [String: MarineLife] = [:]
-    @State private var allPickerRows: [DiveMarineLifeTagPickerPresentation.RowDisplayData] = []
-    @State private var displayedRows: [DiveMarineLifeTagPickerPresentation.RowDisplayData] = []
     @State private var persistedMarineLifeUUIDs: Set<String> = []
     @State private var pendingMarineLifeUUIDs: Set<String> = []
     @State private var pendingUntagMarineLifeUUIDs: Set<String> = []
     @State private var tagErrorMessage: String?
     @State private var speciesSearchQuery = ""
     @FocusState private var isSpeciesSearchFocused: Bool
-    @State private var rowsRefreshTask: Task<Void, Never>?
     @State private var showsAddSpeciesSheet = false
-
-    private var isFilteringSpecies: Bool {
-        DiveMarineLifeTagPickerPresentation.isFiltering(query: speciesSearchQuery)
-    }
 
     private var effectiveTaggedUUIDs: Set<String> {
         persistedMarineLifeUUIDs
@@ -42,28 +35,23 @@ struct DiveActivityMarineLifeTagPickerSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                pickerContent
-                TaggingSheetBottomSearchChrome(
-                    searchText: $speciesSearchQuery,
-                    isSearchFocused: $isSpeciesSearchFocused,
-                    placeholder: DiveMarineLifeTagPickerPresentation.searchPlaceholder,
-                    searchFieldAccessibilityIdentifier: "DiveActivityMarineLifeTagPicker.SearchField",
-                    cancelAccessibilityIdentifier: "DiveActivityMarineLifeTagPicker.SearchCancel"
-                )
-            }
-            .taggingSheetToolbar(
-                cancelAccessibilityIdentifier: DiveMarineLifeTagPickerPresentation.cancelAccessibilityIdentifier,
-                doneAccessibilityIdentifier: DiveMarineLifeTagPickerPresentation.doneAccessibilityIdentifier,
-                doneTitle: DiveMarineLifeTagPickerPresentation.doneButtonTitle,
-                plusAccessibilityIdentifier: DiveMarineLifeTagPickerPresentation.addSpeciesAccessibilityIdentifier,
-                plusAccessibilityLabel: DiveMarineLifeTagPickerPresentation.addSpeciesAccessibilityLabel,
-                onCancel: discardPendingTagsAndDismiss,
-                onDone: confirmPendingTagsAndDismiss,
-                onPlus: { showsAddSpeciesSheet = true }
-            )
-        }
+        ActivityMarineLifeTagCatalogBrowser(
+            snapshots: catalogCache.snapshots,
+            searchableTextByUUID: catalogCache.searchableTextByUUID,
+            hasLoadedCatalog: hasLoadedCatalog,
+            taggedUUIDs: effectiveTaggedUUIDs,
+            unitSystem: diveDisplayUnitSystem,
+            searchText: $speciesSearchQuery,
+            isSearchFocused: $isSpeciesSearchFocused,
+            rootAccessibilityIdentifier: "DiveActivityMarineLifeTagPicker.Root",
+            accessibilityPrefix: "DiveActivityMarineLifeTagPicker",
+            searchFieldAccessibilityIdentifier: "DiveActivityMarineLifeTagPicker.SearchField",
+            searchCancelAccessibilityIdentifier: "DiveActivityMarineLifeTagPicker.SearchCancel",
+            onToggleSpecies: toggleTag(marineLifeUUID:),
+            onCancel: discardPendingTagsAndDismiss,
+            onDone: confirmPendingTagsAndDismiss,
+            onAddSpecies: { showsAddSpeciesSheet = true }
+        )
         .diveActivityOverviewPanelModalSheetPresentation()
         .sheet(isPresented: $showsAddSpeciesSheet) {
             FieldGuideMarineLifeAddSheet { speciesUUID in
@@ -76,18 +64,9 @@ struct DiveActivityMarineLifeTagPickerSheet: View {
             await loadCatalogIfNeeded()
             reloadTaggedMarineLifeUUIDs()
             syncCatalogCache()
-            refreshDisplayedRows(immediate: true)
         }
         .onChange(of: catalog.count) { _, _ in
             syncCatalogCache()
-            refreshDisplayedRows(immediate: true)
-        }
-        .onChange(of: speciesSearchQuery) { _, _ in
-            refreshDisplayedRows()
-        }
-        .onDisappear {
-            rowsRefreshTask?.cancel()
-            rowsRefreshTask = nil
         }
         .alert("Could not save tag", isPresented: tagErrorPresented) {
             Button("OK", role: .cancel) {}
@@ -95,58 +74,6 @@ struct DiveActivityMarineLifeTagPickerSheet: View {
             Text(tagErrorMessage ?? "Try again.")
         }
         .accessibilityIdentifier("DiveActivityMarineLifeTagPicker.Root")
-    }
-
-    @ViewBuilder
-    private var pickerContent: some View {
-        if !hasLoadedCatalog, catalog.isEmpty {
-            GoDiveRotateLoadingIndicator()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if catalog.isEmpty {
-            ContentUnavailableView(
-                "No species in catalog",
-                systemImage: "fish",
-                description: Text("Tap + to add a species, or wait for the Field Guide catalog to load.")
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if displayedRows.isEmpty, isFilteringSpecies {
-            ContentUnavailableView.search(text: speciesSearchQuery)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            speciesList
-        }
-    }
-
-    private var speciesList: some View {
-        TaggingSheetListChrome {
-            ForEach(Array(displayedRows.enumerated()), id: \.element.id) { index, row in
-                TaggingSheetListRowContainer(showsDivider: index < displayedRows.count - 1) {
-                    TaggingSheetSelectionRow(
-                        title: row.commonName,
-                        subtitle: marineLifeSubtitle(for: row),
-                        isSelected: row.isTagged,
-                        accessibilityValueSelected: "Tagged",
-                        accessibilityValueUnselected: "Not tagged",
-                        onTap: { toggleTag(for: row) },
-                        leading: {
-                            TaggingSheetMarineLifeLeadingArt(
-                                featureImageURL: row.featureImageURL,
-                                featureImageResourceName: row.featureImageResourceName
-                            )
-                        }
-                    )
-                }
-            }
-        }
-        .animation(nil, value: displayedRows.count)
-    }
-
-    private func marineLifeSubtitle(for row: DiveMarineLifeTagPickerPresentation.RowDisplayData) -> String? {
-        let parts = [row.detailLine, row.trailingLabel]
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-        guard !parts.isEmpty else { return nil }
-        return parts.joined(separator: "\n")
     }
 
     private var tagErrorPresented: Binding<Bool> {
@@ -171,58 +98,15 @@ struct DiveActivityMarineLifeTagPickerSheet: View {
         hasLoadedCatalog = true
         syncCatalogCache()
         pendingMarineLifeUUIDs.insert(uuid)
-        rebuildAllPickerRows()
-        markRowTagged(marineLifeUUID: uuid, isTagged: true)
-        refreshDisplayedRows(immediate: true)
+        if let name = catalogByUUID[uuid]?.commonName,
+           !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            speciesSearchQuery = name
+        }
     }
 
     private func syncCatalogCache() {
-        let nextCache = DiveMarineLifeTagPickerPresentation.CatalogCache.make(from: catalog)
-        guard nextCache != catalogCache else {
-            catalogByUUID = Dictionary(uniqueKeysWithValues: catalog.map { ($0.uuid, $0) })
-            return
-        }
-        catalogCache = nextCache
+        catalogCache = DiveMarineLifeTagPickerPresentation.CatalogCache.make(from: catalog)
         catalogByUUID = Dictionary(uniqueKeysWithValues: catalog.map { ($0.uuid, $0) })
-        rebuildAllPickerRows()
-    }
-
-    private func rebuildAllPickerRows() {
-        allPickerRows = DiveMarineLifeTagPickerPresentation.makePickerRows(
-            snapshots: catalogCache.snapshots,
-            taggedUUIDs: effectiveTaggedUUIDs,
-            unitSystem: diveDisplayUnitSystem
-        )
-    }
-
-    private func refreshDisplayedRows(immediate: Bool = false) {
-        rowsRefreshTask?.cancel()
-        let query = speciesSearchQuery
-        let rows = allPickerRows
-        let snapshots = catalogCache.snapshots
-        let searchableTextByUUID = catalogCache.searchableTextByUUID
-        let debounceNanoseconds = immediate
-            ? UInt64(0)
-            : DiveMarineLifeTagPickerPresentation.searchDebounceNanoseconds
-
-        rowsRefreshTask = Task {
-            if debounceNanoseconds > 0 {
-                try? await Task.sleep(nanoseconds: debounceNanoseconds)
-            }
-            guard !Task.isCancelled else { return }
-
-            let filteredRows = await Task.detached {
-                DiveMarineLifeTagPickerPresentation.filteredPickerRows(
-                    allRows: rows,
-                    snapshots: snapshots,
-                    searchableTextByUUID: searchableTextByUUID,
-                    query: query
-                )
-            }.value
-
-            guard !Task.isCancelled else { return }
-            displayedRows = filteredRows
-        }
     }
 
     private func reloadTaggedMarineLifeUUIDs() {
@@ -241,22 +125,20 @@ struct DiveActivityMarineLifeTagPickerSheet: View {
         dive.marineLifeSightings
     }
 
-    private func toggleTag(for row: DiveMarineLifeTagPickerPresentation.RowDisplayData) {
-        let uuid = row.marineLifeUUID
+    private func toggleTag(marineLifeUUID: String) {
+        let uuid = marineLifeUUID
         if effectiveTaggedUUIDs.contains(uuid) {
             if pendingMarineLifeUUIDs.contains(uuid) {
                 pendingMarineLifeUUIDs.remove(uuid)
             } else {
                 pendingUntagMarineLifeUUIDs.insert(uuid)
             }
-            markRowTagged(marineLifeUUID: uuid, isTagged: false)
         } else {
             if pendingUntagMarineLifeUUIDs.contains(uuid) {
                 pendingUntagMarineLifeUUIDs.remove(uuid)
             } else {
                 pendingMarineLifeUUIDs.insert(uuid)
             }
-            markRowTagged(marineLifeUUID: uuid, isTagged: true)
         }
     }
 
@@ -269,21 +151,6 @@ struct DiveActivityMarineLifeTagPickerSheet: View {
     private func confirmPendingTagsAndDismiss() {
         if commitPendingTags() {
             dismiss()
-        }
-    }
-
-    private func markRowTagged(marineLifeUUID: String, isTagged: Bool) {
-        if let index = allPickerRows.firstIndex(where: { $0.marineLifeUUID == marineLifeUUID }) {
-            allPickerRows[index] = DiveMarineLifeTagPickerPresentation.rowMarkedTagged(
-                allPickerRows[index],
-                isTagged: isTagged
-            )
-        }
-        if let index = displayedRows.firstIndex(where: { $0.marineLifeUUID == marineLifeUUID }) {
-            displayedRows[index] = DiveMarineLifeTagPickerPresentation.rowMarkedTagged(
-                displayedRows[index],
-                isTagged: isTagged
-            )
         }
     }
 

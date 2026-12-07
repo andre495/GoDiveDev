@@ -74,6 +74,160 @@ struct GoDiveFriendsMiscTests {
                 #expect(GoDiveSharedActivityLikeSync.sanitizedLikeDisplayName("   ") == "A dive buddy")
                 let long = String(repeating: "a", count: 100)
                 #expect(GoDiveSharedActivityLikeSync.sanitizedLikeDisplayName(long).count == 80)
+                #expect(
+                    GoDiveSharedActivityLikeSync.likesCollectionPath(
+                        ownerUID: "owner",
+                        activityID: "act"
+                    ) == "users/owner/sharedDives/act/likes"
+                )
+            }
+            @Test func sharedActivityLike_parseAndLikesPreviewCopy() {
+                let created = Date(timeIntervalSince1970: 1_700_000_000)
+                let parsed = GoDiveSharedActivityLikeSync.parseLike(
+                    id: " liker-1 ",
+                    data: [
+                        "displayName": "  Sam  ",
+                        "createdAt": created,
+                    ]
+                )
+                #expect(parsed?.id == "liker-1")
+                #expect(parsed?.displayName == "Sam")
+                #expect(parsed?.createdAt == created)
+                #expect(
+                    GoDiveSharedActivityLikeSync.parseLike(
+                        id: "   ",
+                        data: ["displayName": "Sam"]
+                    ) == nil
+                )
+                #expect(
+                    GoDiveSharedActivityLikeSync.parseLike(
+                        id: "liker-2",
+                        data: ["displayName": "   "]
+                    )?.displayName == "A dive buddy"
+                )
+
+                let sam = GoDiveSharedActivityLikeSync.Like(
+                    id: "sam",
+                    displayName: "Sam",
+                    createdAt: Date(timeIntervalSince1970: 400)
+                )
+                let jo = GoDiveSharedActivityLikeSync.Like(
+                    id: "jo",
+                    displayName: "Jo",
+                    createdAt: Date(timeIntervalSince1970: 300)
+                )
+                let pat = GoDiveSharedActivityLikeSync.Like(
+                    id: "pat",
+                    displayName: "Pat",
+                    createdAt: Date(timeIntervalSince1970: 200)
+                )
+                let kai = GoDiveSharedActivityLikeSync.Like(
+                    id: "kai",
+                    displayName: "Kai",
+                    createdAt: Date(timeIntervalSince1970: 100)
+                )
+                let undated = GoDiveSharedActivityLikeSync.Like(
+                    id: "zed",
+                    displayName: "Zed",
+                    createdAt: nil
+                )
+
+                let ordered = BuddyActivityLikesPresentation.sortedForDisplay([
+                    undated, kai, sam, pat, jo,
+                ])
+                #expect(ordered.map(\.id) == ["sam", "jo", "pat", "kai", "zed"])
+
+                let ownerDive = BuddyActivityLikesPresentation.preview(
+                    likes: [sam, jo, pat, kai],
+                    activityKind: .scubaDive,
+                    viewerIsOwner: true,
+                    currentUserUID: nil
+                )
+                #expect(ownerDive?.highlightedName == "Sam")
+                #expect(ownerDive?.othersPhrase == "and 3 others")
+                #expect(ownerDive?.trailingPhrase == "liked your dive")
+                #expect(ownerDive?.fullText == "Sam and 3 others liked your dive")
+                #expect(ownerDive?.expandsToFullList == true)
+
+                let oneOther = BuddyActivityLikesPresentation.preview(
+                    likes: [sam, jo],
+                    activityKind: .snorkel,
+                    viewerIsOwner: true,
+                    currentUserUID: "someone-else"
+                )
+                #expect(oneOther?.othersPhrase == "and 1 other")
+                #expect(oneOther?.fullText == "Sam and 1 other liked your snorkel")
+
+                let onlySam = BuddyActivityLikesPresentation.preview(
+                    likes: [sam],
+                    activityKind: .scubaDive,
+                    viewerIsOwner: false,
+                    currentUserUID: nil
+                )
+                #expect(onlySam?.othersPhrase == nil)
+                #expect(onlySam?.expandsToFullList == false)
+                #expect(onlySam?.fullText == "Sam liked this dive")
+
+                let youLiked = BuddyActivityLikesPresentation.preview(
+                    likes: [
+                        GoDiveSharedActivityLikeSync.Like(
+                            id: "me",
+                            displayName: "Alex",
+                            createdAt: Date(timeIntervalSince1970: 900)
+                        ),
+                        sam,
+                        jo,
+                        pat,
+                    ],
+                    activityKind: .snorkel,
+                    viewerIsOwner: false,
+                    currentUserUID: "  me  "
+                )
+                #expect(youLiked?.highlightedName == "You")
+                #expect(youLiked?.fullText == "You and 3 others liked this snorkel")
+
+                #expect(
+                    BuddyActivityLikesPresentation.preview(
+                        likes: [],
+                        activityKind: .scubaDive,
+                        viewerIsOwner: true,
+                        currentUserUID: nil
+                    ) == nil
+                )
+
+                #expect(
+                    BuddyActivityLikeControlPresentation.glyphOpensLikesSheet(
+                        canToggleLike: false,
+                        canOpenLikes: true
+                    )
+                )
+                #expect(
+                    !BuddyActivityLikeControlPresentation.glyphOpensLikesSheet(
+                        canToggleLike: true,
+                        canOpenLikes: true
+                    )
+                )
+                #expect(
+                    BuddyActivityLikeControlPresentation.countOpensLikesSheet(
+                        canToggleLike: true,
+                        canOpenLikes: true,
+                        showsCount: true
+                    )
+                )
+                #expect(
+                    !BuddyActivityLikeControlPresentation.countOpensLikesSheet(
+                        canToggleLike: true,
+                        canOpenLikes: true,
+                        showsCount: false
+                    )
+                )
+                #expect(
+                    !BuddyActivityLikeControlPresentation.countOpensLikesSheet(
+                        canToggleLike: false,
+                        canOpenLikes: true,
+                        showsCount: true
+                    )
+                )
             }
             @Test func sharedActivityComment_sanitizeAndParseHelpers() {
                 #expect(

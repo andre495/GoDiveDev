@@ -156,6 +156,8 @@ struct LogbookBuddyFeedPostHeaderView: View {
 }
 
 /// Like + comment controls for a Buddy Feed post (optimistic UI; parent persists to Firestore).
+/// Feed posts pass `onToggleLike` only. Activity detail also passes `onOpenLikes`: the glyph
+/// opens the comments sheet when liking is disabled, and the tally opens it when liking stays.
 struct LogbookBuddyFeedPostActionBar: View {
     let isLiked: Bool
     let likeCount: Int
@@ -165,38 +167,37 @@ struct LogbookBuddyFeedPostActionBar: View {
     var appliesContentPadding: Bool = true
     var iconSize: CGFloat = LogbookBuddyFeedTileLayout.actionBarIconSize
     var onToggleLike: (() -> Void)? = nil
+    var onOpenLikes: (() -> Void)? = nil
     var onOpenComments: (() -> Void)? = nil
+
+    private var canToggleLike: Bool { onToggleLike != nil }
+    private var canOpenLikes: Bool { onOpenLikes != nil }
+
+    private var likeCountLabelText: String? {
+        LogbookBuddyFeedPresentation.likeCountLabel(
+            count: likeCount,
+            isLikedByCurrentUser: isLiked
+        )
+    }
+
+    private var glyphOpensLikes: Bool {
+        BuddyActivityLikeControlPresentation.glyphOpensLikesSheet(
+            canToggleLike: canToggleLike,
+            canOpenLikes: canOpenLikes
+        )
+    }
+
+    private var countOpensLikes: Bool {
+        BuddyActivityLikeControlPresentation.countOpensLikesSheet(
+            canToggleLike: canToggleLike,
+            canOpenLikes: canOpenLikes,
+            showsCount: likeCountLabelText != nil
+        )
+    }
 
     var body: some View {
         HStack(spacing: AppTheme.Spacing.md) {
-            Button {
-                guard onToggleLike != nil else { return }
-                withAnimation(.spring(response: 0.28, dampingFraction: 0.55)) {
-                    onToggleLike?()
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    BuddyFeedOkayHandIcon(isLiked: isLiked, size: iconSize)
-
-                    if let tally = LogbookBuddyFeedPresentation.likeCountLabel(
-                        count: likeCount,
-                        isLikedByCurrentUser: isLiked
-                    ) {
-                        Text(tally)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(
-                                isLiked
-                                    ? AppTheme.Colors.accent
-                                    : AppTheme.Colors.secondaryText
-                            )
-                            .contentTransition(.numericText())
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(likeAccessibilityLabel)
-            }
-            .buttonStyle(.plain)
-            .disabled(onToggleLike == nil)
+            likeCluster
 
             if showsCommentControl {
                 Button {
@@ -229,7 +230,88 @@ struct LogbookBuddyFeedPostActionBar: View {
         .padding(.bottom, appliesContentPadding ? LogbookBuddyFeedTileLayout.contentPadding : 0)
     }
 
-    private var likeAccessibilityLabel: String {
+    @ViewBuilder
+    private var likeCluster: some View {
+        if countOpensLikes {
+            HStack(spacing: 6) {
+                likeGlyphButton
+                likeCountButton
+            }
+        } else {
+            Button(action: likeGlyphAction) {
+                HStack(spacing: 6) {
+                    likeGlyph
+                    if let tally = likeCountLabelText {
+                        likeCountText(tally)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(combinedLikeAccessibilityLabel)
+            }
+            .buttonStyle(.plain)
+            .disabled(!canToggleLike && !glyphOpensLikes)
+            .modifier(BuddyActivityOpenLikesHint(enabled: glyphOpensLikes))
+            .accessibilityIdentifier(
+                glyphOpensLikes
+                    ? "FriendSharedActivity.OpenLikes"
+                    : "FriendSharedActivity.LikeButton"
+            )
+        }
+    }
+
+    private var likeGlyphButton: some View {
+        Button(action: likeGlyphAction) {
+            likeGlyph
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(LogbookBuddyFeedPresentation.likeAccessibilityLabel(isLiked: isLiked))
+        .accessibilityIdentifier("FriendSharedActivity.LikeButton")
+    }
+
+    private var likeCountButton: some View {
+        Button {
+            onOpenLikes?()
+        } label: {
+            likeCountText(likeCountLabelText ?? "")
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(likeCountAccessibilityLabel)
+        .accessibilityHint(BuddyActivityLikesPresentation.showLikesAccessibilityHint)
+        .accessibilityIdentifier("FriendSharedActivity.OpenLikes")
+    }
+
+    private var likeGlyph: some View {
+        BuddyFeedOkayHandIcon(isLiked: isLiked, size: iconSize)
+    }
+
+    private func likeCountText(_ tally: String) -> some View {
+        Text(tally)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(
+                isLiked
+                    ? AppTheme.Colors.accent
+                    : AppTheme.Colors.secondaryText
+            )
+            .contentTransition(.numericText())
+    }
+
+    private func likeGlyphAction() {
+        if glyphOpensLikes {
+            onOpenLikes?()
+            return
+        }
+        guard canToggleLike else { return }
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.55)) {
+            onToggleLike?()
+        }
+    }
+
+    private var combinedLikeAccessibilityLabel: String {
+        if glyphOpensLikes {
+            return likeCountAccessibilityLabel
+        }
         let action = LogbookBuddyFeedPresentation.likeAccessibilityLabel(isLiked: isLiked)
         if likeCount > 0 {
             return "\(action), \(likeCount) likes"
@@ -237,11 +319,31 @@ struct LogbookBuddyFeedPostActionBar: View {
         return action
     }
 
+    private var likeCountAccessibilityLabel: String {
+        if likeCount > 0 {
+            return "\(likeCount) likes"
+        }
+        return "Likes"
+    }
+
     private var commentAccessibilityLabel: String {
         if commentCount > 0 {
             return "\(LogbookBuddyFeedPresentation.commentAccessibilityLabel), \(commentCount)"
         }
         return LogbookBuddyFeedPresentation.commentAccessibilityLabel
+    }
+}
+
+/// Adds the likes-sheet hint only when the like glyph opens that sheet.
+private struct BuddyActivityOpenLikesHint: ViewModifier {
+    var enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.accessibilityHint(BuddyActivityLikesPresentation.showLikesAccessibilityHint)
+        } else {
+            content
+        }
     }
 }
 
