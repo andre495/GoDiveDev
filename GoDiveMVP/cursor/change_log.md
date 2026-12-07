@@ -45,6 +45,19 @@ Fixes #68.
 
 ---
 
+## Show who liked an activity in the comments sheet
+
+The comments sheet on a shared dive or snorkel now starts with a likes line such as “Sam and 3 others liked your dive.” Tapping “and 3 others” lists everyone who liked. On your own activity the like icon opens that sheet (keyboard stays down). On a friend’s activity the like number opens it; the OK hand still likes.
+
+### Changes
+
+- Comments sheet loads `sharedDives/…/likes` and shows a one-line preview (newest liker, then “and N others,” then “liked your/this dive/snorkel”).
+- “and N others” expands an inline list of likers (avatar + name). One like has no expandable phrase.
+- Owned-activity like icon opens the comments sheet without focusing the compose field. On a friend’s activity the like number opens that sheet; the OK hand still likes or unlikes.
+- Dive vs snorkel copy follows the activity kind.
+
+---
+
 ## Add loading screen for returning account sync
 
 When a user signs back in to an existing account (Sign in with Apple), a loading screen now appears while their data syncs, instead of showing an empty Home screen.

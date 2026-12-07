@@ -18,6 +18,7 @@ struct BuddyActivityCommentsSheet: View {
     let ownerUID: String
     let activityID: String
     var authorDisplayName: String
+    var activityKind: FriendSharedActivityKind = .scubaDive
     /// Focus the bottom compose field when the sheet appears (detail “Add a comment…” entry).
     var activatesKeyboard: Bool = false
     /// Seed from Buddy Feed (friend graph + Profile photo); refreshed on appear.
@@ -27,6 +28,8 @@ struct BuddyActivityCommentsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AccountSession.self) private var accountSession
     @State private var comments: [GoDiveSharedActivityCommentSync.Comment] = []
+    @State private var likes: [GoDiveSharedActivityLikeSync.Like] = []
+    @State private var showsAllLikes = false
     @State private var isLoading = true
     @State private var draftText = ""
     @State private var isSending = false
@@ -38,6 +41,7 @@ struct BuddyActivityCommentsSheet: View {
         ownerUID: String,
         activityID: String,
         authorDisplayName: String,
+        activityKind: FriendSharedActivityKind = .scubaDive,
         activatesKeyboard: Bool = false,
         avatarLookup: BuddyFeedAvatarLookup = .empty,
         onCommentCountChanged: ((Int) -> Void)? = nil
@@ -45,6 +49,7 @@ struct BuddyActivityCommentsSheet: View {
         self.ownerUID = ownerUID
         self.activityID = activityID
         self.authorDisplayName = authorDisplayName
+        self.activityKind = activityKind
         self.activatesKeyboard = activatesKeyboard
         self.avatarLookup = avatarLookup
         self.onCommentCountChanged = onCommentCountChanged
@@ -55,6 +60,11 @@ struct BuddyActivityCommentsSheet: View {
         NavigationStack {
             BuddyActivityCommentThreadContent(
                 comments: comments,
+                likes: likes,
+                showsAllLikes: $showsAllLikes,
+                activityKind: activityKind,
+                viewerIsOwner: viewerIsOwner,
+                currentUserUID: currentUserUID,
                 isLoading: isLoading,
                 draftText: $draftText,
                 isSending: isSending,
@@ -75,12 +85,20 @@ struct BuddyActivityCommentsSheet: View {
                         accessibilityIdentifier: "BuddyActivityCommentsSheet.Close"
                     )
                 }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        isComposeFocused = false
+                    }
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(AppTheme.Colors.tabSelected)
+                }
             }
         }
         .diveActivityOverviewPanelModalSheetPresentation()
         .task(id: "\(ownerUID)_\(activityID)_\(activatesKeyboard)") {
             await refreshAvatarLookup()
-            await loadComments()
+            await loadThread()
             await activateKeyboardIfNeeded()
         }
         .accessibilityIdentifier("BuddyActivityCommentsSheet.Root")
@@ -115,14 +133,31 @@ struct BuddyActivityCommentsSheet: View {
         isComposeFocused = true
     }
 
+    private var currentUserUID: String? {
+        let uid = GoDiveFirebaseAuthSession.currentFirebaseUID()?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return uid.isEmpty ? nil : uid
+    }
+
+    private var viewerIsOwner: Bool {
+        guard let currentUserUID else { return false }
+        return currentUserUID == ownerUID.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     @MainActor
-    private func loadComments() async {
+    private func loadThread() async {
         isLoading = true
         defer { isLoading = false }
-        comments = await GoDiveSharedActivityCommentSync.fetchComments(
+        async let loadedComments = GoDiveSharedActivityCommentSync.fetchComments(
             ownerUID: ownerUID,
             activityID: activityID
         )
+        async let loadedLikes = GoDiveSharedActivityLikeSync.fetchLikes(
+            ownerUID: ownerUID,
+            activityID: activityID
+        )
+        comments = await loadedComments
+        likes = await loadedLikes
         onCommentCountChanged?(comments.count)
     }
 
@@ -158,6 +193,11 @@ struct BuddyActivityCommentsSheet: View {
 /// Inline or sheet comment list + pinned compose row.
 struct BuddyActivityCommentThreadContent: View {
     let comments: [GoDiveSharedActivityCommentSync.Comment]
+    var likes: [GoDiveSharedActivityLikeSync.Like] = []
+    @Binding var showsAllLikes: Bool
+    var activityKind: FriendSharedActivityKind = .scubaDive
+    var viewerIsOwner: Bool = false
+    var currentUserUID: String? = nil
     var isLoading: Bool = false
     @Binding var draftText: String
     var isSending: Bool = false
@@ -165,6 +205,15 @@ struct BuddyActivityCommentThreadContent: View {
     var avatarLookup: BuddyFeedAvatarLookup = .empty
     var mentionFriends: [GoDiveFriendGraphService.FriendEdge] = []
     var onSend: () -> Void
+
+    private var likesPreview: BuddyActivityLikesPresentation.Preview? {
+        BuddyActivityLikesPresentation.preview(
+            likes: likes,
+            activityKind: activityKind,
+            viewerIsOwner: viewerIsOwner,
+            currentUserUID: currentUserUID
+        )
+    }
 
     private var activeMention: GoDiveMentionPresentation.ActiveMention? {
         GoDiveMentionPresentation.activeMention(
@@ -185,10 +234,10 @@ struct BuddyActivityCommentThreadContent: View {
     var body: some View {
         VStack(spacing: 0) {
             Group {
-                if isLoading, comments.isEmpty {
+                if isLoading, comments.isEmpty, likes.isEmpty {
                     GoDiveRotateLoadingIndicator()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if comments.isEmpty {
+                } else if comments.isEmpty, likesPreview == nil {
                     Text("No comments yet")
                         .font(.subheadline)
                         .foregroundStyle(AppTheme.Colors.secondaryText)
@@ -196,12 +245,30 @@ struct BuddyActivityCommentThreadContent: View {
                 } else {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
-                            ForEach(comments) { comment in
-                                BuddyActivityCommentRow(
-                                    comment: comment,
-                                    avatarLookup: avatarLookup,
-                                    mentionDisplayNames: mentionFriends.map(\.displayName)
+                            if let likesPreview {
+                                BuddyActivityLikesHeader(
+                                    preview: likesPreview,
+                                    likes: likes,
+                                    showsAllLikes: $showsAllLikes,
+                                    avatarLookup: avatarLookup
                                 )
+                                Divider()
+                                    .overlay(AppTheme.Colors.tabUnselected.opacity(0.18))
+                            }
+
+                            if comments.isEmpty {
+                                Text("No comments yet")
+                                    .font(.subheadline)
+                                    .foregroundStyle(AppTheme.Colors.secondaryText)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            } else {
+                                ForEach(comments) { comment in
+                                    BuddyActivityCommentRow(
+                                        comment: comment,
+                                        avatarLookup: avatarLookup,
+                                        mentionDisplayNames: mentionFriends.map(\.displayName)
+                                    )
+                                }
                             }
                         }
                         .padding(.horizontal, AppTheme.Spacing.lg)
@@ -335,6 +402,133 @@ struct BuddyActivityCommentRow: View {
     }
 }
 
+/// “Alex and 3 others liked your dive” plus the expanded liker list.
+private struct BuddyActivityLikesHeader: View {
+    let preview: BuddyActivityLikesPresentation.Preview
+    let likes: [GoDiveSharedActivityLikeSync.Like]
+    @Binding var showsAllLikes: Bool
+    var avatarLookup: BuddyFeedAvatarLookup = .empty
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
+            previewLabel
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(preview.fullText)
+                .accessibilityIdentifier("BuddyActivityLikes.Preview")
+                .modifier(BuddyActivityLikesExpandAccessibility(
+                    enabled: preview.expandsToFullList,
+                    showsAllLikes: showsAllLikes,
+                    toggle: toggleExpanded
+                ))
+
+            if showsAllLikes, preview.expandsToFullList {
+                VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
+                    ForEach(BuddyActivityLikesPresentation.sortedForDisplay(likes)) { like in
+                        BuddyActivityLikeRow(like: like, avatarLookup: avatarLookup)
+                    }
+                }
+                .accessibilityIdentifier("BuddyActivityLikes.List")
+            }
+        }
+    }
+
+    private var previewLabel: some View {
+        Text(attributedPreview)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .environment(\.openURL, OpenURLAction { url in
+                guard url == BuddyActivityLikesPresentation.expandLikesLink else {
+                    return .systemAction
+                }
+                toggleExpanded()
+                return .handled
+            })
+    }
+
+    private var attributedPreview: AttributedString {
+        var name = AttributedString(preview.highlightedName)
+        name.font = .subheadline.weight(.semibold)
+        name.foregroundColor = AppTheme.Colors.textPrimary
+
+        var sentence = name
+        if let othersPhrase = preview.othersPhrase {
+            var others = AttributedString(" \(othersPhrase)")
+            others.font = .subheadline.weight(.semibold)
+            others.foregroundColor = AppTheme.Colors.accent
+            others.link = BuddyActivityLikesPresentation.expandLikesLink
+            sentence.append(others)
+        }
+
+        var trailing = AttributedString(" \(preview.trailingPhrase)")
+        trailing.font = .subheadline
+        trailing.foregroundColor = AppTheme.Colors.secondaryText
+        sentence.append(trailing)
+        return sentence
+    }
+
+    private func toggleExpanded() {
+        guard preview.expandsToFullList else { return }
+        withAnimation(.easeInOut(duration: 0.2)) {
+            showsAllLikes.toggle()
+        }
+    }
+}
+
+/// VoiceOver expand/collapse for the likes summary. Sighted taps use the “and N others” link.
+private struct BuddyActivityLikesExpandAccessibility: ViewModifier {
+    var enabled: Bool
+    var showsAllLikes: Bool
+    var toggle: () -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint(
+                    showsAllLikes
+                        ? BuddyActivityLikesPresentation.collapseLikesAccessibilityHint
+                        : BuddyActivityLikesPresentation.expandLikesAccessibilityHint
+                )
+                .accessibilityAction(.default) {
+                    toggle()
+                }
+        } else {
+            content
+        }
+    }
+}
+
+/// One person in the expanded likes list.
+private struct BuddyActivityLikeRow: View {
+    let like: GoDiveSharedActivityLikeSync.Like
+    var avatarLookup: BuddyFeedAvatarLookup = .empty
+
+    var body: some View {
+        let resolved = BuddyFeedAvatarPresentation.resolve(
+            firebaseUID: like.id,
+            lookup: avatarLookup
+        )
+        return HStack(alignment: .center, spacing: AppTheme.Spacing.sm) {
+            FriendSharedMapOwnerAvatarView(
+                displayName: like.displayName,
+                photoURL: resolved.photoURL,
+                diameter: 32,
+                showsGoDiveUserPin: true,
+                localProfilePhoto: resolved.localProfilePhoto
+            )
+
+            Text(like.displayName)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppTheme.Colors.textPrimary)
+                .lineLimit(1)
+
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(like.displayName)
+    }
+}
+
 /// Shared copy / timing for comment sheet + detail compose entry.
 enum BuddyActivityCommentsPresentation: Sendable {
     nonisolated static let composePlaceholder = "Add a comment…"
@@ -355,13 +549,16 @@ enum BuddyActivityCommentsPresentation: Sendable {
 
 /// Map-panel social block (large detent): like + comment icons, then a compose prompt.
 /// Sits above notes / marine life / buddies. Comment icon opens the thread (keyboard off);
-/// the prompt opens it focused. Also used on **owned** shared activities (like disabled).
+/// the prompt opens it focused. The like icon opens that same thread when you cannot like
+/// (your own activity), with the keyboard down so the likes line stays visible. On a friend’s
+/// activity the OK hand still likes, and the like number opens the thread.
 struct FriendSharedActivityMapSocialSection: View {
     let ownerUID: String
     let activityID: String
     let seedLikeCount: Int
     let seedCommentCount: Int
     let authorDisplayName: String
+    var activityKind: FriendSharedActivityKind = .scubaDive
     /// When true (Buddy Feed comment icon → detail), present the thread once after appear.
     var opensCommentsOnAppear: Bool = false
     /// Cleared on the parent so leaving/returning to Map does not re-present the sheet.
@@ -385,6 +582,7 @@ struct FriendSharedActivityMapSocialSection: View {
         seedLikeCount: Int,
         seedCommentCount: Int,
         authorDisplayName: String,
+        activityKind: FriendSharedActivityKind = .scubaDive,
         opensCommentsOnAppear: Bool = false,
         onOpenCommentsOnAppearConsumed: (() -> Void)? = nil,
         allowsLiking: Bool = true,
@@ -395,6 +593,7 @@ struct FriendSharedActivityMapSocialSection: View {
         self.seedLikeCount = seedLikeCount
         self.seedCommentCount = seedCommentCount
         self.authorDisplayName = authorDisplayName
+        self.activityKind = activityKind
         self.opensCommentsOnAppear = opensCommentsOnAppear
         self.onOpenCommentsOnAppearConsumed = onOpenCommentsOnAppearConsumed
         self.allowsLiking = allowsLiking
@@ -414,6 +613,10 @@ struct FriendSharedActivityMapSocialSection: View {
                 appliesContentPadding: false,
                 iconSize: LogbookBuddyFeedTileLayout.detailActionBarIconSize,
                 onToggleLike: allowsLiking ? { toggleLike() } : nil,
+                onOpenLikes: {
+                    // Keyboard stays down so the likes preview is visible. Compose focuses from “Add a comment…”.
+                    presentComments(activatesKeyboard: false)
+                },
                 onOpenComments: {
                     presentComments(activatesKeyboard: false)
                 }
@@ -445,6 +648,7 @@ struct FriendSharedActivityMapSocialSection: View {
                 ownerUID: target.ownerUID,
                 activityID: target.activityID,
                 authorDisplayName: authorDisplayName,
+                activityKind: activityKind,
                 activatesKeyboard: target.activatesKeyboard,
                 avatarLookup: resolvedAvatarLookup,
                 onCommentCountChanged: { count in
