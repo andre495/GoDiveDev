@@ -1360,16 +1360,28 @@ struct CrashReportingTests {
         )
     }
 
-    @Test func goDiveUnitTestHost_isActiveOnlyWhenConfigurationPathIsPresent() {
-        #expect(!GoDiveUnitTestHost.isActive(environment: [:]))
-        #expect(!GoDiveUnitTestHost.isActive(environment: [GoDiveUnitTestHost.configurationFileEnvironmentKey: ""]))
-        #expect(!GoDiveUnitTestHost.isActive(environment: [GoDiveUnitTestHost.configurationFileEnvironmentKey: "   "]))
-        #expect(
-            GoDiveUnitTestHost.isActive(
-                environment: [GoDiveUnitTestHost.configurationFileEnvironmentKey: "/tmp/GoDiveMVP.xctestconfiguration"]
-            )
-        )
-        // This suite runs inside the test host, so the live environment must be detected.
+    @Test func goDiveUnitTestHost_isActiveOnlyForUnitTestLaunchSignals() {
+        #expect(!GoDiveUnitTestHost.isActive(arguments: [], environment: [:]))
+        #expect(!GoDiveUnitTestHost.isActive(arguments: ["-GoDiveUITest"], environment: [:]))
+        #expect(!GoDiveUnitTestHost.isActive(arguments: [], environment: [GoDiveUnitTestHost.launchEnvironmentKey: "0"]))
+        #expect(!GoDiveUnitTestHost.isActive(
+            arguments: [],
+            environment: [GoDiveUnitTestHost.configurationFileEnvironmentKey: "   "]
+        ))
+        #expect(GoDiveUnitTestHost.isActive(arguments: [GoDiveUnitTestHost.launchArgument], environment: [:]))
+        #expect(GoDiveUnitTestHost.isActive(
+            arguments: [],
+            environment: [GoDiveUnitTestHost.launchEnvironmentKey: "1"]
+        ))
+        #expect(GoDiveUnitTestHost.isActive(
+            arguments: [],
+            environment: ["DYLD_INSERT_LIBRARIES": "/usr/lib/libXCTestBundleInject.dylib"]
+        ))
+        #expect(GoDiveUnitTestHost.isActive(
+            arguments: [],
+            environment: [GoDiveUnitTestHost.configurationFileEnvironmentKey: "/tmp/GoDiveMVP.xctestconfiguration"]
+        ))
+        // The shared scheme passes the flag into this process before app launch.
         #expect(GoDiveUnitTestHost.isActive())
     }
 

@@ -12,7 +12,7 @@ The GoDiveMVP unit-test host crashed with SIGTRAP in CloudKit store setup before
 
 ### Changes
 
-- Detect the unit-test host via `XCTestConfigurationFilePath`.
+- The test scheme passes `-GoDiveUnitTestHost` at process start. `XCTestConfigurationFilePath` arrives too late to stop the crash.
 - `AppSwiftDataSchema.makeContainer` skips private CloudKit when that host is active.
 
 ---
