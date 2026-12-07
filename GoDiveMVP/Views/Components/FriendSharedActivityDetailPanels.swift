@@ -111,6 +111,7 @@ struct FriendSharedActivityMapPanelContent: View {
                             seedCommentCount: dive.commentCount,
                             authorDisplayName: accountSession.currentProfile?.displayName
                                 ?? "A dive buddy",
+                            activityKind: dive.resolvedActivityKind,
                             opensCommentsOnAppear: opensCommentsOnAppear,
                             onOpenCommentsOnAppearConsumed: onOpenCommentsOnAppearConsumed
                         )

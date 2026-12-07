@@ -16,6 +16,13 @@ enum GoDiveSharedActivityLikeSync: Sendable {
     nonisolated static let createdAtField = "createdAt"
     nonisolated static let maxDisplayNameLength = 80
 
+    /// One liker doc (`likes/{likerUid}`). `id` is the liker’s Firebase UID.
+    struct Like: Equatable, Identifiable, Sendable {
+        var id: String
+        var displayName: String
+        var createdAt: Date?
+    }
+
     nonisolated private static let log = Logger(
         subsystem: "PrimoSoftware.GoDiveMVP",
         category: "SharedActivityLike"
@@ -30,12 +37,16 @@ enum GoDiveSharedActivityLikeSync: Sendable {
         return String(base[..<end])
     }
 
+    nonisolated static func likesCollectionPath(ownerUID: String, activityID: String) -> String {
+        "users/\(ownerUID)/\(GoDiveSharedDiveProjectionMapping.sharedDivesSubcollection)/\(activityID)/\(likesSubcollection)"
+    }
+
     nonisolated static func likeDocumentPath(
         ownerUID: String,
         activityID: String,
         likerUID: String
     ) -> String {
-        "users/\(ownerUID)/\(GoDiveSharedDiveProjectionMapping.sharedDivesSubcollection)/\(activityID)/\(likesSubcollection)/\(likerUID)"
+        "\(likesCollectionPath(ownerUID: ownerUID, activityID: activityID))/\(likerUID)"
     }
 
     /// Creates or deletes the current user's like doc for a friend's shared activity.
@@ -82,6 +93,40 @@ enum GoDiveSharedActivityLikeSync: Sendable {
         }
         #else
         return false
+        #endif
+    }
+
+    /// Likes on a shared activity, newest-first when Firestore timestamps are present.
+    /// Display order is finalized by **`BuddyActivityLikesPresentation.sortedForDisplay`**.
+    @MainActor
+    static func fetchLikes(ownerUID: String, activityID: String) async -> [Like] {
+        #if canImport(FirebaseFirestore)
+        GoDiveFirebaseBootstrap.configureIfNeeded()
+        guard GoDiveFirebaseBootstrap.isConfigured else { return [] }
+
+        let owner = ownerUID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let activity = activityID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !owner.isEmpty, !activity.isEmpty else { return [] }
+
+        let ref = Firestore.firestore()
+            .collection("users")
+            .document(owner)
+            .collection(GoDiveSharedDiveProjectionMapping.sharedDivesSubcollection)
+            .document(activity)
+            .collection(likesSubcollection)
+            .order(by: createdAtField, descending: true)
+
+        do {
+            let snap = try await ref.getDocuments()
+            return snap.documents.compactMap { doc in
+                parseLike(id: doc.documentID, data: doc.data())
+            }
+        } catch {
+            log.error("Shared activity likes fetch failed: \(String(describing: error), privacy: .private)")
+            return []
+        }
+        #else
+        return []
         #endif
     }
 
@@ -187,5 +232,23 @@ enum GoDiveSharedActivityLikeSync: Sendable {
         let activityID = parts[3]
         guard !ownerUID.isEmpty, !activityID.isEmpty else { return nil }
         return LogbookBuddyFeedPresentation.rowID(friendUID: ownerUID, diveDocumentID: activityID)
+    }
+
+    nonisolated static func parseLike(id: String, data: [String: Any]) -> Like? {
+        let likerUID = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !likerUID.isEmpty else { return nil }
+        return Like(
+            id: likerUID,
+            displayName: sanitizedLikeDisplayName(data[displayNameField] as? String ?? ""),
+            createdAt: parseLikeCreatedAt(data[createdAtField])
+        )
+    }
+
+    nonisolated static func parseLikeCreatedAt(_ raw: Any?) -> Date? {
+        if let date = raw as? Date { return date }
+        #if canImport(FirebaseFirestore)
+        if let timestamp = raw as? Timestamp { return timestamp.dateValue() }
+        #endif
+        return nil
     }
 }
