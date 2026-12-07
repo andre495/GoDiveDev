@@ -15,6 +15,8 @@ Categories, subcategories, and species in each group are listed **A–Z** by nam
 
 To find a species by name, use the **Search** tab and tap **Marine life** (or type in the search field). Search filters the **full catalog**, so you can find a species without drilling down the browse hierarchy first.
 
+On a dive or snorkel **Map** tab, **+** on **Marine Life** opens the same category tiles, then groups, then species, so you can tag what you saw without leaving the activity. Search stays at the bottom of that sheet and lists matches in the same compact rows as the **Search** tab.
+
 ## Species detail page
 
 Each species page includes:

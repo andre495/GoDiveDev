@@ -21,9 +21,11 @@ enum GlobalSearchResultListRowLayout: Sendable {
 }
 
 struct GlobalSearchResultListRowHairline: View {
+    var foreground: Color = .white.opacity(GlobalSearchResultListRowLayout.separatorOpacity)
+
     var body: some View {
         Rectangle()
-            .fill(.white.opacity(GlobalSearchResultListRowLayout.separatorOpacity))
+            .fill(foreground)
             .frame(maxWidth: .infinity)
             .frame(height: GlobalSearchResultListRowLayout.separatorHeight)
     }
@@ -33,11 +35,18 @@ struct GlobalSearchResultListRow<Leading: View>: View {
     let title: String
     let subtitle: String?
     var matchReasons: [GlobalSearchPresentation.MatchReason] = []
+    var titleForeground: Color = .white
+    var subtitleForeground: Color = .white.opacity(GlobalSearchResultListRowLayout.subtitleOpacity)
+    var separatorForeground: Color = .white.opacity(GlobalSearchResultListRowLayout.separatorOpacity)
+    var matchReasonForeground: Color = .white.opacity(GlobalSearchResultListRowLayout.matchReasonOpacity)
+    /// Trailing selection glyph for pickers. Search results omit it.
+    var trailingSymbolName: String? = nil
+    var trailingSymbolIsActive: Bool = false
     @ViewBuilder let leading: () -> Leading
 
     var body: some View {
         VStack(spacing: 0) {
-            GlobalSearchResultListRowHairline()
+            GlobalSearchResultListRowHairline(foreground: separatorForeground)
 
             HStack(alignment: .center, spacing: GlobalSearchResultListRowLayout.rowContentSpacing) {
                 leading()
@@ -49,21 +58,33 @@ struct GlobalSearchResultListRow<Leading: View>: View {
                 VStack(alignment: .leading, spacing: GlobalSearchResultListRowLayout.textSpacing) {
                     Text(title)
                         .font(.subheadline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(titleForeground)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
 
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle)
                             .font(.caption)
-                            .foregroundStyle(.white.opacity(GlobalSearchResultListRowLayout.subtitleOpacity))
+                            .foregroundStyle(subtitleForeground)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                     }
 
-                    GlobalSearchResultMatchReasonLines(reasons: matchReasons)
+                    GlobalSearchResultMatchReasonLines(
+                        reasons: matchReasons,
+                        foreground: matchReasonForeground
+                    )
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+
+                if let trailingSymbolName {
+                    Image(systemName: trailingSymbolName)
+                        .font(.title3)
+                        .foregroundStyle(
+                            trailingSymbolIsActive ? AppTheme.Colors.tabSelected : subtitleForeground
+                        )
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.vertical, GlobalSearchResultListRowLayout.rowVerticalPadding)
         }
@@ -76,6 +97,7 @@ struct GlobalSearchResultListRow<Leading: View>: View {
 /// Italic "Label: matched text" lines under a search result explaining why it matched the query.
 struct GlobalSearchResultMatchReasonLines: View {
     let reasons: [GlobalSearchPresentation.MatchReason]
+    var foreground: Color = .white.opacity(GlobalSearchResultListRowLayout.matchReasonOpacity)
 
     var body: some View {
         if !reasons.isEmpty {
@@ -89,7 +111,7 @@ struct GlobalSearchResultMatchReasonLines: View {
                             .italic()
                     }
                     .font(.caption2)
-                    .foregroundStyle(.white.opacity(GlobalSearchResultListRowLayout.matchReasonOpacity))
+                    .foregroundStyle(foreground)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .accessibilityIdentifier("GlobalSearch.Result.MatchReason.\(reason.label)")

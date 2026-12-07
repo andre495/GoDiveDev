@@ -32,11 +32,11 @@ struct SnorkelActivityMarineLifeOverviewSection: View {
     @ViewBuilder
     private var marineLifeContent: some View {
         if chips.isEmpty {
-            Text(DiveActivityMarineLifeOverviewPresentation.emptyValue)
+            Text(DiveActivityMarineLifeOverviewPresentation.emptyPlaceholder)
                 .font(.body)
                 .foregroundStyle(AppTheme.Colors.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityLabel("Marine life, none")
+                .accessibilityLabel(DiveActivityMarineLifeOverviewPresentation.emptyAccessibilityLabel)
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: AppTheme.Spacing.md) {

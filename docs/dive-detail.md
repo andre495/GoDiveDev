@@ -85,7 +85,11 @@ On the map overview, **Buddies** lists people tagged on this dive. When more ava
 
 ## Marine Life (map tab)
 
-Under **Buddies** on the map overview, **Marine Life** lists every unique species tagged on this dive — both species tagged on photos/videos and species you add directly here. The same species only appears once even if it was tagged in media and on the map. Each chip shows a circular avatar (3D model when the Field Guide has one, otherwise the species photo, otherwise a fish icon) with the common name underneath. When the row overflows, swipe sideways — the trailing edge fades softly. Tap a chip to open Field Guide. **+** opens the species picker to add dive-level tags.
+Under **Buddies** on the map overview, **Marine Life** lists every unique species tagged on this dive — both species tagged on photos/videos and species you add directly here. The same species only appears once even if it was tagged in media and on the map. Each chip shows a circular avatar (3D model when the Field Guide has one, otherwise the species photo, otherwise a fish icon) with the common name underneath. When the row overflows, swipe sideways — the trailing edge fades softly. Tap a chip to open Field Guide. When nothing is tagged, the section says **Tap + to tag marine life**.
+
+**+** opens the species picker. It starts on the same seven colorized Field Guide categories. Open a category to see its groups, then open a group to see species. Tap a species to stage a tag (tap again to remove it). **Done** saves. **Cancel** closes without saving. On a group or category, **Back** returns one level.
+
+The search field stays at the bottom of the picker. Type a name or group and the picker switches to a compact results list, the same layout as the **Search** tab: photo, common name, scientific name and size, and a short note when the match is something other than the common name (for example the scientific name). Clear the search to return to the categories. Snorkel **Marine Life** on the map tab works the same way.
 
 ## Landscape
 

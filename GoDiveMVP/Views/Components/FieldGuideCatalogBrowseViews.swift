@@ -104,7 +104,7 @@ private struct FieldGuideCategoryBackgroundArt: View {
     }
 }
 
-private struct FieldGuideCategoryHubTile: View {
+struct FieldGuideCategoryHubTile: View {
     let definition: FieldGuideTaxonomy.Category
     let speciesCount: Int
 
