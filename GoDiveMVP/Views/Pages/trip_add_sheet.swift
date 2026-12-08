@@ -396,7 +396,7 @@ struct TripPlannerFormContent: View {
     }
 }
 
-private extension View {
+extension View {
     /// Compact **`UICalendarView`** sizing so progressive start/end calendars fit the form.
     func tripPlannerSingleCalendarChrome() -> some View {
         scaleEffect(DiveTripDateRangePickerPresentation.singleCalendarScale)
@@ -412,7 +412,7 @@ private extension View {
     }
 }
 
-private struct TripPlannerDateFieldRow: View {
+struct TripPlannerDateFieldRow: View {
     let title: String
     let valueText: String
     var isPlaceholder: Bool

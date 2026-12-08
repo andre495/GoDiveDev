@@ -1,22 +1,6 @@
 import SwiftData
 import SwiftUI
 
-private enum ManualSnorkelEntrySiteMode: String, CaseIterable, Identifiable {
-    case none
-    case existing
-    case new
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .none: "None"
-        case .existing: "Existing"
-        case .new: "New site"
-        }
-    }
-}
-
 /// Confirms date and optional catalog dive site before **`SnorkelActivityManualCreation`** inserts a manual snorkel.
 struct ManualSnorkelEntrySheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -24,134 +8,119 @@ struct ManualSnorkelEntrySheet: View {
 
     var onConfirm: (ManualSnorkelEntryInput) -> Void
 
-    @State private var diveSites: [DiveSite] = []
-
+    @State private var catalogSites: [ManualSnorkelCatalogSite] = []
     @State private var startTime = Date()
-    @State private var siteMode: ManualSnorkelEntrySiteMode = .none
-    @State private var selectedExistingSiteID: UUID?
-    @State private var newSiteDraft = DiveSiteFormDraft(
-        siteName: "",
-        country: "",
-        region: "",
-        bodyOfWater: "",
-        latitudeText: "",
-        longitudeText: ""
-    )
-    @State private var showsSitePicker = false
-    @State private var showsNewSiteCountryPicker = false
+    @State private var calendarDay = Calendar.current.startOfDay(for: Date())
+    @State private var isDatePickerExpanded = false
+    @State private var siteQuery = ""
+    @State private var selectedSiteID: UUID?
+    @FocusState private var isSiteNameFocused: Bool
 
-    private var selectedExistingSite: DiveSite? {
-        guard let selectedExistingSiteID else { return nil }
-        return diveSites.first { $0.id == selectedExistingSiteID }
+    private var selectedCatalogSite: ManualSnorkelCatalogSite? {
+        guard let selectedSiteID else { return nil }
+        return catalogSites.first { $0.id == selectedSiteID }
     }
 
-    private var canConfirm: Bool {
-        switch siteMode {
-        case .none:
-            return true
-        case .existing:
-            return selectedExistingSiteID != nil
-        case .new:
-            return DiveSiteFormValidation.canSave(draft: newSiteDraft)
+    private var siteSuggestions: [ManualSnorkelCatalogSite] {
+        if let selectedCatalogSite,
+           ManualSnorkelSiteMatching.queryMatchesSelectedSite(siteQuery, site: selectedCatalogSite) {
+            return []
         }
+        return ManualSnorkelSiteMatching.matching(query: siteQuery, sites: catalogSites)
+    }
+
+    private var mapPreviewSite: ManualSnorkelCatalogSite? {
+        guard ManualSnorkelSiteMatching.showsMapPreview(for: selectedCatalogSite) else { return nil }
+        return selectedCatalogSite
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
+                    TripPlannerDateFieldRow(
+                        title: "Date",
+                        valueText: DiveTripDateRangePickerPresentation.formattedFieldDate(startTime),
+                        isPlaceholder: false,
+                        accessibilityIdentifier: "ManualSnorkelEntry.Date"
+                    ) {
+                        isSiteNameFocused = false
+                        isDatePickerExpanded.toggle()
+                    }
+
+                    if isDatePickerExpanded {
+                        TripSingleDateCalendarView(
+                            selectedDate: $calendarDay,
+                            visibleMonthAnchor: calendarDay,
+                            onDateSelected: { day in
+                                startTime = ManualSnorkelEntryTiming.combining(day: day, time: startTime)
+                                isDatePickerExpanded = false
+                            }
+                        )
+                        .tripPlannerSingleCalendarChrome()
+                    }
+
                     DatePicker(
-                        "Date",
+                        "Time",
                         selection: $startTime,
-                        displayedComponents: [.date, .hourAndMinute]
+                        displayedComponents: .hourAndMinute
                     )
                     .listRowBackground(Color.clear)
-                    .accessibilityIdentifier("ManualSnorkelEntry.Date")
                 }
 
                 Section {
-                    Picker("Site", selection: $siteMode) {
-                        ForEach(ManualSnorkelEntrySiteMode.allCases) { mode in
-                            Text(mode.title).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .listRowBackground(Color.clear)
-                    .accessibilityIdentifier("ManualSnorkelEntry.SiteMode")
+                    TextField("Site name", text: $siteQuery)
+                        .focused($isSiteNameFocused)
+                        .textInputAutocapitalization(.words)
+                        .submitLabel(.done)
+                        .onSubmit { isSiteNameFocused = false }
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("ManualSnorkelEntry.SiteName")
 
-                    switch siteMode {
-                    case .none:
-                        EmptyView()
-                    case .existing:
+                    ForEach(siteSuggestions) { site in
                         Button {
-                            showsSitePicker = true
+                            choose(site)
                         } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(selectedExistingSite?.siteName ?? "Choose a site")
-                                        .foregroundStyle(
-                                            selectedExistingSite == nil
-                                                ? AppTheme.Colors.secondaryText
-                                                : AppTheme.Colors.textPrimary
-                                        )
-                                    if let placeLine = selectedExistingSite.map({
-                                        ExploreDiveSiteListDisplay.cityCountryLine(
-                                            country: $0.country,
-                                            region: $0.region
-                                        )
-                                    }), !placeLine.isEmpty {
-                                        Text(placeLine)
-                                            .font(.footnote)
-                                            .foregroundStyle(AppTheme.Colors.secondaryText)
-                                    }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(site.siteName)
+                                    .foregroundStyle(AppTheme.Colors.textPrimary)
+                                if !site.placeLine.isEmpty {
+                                    Text(site.placeLine)
+                                        .font(.footnote)
+                                        .foregroundStyle(AppTheme.Colors.secondaryText)
                                 }
-                                Spacer(minLength: AppTheme.Spacing.sm)
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(AppTheme.Colors.secondaryText)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        .buttonStyle(.plain)
                         .listRowBackground(Color.clear)
-                        .accessibilityIdentifier("ManualSnorkelEntry.ChooseExistingSite")
-                    case .new:
-                        NavigationLink {
-                            Form {
-                                DiveSiteFormContent(
-                                    draft: $newSiteDraft,
-                                    fallbackCoordinate: nil,
-                                    clearsListRowBackgrounds: true,
-                                    showsCountryPicker: $showsNewSiteCountryPicker
-                                )
-                            }
-                            .scrollContentBackground(.hidden)
-                            .listStyle(.plain)
-                            .navigationTitle("New dive site")
-                            .navigationBarTitleDisplayMode(.inline)
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(newSiteSummaryTitle)
-                                        .foregroundStyle(AppTheme.Colors.textPrimary)
-                                    if let subtitle = newSiteSummarySubtitle {
-                                        Text(subtitle)
-                                            .font(.footnote)
-                                            .foregroundStyle(AppTheme.Colors.secondaryText)
-                                    }
-                                }
-                                Spacer(minLength: AppTheme.Spacing.sm)
-                            }
-                        }
+                        .accessibilityIdentifier("ManualSnorkelEntry.SiteSuggestion.\(site.id.uuidString)")
+                    }
+
+                    if let mapPreviewSite {
+                        DiveLocationMapView(
+                            coordinate: mapPreviewSite.coordinate,
+                            layoutHeight: Self.mapPreviewHeight,
+                            sheetHeightFraction: DiveActivityOverviewPanelMetrics.referenceLargeHeightFraction,
+                            isUserInteractionEnabled: false
+                        )
+                        .frame(height: Self.mapPreviewHeight)
+                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.Sheet.cornerRadius, style: .continuous))
                         .listRowBackground(Color.clear)
-                        .accessibilityIdentifier("ManualSnorkelEntry.NewSiteDetails")
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Map preview")
+                        .accessibilityIdentifier("ManualSnorkelEntry.SiteMapPreview")
                     }
                 } header: {
                     Text("Site")
                 } footer: {
-                    Text("Optional. Pick a catalog site or add a new one to link this snorkel when it is created.")
+                    Text("Optional. Leave blank for no site, or choose a catalog dive site.")
                 }
             }
             .scrollContentBackground(.hidden)
             .listStyle(.plain)
+            .navigationTitle("New Snorkel")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     AppGlassToolbarCancelButton(
@@ -161,81 +130,55 @@ struct ManualSnorkelEntrySheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     AppGlassProminentDoneButton(
-                        action: {
-                            onConfirm(
-                                ManualSnorkelEntryInput(
-                                    startTime: startTime,
-                                    siteSelection: builtSiteSelection()
-                                )
-                            )
-                            dismiss()
-                        },
-                        accessibilityIdentifier: SnorkelActivityManualCreation.doneAccessibilityIdentifier,
-                        isEnabled: canConfirm
+                        action: confirm,
+                        accessibilityIdentifier: SnorkelActivityManualCreation.doneAccessibilityIdentifier
                     )
                 }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        isSiteNameFocused = false
+                    }
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(AppTheme.Colors.tabSelected)
+                }
             }
-            .sheet(isPresented: $showsSitePicker) {
-                ManualDiveEntrySitePickerSheet(
-                    selectedSiteID: $selectedExistingSiteID,
-                    sites: diveSites
-                )
-            }
-            .diveSiteCountryPickerSheet(
-                isPresented: $showsNewSiteCountryPicker,
-                selectedCountry: $newSiteDraft.country
-            )
-            .onChange(of: siteMode) { _, newMode in
-                switch newMode {
-                case .none:
-                    selectedExistingSiteID = nil
-                case .existing:
-                    newSiteDraft = emptyNewSiteDraft()
-                case .new:
-                    selectedExistingSiteID = nil
+            .onChange(of: siteQuery) { _, newValue in
+                guard let selectedCatalogSite else { return }
+                if !ManualSnorkelSiteMatching.queryMatchesSelectedSite(newValue, site: selectedCatalogSite) {
+                    selectedSiteID = nil
                 }
             }
         }
         .diveActivityOverviewPanelModalSheetPresentation()
         .task {
-            diveSites = await DiveSiteCatalogLoader.loadSortedCatalog(modelContext: modelContext)
+            let container = modelContext.container
+            let loaded = await ManualSnorkelSiteCatalog.load(container: container)
+            catalogSites = loaded
         }
         .accessibilityIdentifier("ManualSnorkelEntry.Sheet")
     }
 
-    private var newSiteSummaryTitle: String {
-        DiveSiteFormValidation.sanitizedSiteName(newSiteDraft.siteName) ?? "Add site details"
+    private func choose(_ site: ManualSnorkelCatalogSite) {
+        selectedSiteID = site.id
+        siteQuery = site.siteName
+        isSiteNameFocused = false
     }
 
-    private var newSiteSummarySubtitle: String? {
-        let place = ExploreDiveSiteListDisplay.cityCountryLine(
-            country: newSiteDraft.country,
-            region: newSiteDraft.region
+    private func confirm() {
+        isSiteNameFocused = false
+        onConfirm(
+            ManualSnorkelEntryInput(
+                startTime: startTime,
+                siteSelection: ManualSnorkelSiteMatching.selection(
+                    query: siteQuery,
+                    selectedSiteID: selectedSiteID,
+                    sites: catalogSites
+                )
+            )
         )
-        if !place.isEmpty { return place }
-        return newSiteDraft.waterType.displayTitle
+        dismiss()
     }
 
-    private func builtSiteSelection() -> ManualDiveEntrySiteSelection {
-        switch siteMode {
-        case .none:
-            return .none
-        case .existing:
-            guard let selectedExistingSiteID else { return .none }
-            return .existingSite(id: selectedExistingSiteID)
-        case .new:
-            return .newSite(newSiteDraft)
-        }
-    }
-
-    private func emptyNewSiteDraft() -> DiveSiteFormDraft {
-        DiveSiteFormDraft(
-            siteName: "",
-            country: "",
-            region: "",
-            bodyOfWater: "",
-            latitudeText: "",
-            longitudeText: ""
-        )
-    }
+    private static let mapPreviewHeight: CGFloat = 180
 }
