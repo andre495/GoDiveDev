@@ -32,6 +32,11 @@ struct GoDiveMVPApp: App {
         #else
         let shouldOpenExploreMap = false
         #endif
+        // The unit-test host must not open the on-disk store. That load starts
+        // SwiftData work that deadlocks later in-memory containers on the simulator.
+        if GoDiveUnitTestHost.isActive() {
+            return
+        }
         guard GoDiveUITestConfiguration.isActive, !shouldOpenExploreMap else {
             AppModelContainer.beginLoadingProductionIfNeeded()
             return
@@ -47,7 +52,9 @@ struct GoDiveMVPApp: App {
                 #else
                 let shouldOpenExploreMap = false
                 #endif
-                if GoDiveUITestConfiguration.isActive, !shouldOpenExploreMap {
+                if GoDiveUnitTestHost.isActive() {
+                    Color.clear
+                } else if GoDiveUITestConfiguration.isActive, !shouldOpenExploreMap {
                     GoDiveUITestRootView()
                 } else if let container = productionContainer {
                     ProductionAppRoot(

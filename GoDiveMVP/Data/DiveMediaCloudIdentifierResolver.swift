@@ -22,10 +22,14 @@ enum DiveMediaCloudIdentifierCodec: Sendable {
 enum DiveMediaCloudIdentifierResolver: Sendable {
 
     /// Best-effort local → cloud string for persistence at attach time.
+    ///
+    /// PhotoKit's mapping calls block until the library answers. With access still
+    /// undetermined they wait on a system prompt that never appears in unit tests,
+    /// so this returns nil unless Photos access is already granted.
     nonisolated static func cloudIdentifierString(forLocalIdentifier localIdentifier: String) -> String? {
         #if canImport(Photos)
         let trimmed = DiveMediaCloudIdentifierStorage.normalized(localIdentifier)
-        guard !trimmed.isEmpty else { return nil }
+        guard !trimmed.isEmpty, hasReadablePhotoLibrary else { return nil }
         let map = PHPhotoLibrary.shared().cloudIdentifierMappings(forLocalIdentifiers: [trimmed])
         guard let result = map[trimmed] else { return nil }
         switch result {
@@ -48,6 +52,7 @@ enum DiveMediaCloudIdentifierResolver: Sendable {
         guard let cloud = DiveMediaCloudIdentifierCodec.decode(raw) else {
             return DiveMediaCloudIdentifierStorage.isPresent(raw) ? .unavailable : .emptyInput
         }
+        guard hasReadablePhotoLibrary else { return .unavailable }
         let map = PHPhotoLibrary.shared().localIdentifierMappings(for: [cloud])
         guard let result = map[cloud] else { return .unavailable }
         switch result {
@@ -63,6 +68,19 @@ enum DiveMediaCloudIdentifierResolver: Sendable {
     }
 
     #if canImport(Photos)
+    /// `cloudIdentifierMappings` / `localIdentifierMappings` wait on the photo library.
+    /// Skip them until the user has already granted access.
+    nonisolated private static var hasReadablePhotoLibrary: Bool {
+        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+        case .authorized, .limited:
+            return true
+        case .notDetermined, .denied, .restricted:
+            return false
+        @unknown default:
+            return false
+        }
+    }
+
     nonisolated static func outcome(forPhotoKitError error: Error) -> DiveMediaCloudResolveOutcome {
         let nsError = error as NSError
         if nsError.domain == PHPhotosErrorDomain {
