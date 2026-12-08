@@ -6,6 +6,23 @@ Agents: append summaries and bullets here during work; refresh **`cursor/app_sum
 
 ---
 
+## Keep the unit-test host off private CloudKit
+
+The GoDiveMVP unit-test host crashed with SIGTRAP in CloudKit store setup before any test connected. That launch now opens the on-disk stores local-only. A normal app launch still uses private CloudKit.
+
+### Changes
+
+- The test scheme passes `-GoDiveUnitTestHost` at process start. `XCTestConfigurationFilePath` arrives too late to stop the crash.
+- `AppSwiftDataSchema.makeContainer` skips private CloudKit when that host is active.
+- Launch maintenance does not create a `CKContainer` on that host. `CKContainer(identifier:)` traps in the unsigned CI simulator before `accountStatus()` can fail.
+- iOS CI gives Build & Test 90 minutes. The suite was still running when the 45-minute job limit cancelled it.
+- Unit tests run on one simulator. Parallel Clone 1 lost the instruments connection, then the job sat until the limit. A test that runs longer than 3 minutes fails on its own.
+- PhotoKit identifier lookups and the Photos permission prompt no longer run from the unit-test host. Both waited on a system dialog and tripped the 3-minute test limit.
+- CloudKit open probes do not create a private store on the unit-test host. That mirroring delegate stalled the next test suite until the time limit.
+- The unit-test host does not open the production store or mount the production shell. That load was deadlocking later in-memory test containers.
+
+---
+
 ## Show who liked an activity in the comments sheet
 
 The comments sheet on a shared dive or snorkel now starts with a likes line such as “Sam and 3 others liked your dive.” Tapping “and 3 others” lists everyone who liked. On your own activity the like icon opens that sheet (keyboard stays down). On a friend’s activity the like number opens it; the OK hand still likes.

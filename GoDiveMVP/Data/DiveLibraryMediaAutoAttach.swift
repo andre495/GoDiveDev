@@ -332,6 +332,9 @@ enum DiveLibraryMediaAutoAttach: Sendable {
     @MainActor
     static func requestPhotoLibraryReadAccess() async -> Bool {
         #if canImport(Photos)
+        // Unit tests have no one to answer the system Photos prompt. Asking
+        // leaves `requestAuthorization` waiting until the test time limit.
+        if GoDiveUnitTestHost.isActive() { return false }
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         return status == .authorized || status == .limited
         #else
