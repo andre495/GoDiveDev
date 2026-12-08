@@ -38,7 +38,7 @@ struct PhotoKitCloudIdentifierResolver: CloudIdentifierResolving {
     nonisolated func cloudIdentifierString(forLocalIdentifier localIdentifier: String) -> String? {
         #if canImport(Photos)
         let trimmed = DiveMediaCloudIdentifierStorage.normalized(localIdentifier)
-        guard !trimmed.isEmpty, hasReadablePhotoLibrary else { return nil }
+        guard !trimmed.isEmpty, Self.hasReadablePhotoLibrary else { return nil }
         let map = PHPhotoLibrary.shared().cloudIdentifierMappings(forLocalIdentifiers: [trimmed])
         guard let result = map[trimmed] else { return nil }
         switch result {
@@ -58,7 +58,7 @@ struct PhotoKitCloudIdentifierResolver: CloudIdentifierResolving {
         guard let cloud = DiveMediaCloudIdentifierCodec.decode(raw) else {
             return DiveMediaCloudIdentifierStorage.isPresent(raw) ? .unavailable : .emptyInput
         }
-        guard hasReadablePhotoLibrary else { return .unavailable }
+        guard Self.hasReadablePhotoLibrary else { return .unavailable }
         let map = PHPhotoLibrary.shared().localIdentifierMappings(for: [cloud])
         guard let result = map[cloud] else { return .unavailable }
         switch result {
