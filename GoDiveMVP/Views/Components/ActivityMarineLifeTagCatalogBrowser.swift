@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Map-tab **Tag marine life** browser: Field Guide category hub, subcategory drill-down,
-/// species mosaic, and a bottom search field whose matches use Search’s compact list.
+/// **Tag marine life** browser shared by activity and photo sheets: Field Guide category hub,
+/// subcategory drill-down, species mosaic, and a bottom search field whose matches use Search’s compact list.
 struct ActivityMarineLifeTagCatalogBrowser: View {
     let snapshots: [MarineLifeCatalogSnapshot]
     let searchableTextByUUID: [String: String]

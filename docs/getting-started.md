@@ -114,7 +114,7 @@ Drag the bottom sheet up or down to change how much detail you see. When you hav
 
 ### Field Guide
 
-Browse categories of marine life and open a species page. Tag species on dive photos from the **Media** tab. To find a species by name, use the **Search** tab and pick **Marine life** (or type in the search field).
+Browse categories of marine life and open a species page. Tag species on dive photos from the **Media** tab with the same category browse. To find a species by name, use the **Search** tab and pick **Marine life** (or type in the search field).
 
 ### Explore
 

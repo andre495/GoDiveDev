@@ -3018,6 +3018,26 @@ struct DiveActivityMediaTests {
                 #expect(hub.contains { $0.categoryID == "fishes" && $0.speciesCount == 2 })
             }
 
+            @Test func marineLifeTagCatalogBrowse_allSurfaces_shareFieldGuideHub() {
+                let surfaces = MarineLifeTagCatalogBrowseSurface.allCases
+                #expect(surfaces.count == 4)
+                #expect(Set(surfaces.map(\.accessibilityPrefix)).count == surfaces.count)
+                #expect(
+                    surfaces.map(\.rootAccessibilityIdentifier).sorted() == [
+                        "DiveActivityMarineLifeTagPicker.Root",
+                        "DiveMarineLifeTagPicker.Root",
+                        "SnorkelActivityMarineLifeTagPicker.Root",
+                        "SnorkelMarineLifeTagPicker.Root",
+                    ]
+                )
+                #expect(
+                    surfaces.map(\.searchFieldAccessibilityIdentifier)
+                        == surfaces.map { "\($0.accessibilityPrefix).SearchField" }
+                )
+                #expect(ActivityMarineLifeTagCatalogBrowsePresentation.hubTitle == "Marine Life")
+                #expect(FieldGuideTaxonomy.categories.count == 7)
+            }
+
             @Test func activityMarineLifeTagCatalogBrowse_emptySearchCopy_matchesSearchTab() {
                 #expect(ActivityMarineLifeTagCatalogBrowsePresentation.emptySearchTitle == "No Results")
                 #expect(

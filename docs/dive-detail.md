@@ -58,7 +58,7 @@ Tap a section **⋯** menu to edit all fields in that section in one sheet.
 
 ### Marine life on media
 
-Tag catalog species on a photo or video frame. At **large** detent, the centered fish/buddy toggle stays pinned at the top with tag/AI controls on the upper left and upload on the upper right, while tagged species details or buddy photos scroll underneath (soft fade, not a hard cut). On fish mode, the species panel shows the catalog **photo** by default (3D only when no picture ships). **Sparkles** (Fishial AI, when configured) sits left of tag **+** in one glass control — tap sparkles to identify, **+** to open the blue **Tag marine life** picker (**Cancel** / **+** new species / **Done**; buddy mode **+** opens the buddy tag picker). Tap a buddy’s photo to open their buddy page. On fish mode, **Learn More** opens that species in Field Guide.
+Tag catalog species on a photo or video frame. At **large** detent, the centered fish/buddy toggle stays pinned at the top with tag/AI controls on the upper left and upload on the upper right, while tagged species details or buddy photos scroll underneath (soft fade, not a hard cut). On fish mode, the species panel shows the catalog **photo** by default (3D only when no picture ships). **Sparkles** (Fishial AI, when configured) sits left of tag **+** in one glass control — tap sparkles to identify, **+** to open the same Field Guide category browser used on the map (**Cancel** / **+** new species / **Done**; categories, then groups, then species, with search at the bottom). Buddy mode **+** opens the buddy tag picker. Tap a buddy’s photo to open their buddy page. On fish mode, **Learn More** opens that species in Field Guide.
 
 On **Tag buddy**, **×** (upper left) or swipe the sheet down closes without saving; trailing **+** adds a roster buddy, and **Done** saves the tags. Both tag sheets open full height (**large** only).
 
@@ -89,7 +89,7 @@ Under **Buddies** on the map overview, **Marine Life** lists every unique specie
 
 **+** opens the species picker. It starts on the same seven colorized Field Guide categories. Open a category to see its groups, then open a group to see species. Tap a species to stage a tag (tap again to remove it). **Done** saves. **Cancel** closes without saving. On a group or category, **Back** returns one level.
 
-The search field stays at the bottom of the picker. Type a name or group and the picker switches to a compact results list, the same layout as the **Search** tab: photo, common name, scientific name and size, and a short note when the match is something other than the common name (for example the scientific name). Clear the search to return to the categories. Snorkel **Marine Life** on the map tab works the same way.
+The search field stays at the bottom of the picker. Type a name or group and the picker switches to a compact results list, the same layout as the **Search** tab: photo, common name, scientific name and size, and a short note when the match is something other than the common name (for example the scientific name). Clear the search to return to the categories. Snorkel **Marine Life** on the map tab works the same way. Tagging a species on a photo or video opens this same picker; the tag is saved on that photo or video.
 
 ## Landscape
 

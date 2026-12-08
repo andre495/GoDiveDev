@@ -1,6 +1,6 @@
 import Foundation
 
-/// Field Guide hierarchy + Search-style result rows for the map-tab marine life tag sheet.
+/// Field Guide hierarchy + Search-style result rows for every marine-life tag sheet.
 enum ActivityMarineLifeTagCatalogBrowsePresentation: Sendable {
 
     nonisolated static let hubTitle = "Marine Life"
@@ -99,8 +99,22 @@ enum ActivityMarineLifeTagCatalogBrowsePresentation: Sendable {
     }
 }
 
-/// Drill-down route inside the activity marine-life tag sheet.
+/// Drill-down route inside a marine-life tag sheet.
 enum ActivityMarineLifeTagBrowseRoute: Hashable, Sendable {
     case category(FieldGuideCatalogIndex.CategorySummary)
     case subcategory(FieldGuideCatalogIndex.SubcategoryBrowsePayload)
+}
+
+/// Every marine-life tag sheet uses the same Field Guide browser. Photo sheets and map sheets
+/// differ only in where the sighting is saved.
+enum MarineLifeTagCatalogBrowseSurface: String, CaseIterable, Sendable {
+    case diveActivity = "DiveActivityMarineLifeTagPicker"
+    case snorkelActivity = "SnorkelActivityMarineLifeTagPicker"
+    case diveMedia = "DiveMarineLifeTagPicker"
+    case snorkelMedia = "SnorkelMarineLifeTagPicker"
+
+    var accessibilityPrefix: String { rawValue }
+    var rootAccessibilityIdentifier: String { "\(rawValue).Root" }
+    var searchFieldAccessibilityIdentifier: String { "\(rawValue).SearchField" }
+    var searchCancelAccessibilityIdentifier: String { "\(rawValue).SearchCancel" }
 }

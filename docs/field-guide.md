@@ -15,7 +15,7 @@ Categories, subcategories, and species in each group are listed **A–Z** by nam
 
 To find a species by name, use the **Search** tab and tap **Marine life** (or type in the search field). Search filters the **full catalog**, so you can find a species without drilling down the browse hierarchy first.
 
-On a dive or snorkel **Map** tab, **+** on **Marine Life** opens the same category tiles, then groups, then species, so you can tag what you saw without leaving the activity. Search stays at the bottom of that sheet and lists matches in the same compact rows as the **Search** tab.
+Tagging marine life — from a dive or snorkel **Map** tab, or from a photo or video — opens the same category tiles, then groups, then species. Search stays at the bottom of that sheet and lists matches in the same compact rows as the **Search** tab.
 
 ## Species detail page
 
@@ -37,7 +37,7 @@ From a dive’s **Media** tab:
 
 1. Open the current photo or video.  
 2. Tap **fish** (marine life) on the sheet toolbar (or **+** on the marine life overview).  
-3. Search or browse species — each tap stages a tag.  
+3. Open a category, then a group, and tap a species to stage a tag. Search at the bottom of the sheet finds a species by name. The same sheet opens from **+** on **Marine Life** on the map.  
 4. Tap **Done** (upper right) to save. **×** (upper left) or swipe the sheet down to close without applying staged tags.
 
 Tagged species appear on the media carousel, in dive overview chips, on Home highlights, and in Field Guide **tagged dives** / **tagged media** for that species.
