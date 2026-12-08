@@ -3,6 +3,8 @@ import Foundation
 /// Parses user-entered quantities for dive field editors (canonical storage units).
 enum DiveActivityFieldValueParsing: Sendable {
     private static let feetPerMeter = 3.280839895013123
+    /// International yard: three feet. Floating-point division, same scale as **`DiveQuantityFormatting`**.
+    private static let yardsPerMeter = feetPerMeter / 3.0
     private static let psiPerBar = 14.5037738007
     private static let poundsPerKilogram = 2.2046226218
 
@@ -25,6 +27,16 @@ enum DiveActivityFieldValueParsing: Sendable {
         switch displayUnits {
         case .metric: return raw
         case .imperial: return raw / feetPerMeter
+        }
+    }
+
+    /// Swim distance from display units: **m** (metric) or **yd** (imperial) → stored **m**.
+    /// Blank text is **`nil`**. Imperial converts with floating-point division by yards per meter.
+    static func parseSwimDistanceMeters(_ text: String, displayUnits: DiveDisplayUnitSystem) -> Double? {
+        guard let raw = parseDouble(text) else { return nil }
+        switch displayUnits {
+        case .metric: return raw
+        case .imperial: return raw / yardsPerMeter
         }
     }
 

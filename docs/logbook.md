@@ -46,7 +46,7 @@ Each row shows a type chip, site or session title, stats, and an optional thumbn
 - **Snorkel** sessions show a **swimmer** icon only (no oval chip); scuba dives show the **downward waves** icon beside an oval **#** (symbol not inside the oval).
 - **Site name** (or **New Snorkel** when no site is set)
 - **Date**, optional **swim distance** (meters or yards per Settings) and shallow **depth**, and **duration**
-- Tap the row to open **snorkel detail** — same three-tab overview as a dive (**Map**, **Heart rate**, **Media**). On the **large** sheet (not the header map/chart, and not the compact minimized sheet), **swipe left/right** to move between those tabs — same idea as swiping **Me** / **Buddies** in Logbook. On **Map**, the hero shows your GPS **swim track**; expand the sheet to **large** for a **Weather** section (Apple Weather at entry time) when GPS or a linked site provides coordinates; imported snorkels keep a stored snapshot from import. Below Weather, **Buddies**, **Marine Life**, and **Tags** sections match scuba dive detail — tap **+** on each header to tag buddies, tag species, or add reusable activity tags. An empty **Marine Life** section says **Tap + to tag marine life**. The picker uses the Field Guide categories, then groups, then species, and its bottom search lists matches the same way as the **Search** tab. A **Notes** card follows — tap the card or **⋯** to edit in the same blue sheet (empty shows **—**). The **Heart rate** tab shows a full-bleed **heart-rate chart** in the hero (edge-to-edge like the dive depth chart; touch-and-hold scrub shows **time** and **bpm**, with the same deep-blue under-curve fill) and avg/max stats plus calories in the panel (instead of tank and gas). **Media** works like dive photos: add from your library, tag **marine life** and **buddies**, use **Fishial** identify when configured, and pick a **featured** thumbnail for the logbook row. Tap a thumbnail to open **Media** on that photo.
+- Tap the row to open **snorkel detail** — same three-tab overview as a dive (**Map**, **Heart rate**, **Media**). On the **large** sheet (not the header map/chart, and not the compact minimized sheet), **swipe left/right** to move between those tabs — same idea as swiping **Me** / **Buddies** in Logbook. On **Map**, **⋯** on the duration, distance, depth, and temperature block edits those stats. The hero shows your GPS **swim track**; expand the sheet to **large** for a **Weather** section (Apple Weather at entry time) when GPS or a linked site provides coordinates; imported snorkels keep a stored snapshot from import. Below Weather, **Buddies**, **Marine Life**, and **Tags** sections match scuba dive detail — tap **+** on each header to tag buddies, tag species, or add reusable activity tags. An empty **Marine Life** section says **Tap + to tag marine life**. The picker uses the Field Guide categories, then groups, then species, and its bottom search lists matches the same way as the **Search** tab. A **Notes** card follows — tap the card or **⋯** to edit in the same blue sheet (empty shows **—**). The **Heart rate** tab shows a full-bleed **heart-rate chart** in the hero (edge-to-edge like the dive depth chart; touch-and-hold scrub shows **time** and **bpm**, with the same deep-blue under-curve fill) and avg/max stats plus calories in the panel (instead of tank and gas). **Media** works like dive photos: add from your library, tag **marine life** and **buddies**, use **Fishial** identify when configured, and pick a **featured** thumbnail for the logbook row. Tap a thumbnail to open **Media** on that photo.
 
 Rows grouped under the same **trip** show a colored trip header with title, dive count, and date range. Tap the trip title to open trip detail.
 
@@ -63,7 +63,7 @@ From **Logbook**, the list itself is not filtered inline — open **Search** to 
 Tap **+** (or the empty-state **Log Your First Dive** button) to open **Add activity** — three full-height choices:
 
 - **New Dive Activity** — import a scuba dive (FIT / UDDF) or add one manually (same flow as before).
-- **New Snorkel Activity** — import a snorkel or open-water swim FIT file (Garmin **Snorkeling** or **Open Water** swim). When import finishes, GoDive shows **Import complete** or **Import failed** with how many activities were imported, then opens that activity’s detail (for bulk dive imports, the **newest** dive).
+- **New Snorkel Activity** — two separate paths: import a Garmin snorkel or open-water swim **.fit**, or **Manual entry**. When a file import finishes, GoDive shows **Import complete** or **Import failed** with how many activities were imported, then opens that activity’s detail.
 - **Connect Device** — pair a dive computer or wearable (coming soon).
 
 ### New dive activity
@@ -79,7 +79,17 @@ Tap **+** (or the empty-state **Log Your First Dive** button) to open **Add acti
 
     **Manual entry** — create a dive without a file (blue sheet: date, optional site, **Cancel** / **Done**).
 
-Before import, you can choose whether to **create dive sites** from import data and whether to **attach photos** from your library for that session.
+On a dive import, you can choose whether to **create dive sites** from import data and whether to **attach photos** from your library for that session.
+
+### New snorkel activity
+
+=== "Import from a file"
+
+    - **Garmin** (`.fit`) — one snorkel or open-water swim from Garmin Connect. See [Import dives](import.md).
+
+=== "Add it yourself"
+
+    **Manual entry** opens **New Snorkel**. The date uses the same calendar as a trip, plus a time. The site is a name field: leave it blank for no site, or pick a catalog dive site (the same sites as scuba). A chosen site shows on a map preview.
 
 ## Delete an activity
 

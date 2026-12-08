@@ -10,6 +10,7 @@ struct SnorkelActivityMapOverviewPanelContent: View {
     let linkedCatalogSiteID: UUID?
     let onOpenLinkedSite: () -> Void
     let regionCountryLine: String?
+    let onEditStats: () -> Void
     let onEditNotes: () -> Void
     let onManageBuddies: () -> Void
     let onManageMarineLife: () -> Void
@@ -69,8 +70,10 @@ struct SnorkelActivityMapOverviewPanelContent: View {
                 DiveActivityMapOverviewStatsBox(
                     layout: mapStatsLayout,
                     fillsAvailableHeight: false,
-                    showsEditButton: false,
-                    onEdit: {}
+                    showsEditButton: SnorkelActivityMapStatsEditing.mapStatsBoxShowsEditButton(
+                        isOwnerDetail: true
+                    ),
+                    onEdit: onEditStats
                 )
                 .frame(height: statsBoxHeight, alignment: .top)
                 .clipped()
