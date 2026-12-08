@@ -19,6 +19,7 @@ The GoDiveMVP unit-test host crashed with SIGTRAP in CloudKit store setup before
 - Unit tests run on one simulator. Parallel Clone 1 lost the instruments connection, then the job sat until the limit. A test that runs longer than 3 minutes fails on its own.
 - PhotoKit identifier lookups and the Photos permission prompt no longer run from the unit-test host. Both waited on a system dialog and tripped the 3-minute test limit.
 - CloudKit open probes do not create a private store on the unit-test host. That mirroring delegate stalled the next test suite until the time limit.
+- The unit-test host does not open the production store or mount the production shell. That load was deadlocking later in-memory test containers.
 
 ---
 
