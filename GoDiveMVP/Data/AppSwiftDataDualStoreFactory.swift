@@ -401,7 +401,16 @@ enum AppSwiftDataDualStoreFactory {
         let probeRoot = rootDirectory.appendingPathComponent("CloudKitProbes", isDirectory: true)
         try? FileManager.default.createDirectory(at: probeRoot, withIntermediateDirectories: true)
 
+        // Opening private CloudKit here starts NSCloudKitMirroringDelegate. On the
+        // unit-test host that delegate stalls later SwiftData tests for minutes.
+        let skipRemoteCloudKitProbes = GoDiveUnitTestHost.isActive()
+        if skipRemoteCloudKitProbes {
+            lines.append("probeA_userOnlyCloudKit=SKIP unit-test host")
+            lines.append("probeB_dualUserCloudKit=SKIP unit-test host")
+        }
+
         // Probe A: user models only + private CloudKit
+        if !skipRemoteCloudKitProbes {
         do {
             let url = probeRoot.appendingPathComponent("probe-user-only.store")
             try? FileManager.default.removeItem(at: url)
@@ -451,6 +460,7 @@ enum AppSwiftDataDualStoreFactory {
         } catch {
             lines.append("probeB_dualUserCloudKit=FAIL \(describeError(error))")
         }
+        }
 
         // Probe C: user only local (control)
         do {
@@ -469,6 +479,11 @@ enum AppSwiftDataDualStoreFactory {
         }
 
         // Probe D: Core Data CloudKit load — surfaces the real validation reason SwiftData hides.
+        if skipRemoteCloudKitProbes {
+            lines.append("probeD_coreDataCloudKit=SKIP unit-test host")
+            lines.append("probeE_userOnlyAutomaticCloudKit=SKIP unit-test host")
+            lines.append("probeF_userProfileOnlyCloudKit=SKIP unit-test host")
+        } else {
         lines.append(contentsOf: runCoreDataCloudKitValidationProbe(probeRoot: probeRoot))
 
         // Probe E: SwiftData + .automatic (entitlement-inferred container)
@@ -502,6 +517,7 @@ enum AppSwiftDataDualStoreFactory {
             lines.append("probeF_userProfileOnlyCloudKit=success")
         } catch {
             lines.append("probeF_userProfileOnlyCloudKit=FAIL \(describeError(error))")
+        }
         }
 
         lines.append("policyVersion=\(cloudKitOpenPolicyVersion)")
