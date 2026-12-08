@@ -63,6 +63,7 @@ struct ViewSingleSnorkelActivity: View {
     @State private var buddyTagMediaID: UUID?
     @State private var fishialIdentifyMediaID: UUID?
     @State private var showsFriendShareSettings = false
+    @State private var showsMapStatsEditSheet = false
     @State private var showsMapNotesEditSheet = false
     @State private var showsMapBuddiesEditSheet = false
     @State private var showsMapMarineLifeTagSheet = false
@@ -151,6 +152,12 @@ struct ViewSingleSnorkelActivity: View {
             SnorkelActivityFriendShareSettingsView(
                 activity: activity,
                 onDeleted: { dismiss() }
+            )
+        }
+        .sheet(isPresented: $showsMapStatsEditSheet) {
+            SnorkelActivityMapStatsEditSheet(
+                activity: activity,
+                displayUnits: diveDisplayUnitSystem
             )
         }
         .sheet(isPresented: $showsMapNotesEditSheet) {
@@ -574,6 +581,7 @@ struct ViewSingleSnorkelActivity: View {
             linkedCatalogSiteID: activity.diveSiteID,
             onOpenLinkedSite: openLinkedDiveSiteOverview,
             regionCountryLine: overviewMapHeaderRegionCountryLine,
+            onEditStats: { showsMapStatsEditSheet = true },
             onEditNotes: { showsMapNotesEditSheet = true },
             onManageBuddies: { showsMapBuddiesEditSheet = true },
             onManageMarineLife: { showsMapMarineLifeTagSheet = true },
