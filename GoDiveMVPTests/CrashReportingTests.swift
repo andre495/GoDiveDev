@@ -1390,6 +1390,19 @@ struct CrashReportingTests {
         await AppSwiftDataDualStoreFactory.appendCloudKitAccountStatusDiagnostics()
     }
 
+    @Test func cloudIdentifierLookup_returnsNilWithoutPhotoLibraryAccess() {
+        #expect(GoDiveUnitTestHost.isActive())
+        #expect(
+            DiveMediaCloudIdentifierResolver.cloudIdentifierString(forLocalIdentifier: "ASSET/L0/123") == nil
+        )
+    }
+
+    @Test func requestPhotoLibraryReadAccess_doesNotPromptOnUnitTestHost() async {
+        #expect(GoDiveUnitTestHost.isActive())
+        let granted = await DiveLibraryMediaAutoAttach.requestPhotoLibraryReadAccess()
+        #expect(!granted)
+    }
+
     @Test func appSwiftDataDualStoreFactory_cloudKitOpenPolicy_versionBumpClearsStickyOnce() {
         let suite = "godive.ckPolicyBump.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
