@@ -136,8 +136,8 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 |--------|---------|
 | **Home** | Featured media carousel (3 daily picks), lifetime stats tiles, top buddies/species leaderboards, notifications bell |
 | **Logbook** | Me: merged dives + snorkels, filters, trip grouping, swipe delete. Buddies: friend feed with social actions |
-| **Dive detail** | Map-first; icon tabs map / tank / media; embedded blue overview sheet; map Marine Life empty state prompts tagging, and the tag sheet browses Field Guide categories with Search-style results; landscape on phone sideways |
-| **Snorkel detail** | Same shell; map / heart-rate / media; map stats (duration, distance, depth, temperature) edit from the map tab; map tagging parity (buddies, marine life, tags), including the Field Guide category tag sheet |
+| **Dive detail** | Map-first; icon tabs map / tank / media; embedded blue overview sheet; map and photo marine-life tag sheets both browse Field Guide categories with Search-style results; landscape on phone sideways |
+| **Snorkel detail** | Same shell; map / heart-rate / media; map stats (duration, distance, depth, temperature) edit from the map tab; map and photo marine-life tagging use the same Field Guide category sheet |
 | **Field Guide** | Category hub → subcategory → species detail (about, range, similar, tagged dives/media) |
 | **Explore** | Map or list; My Sites vs All Sites; catalog + user sites; add/edit site sheets with searchable country picker + world-scale map pin start |
 | **Search** | Unified index: dives, snorkels, buddies, sites, species, trips, gear, certs, media grid |
