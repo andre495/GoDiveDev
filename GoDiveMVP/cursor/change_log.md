@@ -6,7 +6,3 @@ Agents: append summaries and bullets here during work; refresh **`cursor/app_sum
 
 ---
 
-## Summary
-Header fade on Field Guide, Search, Notifications, and the map eases out again instead of ending in a hard edge.
-
-- Top chrome scrims fade with a sized mask so the transparent tail is not clipped
