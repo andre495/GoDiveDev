@@ -40,7 +40,7 @@ struct ManualSnorkelEntrySheet: View {
                 Section {
                     TripPlannerDateFieldRow(
                         title: "Date",
-                        valueText: DiveTripDateRangePickerPresentation.formattedFieldDate(startTime),
+                        valueText: DiveTripDateRangePickerPresentation.formattedFieldDate(calendarDay),
                         isPlaceholder: false,
                         accessibilityIdentifier: "ManualSnorkelEntry.Date"
                     ) {
@@ -61,10 +61,11 @@ struct ManualSnorkelEntrySheet: View {
                     }
 
                     DatePicker(
-                        "Time",
+                        "Start time",
                         selection: $startTime,
                         displayedComponents: .hourAndMinute
                     )
+                    .datePickerStyle(.compact)
                     .listRowBackground(Color.clear)
                 }
 
@@ -169,7 +170,7 @@ struct ManualSnorkelEntrySheet: View {
         isSiteNameFocused = false
         onConfirm(
             ManualSnorkelEntryInput(
-                startTime: startTime,
+                startTime: ManualSnorkelEntryTiming.combining(day: calendarDay, time: startTime),
                 siteSelection: ManualSnorkelSiteMatching.selection(
                     query: siteQuery,
                     selectedSiteID: selectedSiteID,

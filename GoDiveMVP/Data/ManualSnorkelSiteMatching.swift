@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// One catalog **`DiveSite`** the manual snorkel sheet can match by name.
-struct ManualSnorkelCatalogSite: Equatable, Sendable, Identifiable {
+nonisolated struct ManualSnorkelCatalogSite: Equatable, Sendable, Identifiable {
     var id: UUID
     var siteName: String
     var country: String
@@ -42,7 +42,7 @@ extension ManualSnorkelCatalogSite {
 }
 
 /// Name lookup for manual snorkel site entry. Empty text is no site; a typed name links a site only when that catalog row was chosen.
-enum ManualSnorkelSiteMatching: Sendable {
+nonisolated enum ManualSnorkelSiteMatching: Sendable {
     nonisolated static let suggestionLimit = 20
 
     nonisolated static func matching(
@@ -85,7 +85,7 @@ enum ManualSnorkelSiteMatching: Sendable {
 }
 
 /// Keeps the clock time when the trip calendar replaces the calendar day.
-enum ManualSnorkelEntryTiming: Sendable {
+nonisolated enum ManualSnorkelEntryTiming: Sendable {
     nonisolated static func combining(
         day: Date,
         time: Date,
@@ -101,12 +101,14 @@ enum ManualSnorkelEntryTiming: Sendable {
 
 /// Loads catalog **`DiveSite`** rows for the snorkel sheet.
 ///
-/// **`DiveSiteCatalogLoader.loadSortedCatalog`** returns `[]` when its caller is cancelled after the fetch
-/// (`guard !Task.isCancelled else { return [] }`). The sheet's `.task` is cancelled while the modal presents,
-/// so that helper stored an empty list even when the catalog store had rows. Field Guide keeps the previous
-/// bind when a load is cancelled and retries. This read copies **`DiveSite`** fields on the background context
-/// and does not turn cancellation into an empty catalog.
-enum ManualSnorkelSiteCatalog: Sendable {
+/// **`DiveSiteCatalogLoader.loadSortedCatalog`** fetches ids off the main actor, then returns `[]` when the
+/// caller is cancelled (`guard !Task.isCancelled else { return [] }`) or when **`model(for:)`** cannot
+/// resolve those ids. This sheet's `.task` is cancelled while the modal presents, and its own
+/// **`ModelContext`** cannot rebind catalog-store **`DiveSite`** rows
+/// (**`AppSwiftDataStorePartition.catalogModelTypes`**). Field Guide and Logbook bind on the window
+/// context, which can. Copy the fields in the context that fetched the rows, and do not turn
+/// cancellation into an empty catalog.
+nonisolated enum ManualSnorkelSiteCatalog: Sendable {
     nonisolated static func load(container: ModelContainer) async -> [ManualSnorkelCatalogSite] {
         await Task.detached(priority: .utility) {
             let context = ModelContext(container)
