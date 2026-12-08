@@ -1379,6 +1379,49 @@ struct CrashReportingTests {
         )
     }
 
+    @Test func goDiveUnitTestHost_isActiveOnlyForUnitTestLaunchSignals() {
+        #expect(!GoDiveUnitTestHost.isActive(arguments: [], environment: [:]))
+        #expect(!GoDiveUnitTestHost.isActive(arguments: ["-GoDiveUITest"], environment: [:]))
+        #expect(!GoDiveUnitTestHost.isActive(arguments: [], environment: [GoDiveUnitTestHost.launchEnvironmentKey: "0"]))
+        #expect(!GoDiveUnitTestHost.isActive(
+            arguments: [],
+            environment: [GoDiveUnitTestHost.configurationFileEnvironmentKey: "   "]
+        ))
+        #expect(GoDiveUnitTestHost.isActive(arguments: [GoDiveUnitTestHost.launchArgument], environment: [:]))
+        #expect(GoDiveUnitTestHost.isActive(
+            arguments: [],
+            environment: [GoDiveUnitTestHost.launchEnvironmentKey: "1"]
+        ))
+        #expect(GoDiveUnitTestHost.isActive(
+            arguments: [],
+            environment: ["DYLD_INSERT_LIBRARIES": "/usr/lib/libXCTestBundleInject.dylib"]
+        ))
+        #expect(GoDiveUnitTestHost.isActive(
+            arguments: [],
+            environment: [GoDiveUnitTestHost.configurationFileEnvironmentKey: "/tmp/GoDiveMVP.xctestconfiguration"]
+        ))
+        // The shared scheme passes the flag into this process before app launch.
+        #expect(GoDiveUnitTestHost.isActive())
+    }
+
+    @Test func appendCloudKitAccountStatusDiagnostics_doesNotOpenContainerOnUnitTestHost() async {
+        #expect(GoDiveUnitTestHost.isActive())
+        await AppSwiftDataDualStoreFactory.appendCloudKitAccountStatusDiagnostics()
+    }
+
+    @Test func cloudIdentifierLookup_returnsNilWithoutPhotoLibraryAccess() {
+        #expect(GoDiveUnitTestHost.isActive())
+        #expect(
+            DiveMediaCloudIdentifierResolver.cloudIdentifierString(forLocalIdentifier: "ASSET/L0/123") == nil
+        )
+    }
+
+    @Test func requestPhotoLibraryReadAccess_doesNotPromptOnUnitTestHost() async {
+        #expect(GoDiveUnitTestHost.isActive())
+        let granted = await DiveLibraryMediaAutoAttach.requestPhotoLibraryReadAccess()
+        #expect(!granted)
+    }
+
     @Test func appSwiftDataDualStoreFactory_cloudKitOpenPolicy_versionBumpClearsStickyOnce() {
         let suite = "godive.ckPolicyBump.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!

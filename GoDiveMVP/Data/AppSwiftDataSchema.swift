@@ -16,11 +16,18 @@ enum AppSwiftDataSchema {
     ///
     /// On-disk stores perform file I/O — use **`AppModelContainer.loadProduction()`** at launch on a
     /// background thread; in-memory is fine on any thread.
+    ///
+    /// The unit-test host passes **`enableUserCloudKitSync: false`**. Opening private CloudKit
+    /// there starts **`NSCloudKitMirroringDelegate`**, which SIGTRAPs on the simulator before
+    /// XCTest connects. Production launches still prefer private CloudKit.
     nonisolated static func makeContainer(isStoredInMemoryOnly: Bool) throws -> ModelContainer {
         if isStoredInMemoryOnly {
             return try makeUnifiedContainer(isStoredInMemoryOnly: true)
         }
-        return try AppSwiftDataDualStoreBootstrap.openProductionContainer().container
+        let enableUserCloudKitSync: Bool? = GoDiveUnitTestHost.isActive() ? false : nil
+        return try AppSwiftDataDualStoreBootstrap.openProductionContainer(
+            enableUserCloudKitSync: enableUserCloudKitSync
+        ).container
     }
 
     /// On-disk with an explicit store URL (legacy unified **`default.store`** recovery path).

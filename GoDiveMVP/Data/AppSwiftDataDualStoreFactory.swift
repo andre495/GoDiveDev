@@ -417,7 +417,12 @@ enum AppSwiftDataDualStoreFactory {
     }
 
     /// Appends iCloud account status for the shared container (call after launch; async-safe).
+    ///
+    /// Skipped on the unit-test host. `CKContainer(identifier:)` SIGTRAPs there before
+    /// `accountStatus()` can throw, because the CI simulator build is unsigned and has no
+    /// iCloud entitlement.
     static func appendCloudKitAccountStatusDiagnostics() async {
+        guard !GoDiveUnitTestHost.isActive() else { return }
         guard let root = try? defaultRootDirectory() else { return }
         let container = CKContainer(
             identifier: AppSwiftDataCloudKitCompatibility.iCloudContainerIdentifier
@@ -514,10 +519,22 @@ enum AppSwiftDataDualStoreFactory {
         let probeRoot = rootDirectory.appendingPathComponent("CloudKitProbes", isDirectory: true)
         try? FileManager.default.createDirectory(at: probeRoot, withIntermediateDirectories: true)
 
-        let runner = cloudKitProbeRunner ?? LiveCloudKitProbeRunner()
+        // The live runner opens private CloudKit and stalls later SwiftData tests.
+        // An injected runner is still used so unit tests can fake those probes.
+        let cloudKitLines: [String]
+        if GoDiveUnitTestHost.isActive(), cloudKitProbeRunner == nil {
+            cloudKitLines = [
+                "probeA_userOnlyCloudKit=SKIP unit-test host",
+                "probeB_dualUserCloudKit=SKIP unit-test host",
+                "probeD_coreDataCloudKit=SKIP unit-test host",
+                "probeE_userOnlyAutomaticCloudKit=SKIP unit-test host",
+                "probeF_userProfileOnlyCloudKit=SKIP unit-test host",
+            ]
+        } else {
+            let runner = cloudKitProbeRunner ?? LiveCloudKitProbeRunner()
+            cloudKitLines = runner.runCloudKitProbes(probeRoot: probeRoot)
+        }
 
-        // Probes A, B from CloudKit runner (before C)
-        let cloudKitLines = runner.runCloudKitProbes(probeRoot: probeRoot)
         let probeAB = cloudKitLines.filter { $0.hasPrefix("probeA_") || $0.hasPrefix("probeB_") }
         lines.append(contentsOf: probeAB)
 
@@ -538,7 +555,6 @@ enum AppSwiftDataDualStoreFactory {
             lines.append("probeC_userOnlyLocal=FAIL \(describeErrorForProbe(error))")
         }
 
-        // Probes D, E, F from CloudKit runner (after C)
         let probeDEF = cloudKitLines.filter { $0.hasPrefix("probeD_") || $0.hasPrefix("probeE_") || $0.hasPrefix("probeF_") }
         lines.append(contentsOf: probeDEF)
 
