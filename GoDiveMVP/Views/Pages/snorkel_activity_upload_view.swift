@@ -34,6 +34,8 @@ struct SnorkelActivityUploadView: View {
 
                     snorkelImportSection
 
+                    snorkelPathDivider
+
                     snorkelManualEntrySection
 
                     Spacer(minLength: 0)
@@ -105,6 +107,13 @@ struct SnorkelActivityUploadView: View {
             }
             .tint(AppTheme.Colors.accent)
         }
+    }
+
+    /// Hairline between Garmin file import and manual entry (same rule as Settings section breaks).
+    private var snorkelPathDivider: some View {
+        Divider()
+            .padding(.vertical, AppTheme.Spacing.sm)
+            .accessibilityHidden(true)
     }
 
     private var snorkelManualEntrySection: some View {
