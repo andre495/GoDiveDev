@@ -42,6 +42,20 @@ The user lands on Welcome after session restore with no production Firestore/Sto
 4. App lands on Welcome — no production calls made
 
 Fixes #68.
+## Keep the unit-test host off private CloudKit
+
+The GoDiveMVP unit-test host crashed with SIGTRAP in CloudKit store setup before any test connected. That launch now opens the on-disk stores local-only. A normal app launch still uses private CloudKit.
+
+### Changes
+
+- The test scheme passes `-GoDiveUnitTestHost` at process start. `XCTestConfigurationFilePath` arrives too late to stop the crash.
+- `AppSwiftDataSchema.makeContainer` skips private CloudKit when that host is active.
+- Launch maintenance does not create a `CKContainer` on that host. `CKContainer(identifier:)` traps in the unsigned CI simulator before `accountStatus()` can fail.
+- iOS CI gives Build & Test 90 minutes. The suite was still running when the 45-minute job limit cancelled it.
+- Unit tests run on one simulator. Parallel Clone 1 lost the instruments connection, then the job sat until the limit. A test that runs longer than 3 minutes fails on its own.
+- PhotoKit identifier lookups and the Photos permission prompt no longer run from the unit-test host. Both waited on a system dialog and tripped the 3-minute test limit.
+- CloudKit open probes do not create a private store on the unit-test host. That mirroring delegate stalled the next test suite until the time limit.
+- The unit-test host does not open the production store or mount the production shell. That load was deadlocking later in-memory test containers.
 
 ---
 
