@@ -2406,6 +2406,22 @@ struct GoDiveMVPMiscTests {
                 #expect(brand / list > 1.3)
                 #expect(AppStatusBarEdgeScrimMetrics.brandHeaderMaxScrimOpacity == 0.60)
             }
+            @Test func appTopChromeFadeCurve_fadesToClearAndStaysOrdered() {
+                for stops in [
+                    AppTopChromeFadeCurve.tallChrome,
+                    AppTopChromeFadeCurve.statusBar,
+                    AppTopChromeFadeCurve.brandStatusBar,
+                ] {
+                    #expect(stops.first?.location == 0)
+                    #expect(stops.last?.location == 1)
+                    #expect(stops.last?.opacity == 0)
+                    #expect((stops.first?.opacity ?? 0) > 0.5)
+                    let locations = stops.map(\.location)
+                    #expect(locations == locations.sorted())
+                }
+                #expect(AppTopChromeFadeCurve.brandStatusBar.first?.opacity == 0.60)
+                #expect(AppTopChromeFadeCurve.tallChrome.map(\.opacity) == [0.95, 0.76, 0.52, 0.22, 0])
+            }
             @Test @MainActor
             func navigation_popGestureDelegateAllowsBeginWhenStackHasMoreThanOne() {
                 let nav = UINavigationController(rootViewController: UIViewController())

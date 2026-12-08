@@ -67,57 +67,12 @@ enum AppTheme {
             dark: UIColor(red: 0.02, green: 0.05, blue: 0.09, alpha: 1.0)
         )
 
-        /// Top feather for status bar / **GoDive** header readability — tall, mostly transparent; peaks at **`AppStatusBarEdgeScrimMetrics.brandHeaderMaxScrimOpacity`**.
-        static var statusBarEdgeScrimGradient: LinearGradient {
-            let peak = AppStatusBarEdgeScrimMetrics.brandHeaderMaxScrimOpacity
-            return LinearGradient(
-                stops: [
-                    .init(color: headerScrimBase.opacity(peak), location: 0.0),
-                    .init(color: headerScrimBase.opacity(peak * 0.38), location: 0.12),
-                    .init(color: headerScrimBase.opacity(peak * 0.30), location: 0.42),
-                    .init(color: headerScrimBase.opacity(peak * 0.18), location: 0.72),
-                    .init(color: headerScrimBase.opacity(peak * 0.08), location: 0.90),
-                    .init(color: Color.clear, location: 1.0),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-
         /// Tall ocean fade over scrolling lists under logbook / field guide / explore chrome (matches **`headerScrimBase`**).
         static let listTopChromeScrimBase = headerScrimBase
-
-        static var logbookTopChromeScrimGradient: LinearGradient {
-            LinearGradient(
-                stops: [
-                    .init(color: listTopChromeScrimBase.opacity(0.95), location: 0.0),
-                    .init(color: listTopChromeScrimBase.opacity(0.76), location: 0.24),
-                    .init(color: listTopChromeScrimBase.opacity(0.52), location: 0.48),
-                    .init(color: listTopChromeScrimBase.opacity(0.22), location: 0.72),
-                    .init(color: Color.clear, location: 1.0),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
 
         /// Solid list chrome when **Reduce Transparency** is on (**`LogbookTopChromeScrim`**).
         static var listTopChromeScrimSolid: Color {
             listTopChromeScrimBase.opacity(0.98)
-        }
-
-        /// Short status-bar feather for scroll-under list pages (certifications, buddies, equipment locker).
-        static var listStatusBarEdgeScrimGradient: LinearGradient {
-            LinearGradient(
-                stops: [
-                    .init(color: listTopChromeScrimBase.opacity(0.96), location: 0.0),
-                    .init(color: listTopChromeScrimBase.opacity(0.72), location: 0.45),
-                    .init(color: listTopChromeScrimBase.opacity(0.34), location: 0.78),
-                    .init(color: Color.clear, location: 1.0),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
         }
 
         /// Solid status bar on list pages when **Reduce Transparency** is on.
@@ -132,35 +87,6 @@ enum AppTheme {
 
         /// Deep ocean fade over map imagery (**Explore** map in light mode) — **`surfaceGradientBottom`**.
         static let mapChromeScrimBase = surfaceGradientBottom
-
-        /// Status-bar feather on **Explore** map (light mode).
-        static var exploreMapStatusBarEdgeScrimGradient: LinearGradient {
-            LinearGradient(
-                stops: [
-                    .init(color: mapChromeScrimBase.opacity(0.96), location: 0.0),
-                    .init(color: mapChromeScrimBase.opacity(0.72), location: 0.45),
-                    .init(color: mapChromeScrimBase.opacity(0.34), location: 0.78),
-                    .init(color: Color.clear, location: 1.0),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-
-        /// Tall fade under **Explore** map chrome (light mode).
-        static var exploreMapTopChromeScrimGradient: LinearGradient {
-            LinearGradient(
-                stops: [
-                    .init(color: mapChromeScrimBase.opacity(0.95), location: 0.0),
-                    .init(color: mapChromeScrimBase.opacity(0.76), location: 0.24),
-                    .init(color: mapChromeScrimBase.opacity(0.52), location: 0.48),
-                    .init(color: mapChromeScrimBase.opacity(0.22), location: 0.72),
-                    .init(color: Color.clear, location: 1.0),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
 
         /// Solid **Explore** map chrome when **Reduce Transparency** is on (light mode).
         static var exploreMapTopChromeScrimSolid: Color {

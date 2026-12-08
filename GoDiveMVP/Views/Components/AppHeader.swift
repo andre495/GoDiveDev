@@ -31,7 +31,7 @@ struct AppStatusBarEdgeScrim: View {
 
     /// **Window** safe-area top (from an outer **`GeometryReader`**, e.g. Logbook root).
     let safeAreaTop: CGFloat
-    /// When **`true`**, uses **`listStatusBarEdgeScrimGradient`** (same pale ocean base as wordmark header).
+    /// When **`true`**, uses the short list status-bar feather (same pale ocean base as the wordmark header).
     var usesListChromeFeather: Bool = false
     /// **Explore** map — deep **`surfaceGradientBottom`** fade in light mode.
     var usesExploreMapChrome: Bool = false
@@ -50,23 +50,13 @@ struct AppStatusBarEdgeScrim: View {
 
     private var bandHeight: CGFloat { max(0, safeAreaTop) + feather }
 
-    var body: some View {
-        Group {
-            if reduceTransparency {
-                solidScrim
-                    .frame(height: max(0, safeAreaTop) + 8)
-            } else {
-                gradientScrim
-                    .frame(height: bandHeight)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .top)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+    private var baseColor: Color {
+        usesLightExploreMapChrome
+            ? AppTheme.Colors.mapChromeScrimBase
+            : AppTheme.Colors.headerScrimBase
     }
 
-    @ViewBuilder
-    private var solidScrim: some View {
+    private var solidColor: Color {
         if usesLightExploreMapChrome {
             AppTheme.Colors.exploreMapStatusBarEdgeScrimSolid
         } else if usesListChromeFeather {
@@ -76,15 +66,21 @@ struct AppStatusBarEdgeScrim: View {
         }
     }
 
-    @ViewBuilder
-    private var gradientScrim: some View {
-        if usesLightExploreMapChrome {
-            AppTheme.Colors.exploreMapStatusBarEdgeScrimGradient
-        } else if usesListChromeFeather {
-            AppTheme.Colors.listStatusBarEdgeScrimGradient
+    private var stops: [AppTopChromeFadeStop] {
+        if usesLightExploreMapChrome || usesListChromeFeather {
+            AppTopChromeFadeCurve.statusBar
         } else {
-            AppTheme.Colors.statusBarEdgeScrimGradient
+            AppTopChromeFadeCurve.brandStatusBar
         }
+    }
+
+    var body: some View {
+        AppTopChromeFadeFill(
+            base: baseColor,
+            solid: solidColor,
+            height: reduceTransparency ? max(0, safeAreaTop) + 8 : bandHeight,
+            stops: stops
+        )
     }
 }
 
