@@ -1913,6 +1913,25 @@ struct FriendSharedMediaTests {
             #expect(decodedInvite?.tripID == "AAAA-BBBB")
         }
 
+        @Test func sharedPhotoExportPolicy_shrinksEdgeAfterQualitiesFail() {
+            let attempts = GoDiveSharedPhotoExportPolicy.attempts(maxPixelEdge: 4096)
+            #expect(attempts.count == 12)
+            #expect(attempts[0] == GoDiveSharedPhotoExportAttempt(maxPixelEdge: 4096, quality: 0.85))
+            #expect(attempts[3] == GoDiveSharedPhotoExportAttempt(maxPixelEdge: 4096, quality: 0.45))
+            #expect(attempts[4].maxPixelEdge == 3072)
+            #expect(attempts[8].maxPixelEdge == 2048)
+            #expect(attempts.last?.quality == 0.45)
+        }
+
+        @Test func sharedMediaPublishState_fileSHA256MatchesDataHash() throws {
+            let bytes = Data("shared-video-bytes".utf8)
+            let fileURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("godive-sha-\(UUID().uuidString).mp4")
+            try bytes.write(to: fileURL)
+            defer { try? FileManager.default.removeItem(at: fileURL) }
+            #expect(GoDiveSharedMediaPublishState.sha256Hex(fileURL: fileURL) == GoDiveSharedMediaPublishState.sha256Hex(bytes))
+        }
+
         @Test func sharedVideoExportPolicy_uploadsFullHDWhenItFits() {
             let decision = GoDiveSharedVideoExportPolicy.decision(
                 tier: .fullHD,

@@ -33,10 +33,37 @@ enum GoDiveSharedVideoExportDecision: Sendable, Equatable {
 }
 
 struct GoDiveSharedVideoExportPayload: Sendable {
-    var data: Data
+    /// Encoded MP4 on disk. The caller deletes it after Storage accepts the upload.
+    var fileURL: URL
+    var byteCount: Int
     var width: Int
     var height: Int
     var tier: GoDiveSharedVideoExportTier
+}
+
+struct GoDiveSharedPhotoExportAttempt: Equatable, Sendable {
+    var maxPixelEdge: Int
+    var quality: CGFloat
+}
+
+/// Shrinks a share JPEG until it fits the content cap: quality first, then a smaller edge.
+enum GoDiveSharedPhotoExportPolicy: Sendable {
+    nonisolated static let qualities: [CGFloat] = [0.85, 0.75, 0.6, 0.45]
+    nonisolated static let edgeScales: [CGFloat] = [1, 0.75, 0.5]
+
+    nonisolated static func attempts(
+        maxPixelEdge: Int = GoDiveSharedMediaLimits.photoContentMaxPixelEdge
+    ) -> [GoDiveSharedPhotoExportAttempt] {
+        var attempts: [GoDiveSharedPhotoExportAttempt] = []
+        attempts.reserveCapacity(qualities.count * edgeScales.count)
+        for scale in edgeScales {
+            let edge = max(1, Int((CGFloat(maxPixelEdge) * scale).rounded()))
+            for quality in qualities {
+                attempts.append(GoDiveSharedPhotoExportAttempt(maxPixelEdge: edge, quality: quality))
+            }
+        }
+        return attempts
+    }
 }
 
 /// Chooses whether a transcoded MP4 is uploaded, retried smaller, or abandoned.

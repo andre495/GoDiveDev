@@ -37,7 +37,7 @@ If a friend adds you as a GoDive buddy on one of their trips and chooses to shar
 
 Once connected, open a friend from **Buddies** to browse their **shared dives** (tap their row — friends show a badge on the avatar).
 
-By default (when **Share activities with buddies** is on in Settings), buddies can see dive and snorkel details such as site, date, depth, duration, conditions, tags, and marine life (shown with Field Guide common names). **Notes** and **photos** stay private unless you turn on those Settings toggles. When **Share media with buddies** is on, buddies see thumbnails quickly in **Buddy Feed**, then full-quality photos (up to 20 per activity) and short video clips (up to 10, 30 seconds each) when they open the activity.
+By default (when **Share activities with buddies** is on in Settings), buddies can see dive and snorkel details such as site, date, depth, duration, conditions, tags, and marine life (shown with Field Guide common names). **Notes** and **photos** stay private unless you turn on those Settings toggles. When **Share media with buddies** is on, buddies see thumbnails quickly in **Buddy Feed**, then photos (up to 20 per activity; large ones are reduced until they fit) and short video clips (up to 10, 30 seconds each) when they open the activity.
 
 ### Publishing a new activity
 

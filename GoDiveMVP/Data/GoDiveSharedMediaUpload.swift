@@ -479,22 +479,31 @@ enum GoDiveSharedMediaUpload: Sendable {
             height = dimensions?.height
             exportFingerprint = GoDiveSharedMediaPublishState.sha256Hex(jpeg)
         case .video:
-            guard let mp4 = await GoDiveSharedMediaExport.exportSharedVideoMP4(
-                photosLocalIdentifier: job.photosLocalIdentifier,
-                mediaID: job.mediaID
-            ) else { return nil }
-            contentURL = await GoDiveSharedMediaStorage.uploadTier(
-                ownerUID: ownerUID,
-                activityID: activityID,
-                mediaID: job.mediaID,
-                tier: .video,
-                data: mp4.data
-            )
-            contentBytes = contentURL == nil ? nil : mp4.data.count
-            width = mp4.width
-            height = mp4.height
-            durationSeconds = GoDiveSharedMediaLimits.maxSharedVideoDurationSeconds
-            exportFingerprint = GoDiveSharedMediaPublishState.sha256Hex(mp4.data)
+            do {
+                guard let mp4 = await GoDiveSharedMediaExport.exportSharedVideoMP4(
+                    photosLocalIdentifier: job.photosLocalIdentifier,
+                    mediaID: job.mediaID
+                ) else { return nil }
+                defer { try? FileManager.default.removeItem(at: mp4.fileURL) }
+                guard let fingerprint = GoDiveSharedMediaPublishState.sha256Hex(fileURL: mp4.fileURL) else {
+                    log.error(
+                        "Shared video fingerprint failed media=\(job.mediaID.uuidString, privacy: .private)"
+                    )
+                    return nil
+                }
+                contentURL = await GoDiveSharedMediaStorage.uploadFile(
+                    ownerUID: ownerUID,
+                    activityID: activityID,
+                    mediaID: job.mediaID,
+                    tier: .video,
+                    fileURL: mp4.fileURL
+                )
+                contentBytes = contentURL == nil ? nil : mp4.byteCount
+                width = mp4.width
+                height = mp4.height
+                durationSeconds = GoDiveSharedMediaLimits.maxSharedVideoDurationSeconds
+                exportFingerprint = fingerprint
+            }
         }
 
         guard let contentURL else {

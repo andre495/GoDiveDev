@@ -77,6 +77,22 @@ enum GoDiveSharedMediaPublishState: Sendable {
             .joined()
     }
 
+    /// Same fingerprint as **`sha256Hex(_:)`**, reading the file in chunks so a video is not loaded whole.
+    nonisolated static func sha256Hex(fileURL: URL) -> String? {
+        guard let handle = try? FileHandle(forReadingFrom: fileURL) else { return nil }
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        let chunkSize = 256 * 1024
+        while true {
+            let chunk = handle.readData(ofLength: chunkSize)
+            if chunk.isEmpty { break }
+            hasher.update(data: chunk)
+        }
+        return hasher.finalize()
+            .map { String(format: "%02x", $0) }
+            .joined()
+    }
+
     @MainActor
     static func loadActivity(ownerUID: String, activityID: UUID) -> ActivityRecord {
         loadActivityRecord(ownerUID: ownerUID, activityID: activityID)

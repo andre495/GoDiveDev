@@ -116,6 +116,34 @@ enum GoDiveSharedMediaStorage: Sendable {
         }
     }
 
+    /// Uploads a file already on disk. Does not copy it into memory and does not delete `fileURL`.
+    nonisolated static func uploadFile(
+        ownerUID: String,
+        activityID: UUID,
+        mediaID: UUID,
+        tier: Tier,
+        fileURL: URL
+    ) async -> String? {
+        GoDiveFirebaseBootstrap.configureIfNeeded()
+        guard GoDiveFirebaseBootstrap.isConfigured else { return nil }
+        guard Auth.auth().currentUser?.uid == ownerUID else { return nil }
+        let byteCount = (try? fileURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+        guard byteCount > 0, byteCount <= tier.maxUploadBytes else { return nil }
+
+        let path = objectPath(ownerUID: ownerUID, activityID: activityID, mediaID: mediaID, tier: tier)
+        let ref = Storage.storage().reference().child(path)
+        let metadata = StorageMetadata()
+        metadata.contentType = tier.contentType
+        do {
+            _ = try await ref.putFileAsync(from: fileURL, metadata: metadata)
+            let url = try await ref.downloadURL()
+            return url.absoluteString
+        } catch {
+            log.error("Shared media file upload failed: \(String(describing: error), privacy: .private)")
+            return nil
+        }
+    }
+
     nonisolated private static func uploadTierFile(
         ownerUID: String,
         activityID: UUID,

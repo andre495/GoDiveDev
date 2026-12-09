@@ -133,10 +133,13 @@ enum GoDiveSharedMediaExport: Sendable {
 
     #if canImport(UIKit)
     nonisolated static func sharePhotoJPEG(from image: UIImage) -> Data? {
-        let normalized = normalizedSharePhotoImage(from: image)
-        let qualities: [CGFloat] = [0.85, 0.75]
-        for quality in qualities {
-            guard let data = normalized.jpegData(compressionQuality: quality),
+        for attempt in GoDiveSharedPhotoExportPolicy.attempts() {
+            let normalized = normalizedSharePhotoImage(
+                from: image,
+                maxPixelEdge: attempt.maxPixelEdge
+            )
+            guard let data = normalized.jpegData(compressionQuality: attempt.quality),
+                  !data.isEmpty,
                   data.count <= GoDiveSharedMediaLimits.photoContentMaxBytes
             else { continue }
             return data
@@ -145,10 +148,13 @@ enum GoDiveSharedMediaExport: Sendable {
     }
 
     /// Re-encodes through a bitmap context so location / EXIF metadata is not copied into shared JPEGs.
-    nonisolated static func normalizedSharePhotoImage(from image: UIImage) -> UIImage {
+    nonisolated static func normalizedSharePhotoImage(
+        from image: UIImage,
+        maxPixelEdge: Int = GoDiveSharedMediaLimits.photoContentMaxPixelEdge
+    ) -> UIImage {
         let scaled = DiveMediaPreviewPersistence.scaledImage(
             image,
-            maxPixelEdge: CGFloat(GoDiveSharedMediaLimits.photoContentMaxPixelEdge)
+            maxPixelEdge: CGFloat(maxPixelEdge)
         )
         let pixelWidth = max(scaled.size.width * scaled.scale, 1)
         let pixelHeight = max(scaled.size.height * scaled.scale, 1)
@@ -197,20 +203,27 @@ enum GoDiveSharedMediaExport: Sendable {
                 exportedByteCount: file?.byteCount
             ) {
             case .upload:
-                guard let data = file?.data else {
+                guard let fileURL = file?.fileURL else {
                     logExportFailure(.transcodeFailed, mediaID: mediaID)
                     return nil
                 }
                 return GoDiveSharedVideoExportPayload(
-                    data: data,
+                    fileURL: fileURL,
+                    byteCount: file?.byteCount ?? 0,
                     width: tier.width,
                     height: tier.height,
                     tier: tier
                 )
             case .retry(let next, let reason):
+                if let fileURL = file?.fileURL {
+                    try? FileManager.default.removeItem(at: fileURL)
+                }
                 logExportFailure(reason, mediaID: mediaID)
                 tier = next
             case .giveUp(let reason):
+                if let fileURL = file?.fileURL {
+                    try? FileManager.default.removeItem(at: fileURL)
+                }
                 logExportFailure(reason, mediaID: mediaID)
                 return nil
             }
@@ -226,7 +239,8 @@ enum GoDiveSharedMediaExport: Sendable {
 
     nonisolated private struct SharedMP4File: Sendable {
         var byteCount: Int
-        var data: Data?
+        /// Set only when the file is small enough to upload. Oversized encodes are deleted first.
+        var fileURL: URL?
     }
 
     nonisolated private static func writeSharedMP4(
@@ -262,7 +276,6 @@ enum GoDiveSharedMediaExport: Sendable {
 
         let outputURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("godive-shared-media-\(UUID().uuidString).mp4")
-        defer { try? FileManager.default.removeItem(at: outputURL) }
 
         guard let export = AVAssetExportSession(
             asset: composition,
@@ -276,20 +289,27 @@ enum GoDiveSharedMediaExport: Sendable {
             do {
                 try await export.export(to: outputURL, as: .mp4)
             } catch {
+                try? FileManager.default.removeItem(at: outputURL)
                 return nil
             }
         } else {
             await export.export()
-            guard export.status == .completed else { return nil }
+            guard export.status == .completed else {
+                try? FileManager.default.removeItem(at: outputURL)
+                return nil
+            }
         }
 
         let byteCount = (try? outputURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
-        guard let byteCount, byteCount > 0 else { return nil }
-        if byteCount > GoDiveSharedMediaLimits.videoStorageMaxBytes {
-            return SharedMP4File(byteCount: byteCount, data: nil)
+        guard let byteCount, byteCount > 0 else {
+            try? FileManager.default.removeItem(at: outputURL)
+            return nil
         }
-        guard let data = try? Data(contentsOf: outputURL) else { return nil }
-        return SharedMP4File(byteCount: data.count, data: data)
+        if byteCount > GoDiveSharedMediaLimits.videoStorageMaxBytes {
+            try? FileManager.default.removeItem(at: outputURL)
+            return SharedMP4File(byteCount: byteCount, fileURL: nil)
+        }
+        return SharedMP4File(byteCount: byteCount, fileURL: outputURL)
     }
     #endif
 }
