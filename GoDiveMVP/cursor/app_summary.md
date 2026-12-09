@@ -146,6 +146,8 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 | **Trips** | Planner list (upcoming / active / past); detail with map hero, stats, activities, buddies, media, share card |
 | **Equipment / Certs** | Locker + service reminders; cert OCR from card photos |
 
+Fullscreen photo and video viewers (your log and a friend’s shared media) pinch-zoom while your fingers are down, including during playback, then snap back on release.
+
 ---
 
 ## User preferences (high level)

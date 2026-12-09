@@ -35,6 +35,7 @@ struct FriendSharedMediaFullscreenView: View {
     @State private var tagOverviewGrabberTranslation: CGFloat = 0
     @State private var isPlaybackPausedByUser = false
     @State private var showsPlaybackChrome = true
+    @State private var pinchSession = MediaMomentaryPinchZoomSession()
     @State private var commonNameByUUID: [String: String] = [:]
 
     private var isTagSheetPresented: Bool {
@@ -120,10 +121,22 @@ struct FriendSharedMediaFullscreenView: View {
                 mediaPager(size: containerSize)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
+                    .mediaMomentaryPinchZoom(
+                        isEnabled: !isTagSheetPresented,
+                        session: pinchSession
+                    ) { active in
+                        guard active else { return }
+                        horizontalDragTranslation = 0
+                        verticalDismissTranslation = 0
+                        lockedDragAxis = nil
+                    }
                     .offset(y: verticalDismissTranslation)
                     .scaleEffect(dismissScale)
                     .gesture(interactionGesture(containerSize: containerSize))
-                    .onTapGesture(perform: togglePlaybackChrome)
+                    .onTapGesture {
+                        guard !pinchSession.shouldIgnoreTap() else { return }
+                        togglePlaybackChrome()
+                    }
                     .allowsHitTesting(!isTagSheetPresented)
 
                 if !showsTagOverviewSheet {
@@ -426,8 +439,10 @@ struct FriendSharedMediaFullscreenView: View {
     private func isVideoPlaybackActive(for item: FriendSharedMediaPresentation.DisplayItem) -> Bool {
         item.kind == .video
             && item.mediaID == selectedMediaID
-            && horizontalDragTranslation == 0
-            && verticalDismissTranslation == 0
+            && (
+                !pinchSession.appliesDragTranslation
+                    || (horizontalDragTranslation == 0 && verticalDismissTranslation == 0)
+            )
     }
 
     private func mountedMediaOpacity(
@@ -493,6 +508,12 @@ struct FriendSharedMediaFullscreenView: View {
             coordinateSpace: .local
         )
         .onChanged { value in
+            pinchSession.dragChanged()
+            guard pinchSession.appliesDragTranslation else {
+                horizontalDragTranslation = 0
+                verticalDismissTranslation = 0
+                return
+            }
             if lockedDragAxis == nil {
                 lockedDragAxis = LinkedMediaFullscreenPresentation.lockedDragAxis(
                     translation: value.translation
@@ -514,6 +535,11 @@ struct FriendSharedMediaFullscreenView: View {
         }
         .onEnded { value in
             defer { lockedDragAxis = nil }
+            if pinchSession.consumeDragEndIfNeeded() {
+                horizontalDragTranslation = 0
+                verticalDismissTranslation = 0
+                return
+            }
 
             switch lockedDragAxis {
             case .horizontal:

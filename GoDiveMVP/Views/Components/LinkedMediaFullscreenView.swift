@@ -109,6 +109,7 @@ struct LinkedMediaFullscreenView: View {
     @State private var isPlaybackPausedByUser = false
     /// Top / bottom / center chrome — tap empty media area to hide / show (Photos-style).
     @State private var showsPlaybackChrome = true
+    @State private var pinchSession = MediaMomentaryPinchZoomSession()
 
     /// When set, presents the dive Media **large**-detent overview sheet on first appearance.
     var initialTagOverviewMode: DiveActivityMediaLargeDetentMode? = nil
@@ -284,10 +285,22 @@ struct LinkedMediaFullscreenView: View {
                 mediaPager(size: containerSize)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
+                    .mediaMomentaryPinchZoom(
+                        isEnabled: !isTagSheetPresented,
+                        session: pinchSession
+                    ) { active in
+                        guard active else { return }
+                        horizontalDragTranslation = 0
+                        verticalDismissTranslation = 0
+                        lockedDragAxis = nil
+                    }
                     .offset(y: verticalDismissTranslation)
                     .scaleEffect(dismissScale)
                     .gesture(interactionGesture(containerSize: containerSize))
-                    .onTapGesture(perform: togglePlaybackChrome)
+                    .onTapGesture {
+                        guard !pinchSession.shouldIgnoreTap() else { return }
+                        togglePlaybackChrome()
+                    }
                     .allowsHitTesting(!isTagSheetPresented)
 
                 if !showsTagOverviewSheet {
@@ -542,11 +555,16 @@ struct LinkedMediaFullscreenView: View {
         .zIndex(role == .selected ? 1 : 0)
     }
 
+    /// A pinch must not unmount the player when a shared drag writes a stray translation.
+    private var keepsVideoMountedWhilePinching: Bool {
+        !pinchSession.appliesDragTranslation
+            || (horizontalDragTranslation == 0 && verticalDismissTranslation == 0)
+    }
+
     private func isVideoPlaybackActive(for media: DiveMediaPhoto) -> Bool {
         media.resolvedMediaKind == .video
             && media.id == selectedMediaID
-            && horizontalDragTranslation == 0
-            && verticalDismissTranslation == 0
+            && keepsVideoMountedWhilePinching
             && DiveBuddyDetailPresentation.shouldAutoPlaySelectedVideo(for: media)
     }
 
@@ -613,6 +631,12 @@ struct LinkedMediaFullscreenView: View {
             coordinateSpace: .local
         )
         .onChanged { value in
+            pinchSession.dragChanged()
+            guard pinchSession.appliesDragTranslation else {
+                horizontalDragTranslation = 0
+                verticalDismissTranslation = 0
+                return
+            }
             if lockedDragAxis == nil {
                 lockedDragAxis = LinkedMediaFullscreenPresentation.lockedDragAxis(
                     translation: value.translation
@@ -634,6 +658,11 @@ struct LinkedMediaFullscreenView: View {
         }
         .onEnded { value in
             defer { lockedDragAxis = nil }
+            if pinchSession.consumeDragEndIfNeeded() {
+                horizontalDragTranslation = 0
+                verticalDismissTranslation = 0
+                return
+            }
 
             switch lockedDragAxis {
             case .horizontal:
