@@ -255,10 +255,7 @@ struct ExploreView: View {
     }
 
     private var explorePageContent: some View {
-        GeometryReader { proxy in
-            let topInset = proxy.safeAreaInsets.top + exploreTopChromeHeight
-            let bottomInset = proxy.safeAreaInsets.bottom + AppTheme.Spacing.md
-
+        AppTopChromePage(headerClearance: $exploreTopChromeHeight) { metrics in
             ZStack(alignment: .top) {
                 if viewMode == .list, !GoDiveUITestConfiguration.isActive {
                     WaterBubbleBackground(
@@ -280,7 +277,7 @@ struct ExploreView: View {
                             isCacheEmpty: scopeCache == .empty
                         ) {
                             ExploreCatalogMapLoadingPlaceholder()
-                                .ignoresSafeArea()
+                                .appFullBleedUnderTopChrome()
                                 .onAppear {
                                     CatalogTabLoadDiagnostics.note(
                                         "explore.ui SPINNER display=\(displayedPlottableSites.count) inFlight=\(isScopeCacheRebuildInFlight) cacheEmpty=\(scopeCache == .empty) scope=\(siteScope) allSites=\(scopeCache.allSitesPlottableSites.count) logbook=\(scopeCache.logbookPlottableSites.count) logbookIDs=\(scopeCache.logbookSiteIDs.count) diveSites=\(diveSites.count) hasLoadedSites=\(hasLoadedDiveSiteCatalog)"
@@ -289,7 +286,7 @@ struct ExploreView: View {
                         } else if displayedPlottableSites.isEmpty {
                             exploreSiteListEmptyState
                                 .padding(.horizontal, AppTheme.Spacing.lg)
-                                .padding(.top, topInset)
+                                .padding(.top, metrics.topInset)
                                 .onAppear {
                                     CatalogTabLoadDiagnostics.note(
                                         "explore.ui EMPTY display=0 inFlight=\(isScopeCacheRebuildInFlight) cacheEmpty=\(scopeCache == .empty) scope=\(siteScope) allSites=\(scopeCache.allSitesPlottableSites.count) diveSites=\(diveSites.count)"
@@ -304,7 +301,7 @@ struct ExploreView: View {
                             ) { selection in
                                 openExploreSiteSelection(selection)
                             }
-                            .ignoresSafeArea()
+                            .appFullBleedUnderTopChrome()
                             .onAppear {
                                 CatalogTabLoadDiagnostics.note(
                                     "explore.ui MAP display=\(displayedPlottableSites.count) scope=\(siteScope) inFlight=\(isScopeCacheRebuildInFlight)"
@@ -312,54 +309,20 @@ struct ExploreView: View {
                             }
                         }
                     case .list:
-                        exploreSiteList(topInset: topInset, bottomInset: bottomInset)
+                        exploreSiteList(topInset: metrics.topInset, bottomInset: metrics.bottomInset)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                if viewMode == .list, showsScopedSiteContent {
-                    LogbookTopChromeScrim(
-                        topObstructionHeight: topInset,
-                        featherHeight: CollapsibleInlineTitleHeaderPresentation.listScrollFadeFeatherHeight
-                    )
-                    .padding(.top, -proxy.safeAreaInsets.top)
-                    .ignoresSafeArea(edges: .top)
-                    .allowsHitTesting(false)
-                    .zIndex(0.5)
-                }
-
-                if viewMode == .map {
-                    ExploreMapTopChromeScrim(topObstructionHeight: topInset)
-                        .padding(.top, -proxy.safeAreaInsets.top)
-                        .ignoresSafeArea(edges: .top)
-                        .allowsHitTesting(false)
-                        .zIndex(0.5)
-                }
-
-                // Absorbs map / list pans in the chrome band so My Sites | All Sites stays tappable.
-                Color.clear
-                    .frame(height: topInset)
-                    .frame(maxWidth: .infinity, alignment: .top)
-                    .contentShape(Rectangle())
-                    .accessibilityHidden(true)
-                    .zIndex(0.75)
-
-                ExploreTopChrome(
-                    viewMode: $viewMode,
-                    siteScope: $siteScope,
-                    showsSiteScopeToggle: showsSiteScopeToggle && isExploreNavigationStackAtRoot,
-                    statusBarSafeAreaTop: proxy.safeAreaInsets.top,
-                    statusBarScrimIsProvidedExternally: true,
-                    onAddDiveSite: { showsAddDiveSiteSheet = true }
-                )
-                .frame(maxWidth: .infinity, alignment: .top)
-                .zIndex(1)
             }
-            .frame(width: proxy.size.width, height: proxy.size.height)
-            .ignoresSafeArea(edges: .bottom)
-        }
-        .onPreferenceChange(AppHeaderMetrics.HeightKey.self) { height in
-            if height > 0 { exploreTopChromeHeight = height }
+        } chrome: { metrics in
+            ExploreTopChrome(
+                viewMode: $viewMode,
+                siteScope: $siteScope,
+                showsSiteScopeToggle: showsSiteScopeToggle && isExploreNavigationStackAtRoot,
+                statusBarSafeAreaTop: metrics.safeAreaTop,
+                statusBarScrimIsProvidedExternally: true,
+                onAddDiveSite: { showsAddDiveSiteSheet = true }
+            )
         }
     }
 
@@ -494,7 +457,7 @@ struct ExploreView: View {
             .scrollDismissesKeyboard(.interactively)
             .background(Color.clear)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .ignoresSafeArea(edges: [.top, .bottom])
+            .appFullBleedUnderTopChrome()
             .listScrollToTopTrigger(nonce: listScrollToTopNonce)
         }
     }

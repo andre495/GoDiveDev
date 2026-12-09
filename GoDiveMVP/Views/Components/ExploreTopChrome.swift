@@ -6,7 +6,7 @@ struct ExploreTopChrome: View {
     @Binding var siteScope: ExploreSiteScope
     let showsSiteScopeToggle: Bool
     let statusBarSafeAreaTop: CGFloat
-    /// When **`true`**, the parent draws **`ExploreMapTopChromeScrim`** / **`LogbookTopChromeScrim`** (Activity Log).
+    /// When **`true`**, the parent draws the Activity Log top fade (**`AppTopChromePage`**).
     var statusBarScrimIsProvidedExternally: Bool = false
     let onAddDiveSite: () -> Void
 

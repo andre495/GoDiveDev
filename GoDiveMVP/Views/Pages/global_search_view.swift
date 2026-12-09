@@ -56,22 +56,15 @@ struct GlobalSearchView: View {
     var body: some View {
         NavigationStack(path: $path) {
             GeometryReader { proxy in
-                let safeAreaTop = proxy.safeAreaInsets.top
-
-                ZStack(alignment: .top) {
-                    searchStackContent(
-                        safeAreaTop: safeAreaTop,
-                        containerWidth: proxy.size.width
-                    )
-                }
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .ignoresSafeArea(edges: .bottom)
-                .onAppear {
-                    resultsContainerWidth = proxy.size.width
-                }
-                .onChange(of: proxy.size.width) { _, width in
-                    resultsContainerWidth = width
-                }
+                searchStackContent(containerWidth: proxy.size.width)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .ignoresSafeArea(edges: .bottom)
+                    .onAppear {
+                        resultsContainerWidth = proxy.size.width
+                    }
+                    .onChange(of: proxy.size.width) { _, width in
+                        resultsContainerWidth = width
+                    }
             }
             .toolbar(.hidden, for: .navigationBar)
             .toolbarBackground(.hidden, for: .navigationBar)
@@ -225,14 +218,14 @@ struct GlobalSearchView: View {
     }
 
     @ViewBuilder
-    private func searchStackContent(safeAreaTop: CGFloat, containerWidth: CGFloat) -> some View {
+    private func searchStackContent(containerWidth: CGFloat) -> some View {
         ZStack(alignment: .top) {
-            genericSearchPage(safeAreaTop: safeAreaTop, containerWidth: containerWidth)
+            genericSearchPage(containerWidth: containerWidth)
 
             catalogWarmerLayer
 
             if isResultsPanelVisible, path.isEmpty {
-                searchResultsPanel(safeAreaTop: safeAreaTop, containerWidth: containerWidth)
+                searchResultsPanel(containerWidth: containerWidth)
             }
         }
     }
@@ -256,10 +249,9 @@ struct GlobalSearchView: View {
                 displayedResults: $displayedResults,
                 searchTask: $searchTask,
                 catalogSyncToken: $catalogSyncToken,
-                resultsTopChromeHeight: $resultsTopChromeHeight,
-                automaticallyRenumberDives: automaticallyRenumberDives,
-                safeAreaTop: 0,
-                resultsDismissDragOffset: 0,
+        resultsTopChromeHeight: $resultsTopChromeHeight,
+        automaticallyRenumberDives: automaticallyRenumberDives,
+        resultsDismissDragOffset: 0,
                 catalogStore: catalogStore,
                 mediaSnapshotStore: mediaSnapshotStore,
                 rendersResultsBody: false,
@@ -274,7 +266,7 @@ struct GlobalSearchView: View {
         }
     }
 
-    private func genericSearchPage(safeAreaTop: CGFloat, containerWidth: CGFloat) -> some View {
+    private func genericSearchPage(containerWidth: CGFloat) -> some View {
         ZStack(alignment: .top) {
             ProfileBubbleBackgroundLayer(
                 animationPaused: areIdleBubblesPaused,
@@ -283,7 +275,6 @@ struct GlobalSearchView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             GlobalSearchContextTokensView(
-                safeAreaTop: safeAreaTop,
                 isKeyboardVisible: isKeyboardVisible,
                 keyboardOverlapHeight: keyboardOverlapHeight,
                 onSelect: selectContextToken
@@ -302,7 +293,7 @@ struct GlobalSearchView: View {
     }
 
     @ViewBuilder
-    private func searchResultsPanel(safeAreaTop: CGFloat, containerWidth: CGFloat) -> some View {
+    private func searchResultsPanel(containerWidth: CGFloat) -> some View {
         ZStack(alignment: .top) {
             AppTheme.Colors.screenBackgroundGradient
                 .ignoresSafeArea()
@@ -312,7 +303,6 @@ struct GlobalSearchView: View {
                     ownerProfileID: ownerProfileID,
                     query: $query,
                     snapshotStore: mediaSnapshotStore,
-                    safeAreaTop: safeAreaTop,
                     resultsTopChromeHeight: $resultsTopChromeHeight,
                     scrollDisabled: GlobalSearchResultsDismissPresentation.locksResultsListScroll(
                         isDismissDragActive: isResultsDismissDragActive,
@@ -341,7 +331,6 @@ struct GlobalSearchView: View {
                     catalogSyncToken: $catalogSyncToken,
                     resultsTopChromeHeight: $resultsTopChromeHeight,
                     automaticallyRenumberDives: automaticallyRenumberDives,
-                    safeAreaTop: safeAreaTop,
                     resultsDismissDragOffset: resultsDismissDragOffset,
                     catalogStore: catalogStore,
                     mediaSnapshotStore: mediaSnapshotStore,
@@ -746,7 +735,6 @@ private struct GlobalSearchSearchIndexLayer: View {
     @Binding var catalogSyncToken: String
     @Binding var resultsTopChromeHeight: CGFloat
     let automaticallyRenumberDives: Bool
-    let safeAreaTop: CGFloat
     let resultsDismissDragOffset: CGFloat
     let onPushDestination: (GlobalSearchPresentation.Destination) -> Void
     let onBackToCategoryBrowse: () -> Void
@@ -811,7 +799,6 @@ private struct GlobalSearchSearchIndexLayer: View {
         catalogSyncToken: Binding<String>,
         resultsTopChromeHeight: Binding<CGFloat>,
         automaticallyRenumberDives: Bool,
-        safeAreaTop: CGFloat,
         resultsDismissDragOffset: CGFloat,
         catalogStore: GlobalSearchCatalogStore,
         mediaSnapshotStore: GlobalSearchMediaSnapshotStore,
@@ -829,7 +816,6 @@ private struct GlobalSearchSearchIndexLayer: View {
         _catalogSyncToken = catalogSyncToken
         _resultsTopChromeHeight = resultsTopChromeHeight
         self.automaticallyRenumberDives = automaticallyRenumberDives
-        self.safeAreaTop = safeAreaTop
         self.resultsDismissDragOffset = resultsDismissDragOffset
         self.catalogStore = catalogStore
         self.mediaSnapshotStore = mediaSnapshotStore
@@ -1042,7 +1028,7 @@ private struct GlobalSearchSearchIndexLayer: View {
 
     @ViewBuilder
     private var activeSearchResultsBody: some View {
-        ZStack(alignment: .top) {
+        AppTopChromePage(headerClearance: $resultsTopChromeHeight) { metrics in
             Group {
                 if displayedResults.isEmpty && !showsMediaSection {
                     Group {
@@ -1060,9 +1046,11 @@ private struct GlobalSearchSearchIndexLayer: View {
                             )
                         }
                     }
+                    .padding(.top, metrics.topInset)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 } else if usesFlatScopedResults {
                     scopedResultsList(
+                        topInset: metrics.topInset,
                         scrollDisabled: GlobalSearchResultsDismissPresentation.locksResultsListScroll(
                             isDismissDragActive: isResultsDismissDragActive,
                             dragOffset: resultsDismissDragOffset
@@ -1070,6 +1058,7 @@ private struct GlobalSearchSearchIndexLayer: View {
                     )
                 } else {
                     sectionedResultsList(
+                        safeAreaTop: metrics.safeAreaTop,
                         scrollDisabled: GlobalSearchResultsDismissPresentation.locksResultsListScroll(
                             isDismissDragActive: isResultsDismissDragActive,
                             dragOffset: resultsDismissDragOffset
@@ -1078,20 +1067,9 @@ private struct GlobalSearchSearchIndexLayer: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-
-            LogbookTopChromeScrim(
-                topObstructionHeight: GlobalSearchPresentation.ResultsChromePresentation.topScrimObstructionHeight(
-                    safeAreaTop: safeAreaTop,
-                    chromeHeight: resultsTopChromeHeight
-                )
-            )
-            .padding(.top, -safeAreaTop)
-            .ignoresSafeArea(edges: .top)
-            .allowsHitTesting(false)
-            .zIndex(GlobalSearchPresentation.ResultsChromePresentation.topScrimZIndex)
-
+            .appFullBleedUnderTopChrome()
+        } chrome: { _ in
             GlobalSearchResultsTopChrome(
-                statusBarSafeAreaTop: safeAreaTop,
                 trailingTitle: scopedCountTitle,
                 trailingTitleAccessibilityIdentifier: "GlobalSearch.Scoped.CountTitle",
                 trailingTitleOpacity: GlobalSearchPresentation.ResultsCountTitlePresentation.titleOpacity(
@@ -1099,39 +1077,28 @@ private struct GlobalSearchSearchIndexLayer: View {
                 ),
                 onBack: onBackToCategoryBrowse
             )
-            .zIndex(GlobalSearchPresentation.ResultsChromePresentation.topChromeZIndex)
-        }
-        .onPreferenceChange(AppHeaderMetrics.HeightKey.self) { height in
-            if height > 0 {
-                resultsTopChromeHeight = height
-            }
         }
     }
 
-    private func resultsListTopInsetRow() -> some View {
+    private func resultsListTopInsetRow(height: CGFloat) -> some View {
         Color.clear
-            .frame(
-                height: GlobalSearchPresentation.ContextTokenPresentation.resultsListTopInset(
-                    safeAreaTop: safeAreaTop,
-                    chromeHeight: resultsTopChromeHeight
-                )
-            )
+            .frame(height: height)
             .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
             .accessibilityHidden(true)
     }
 
-    private func scopedResultsList(scrollDisabled: Bool) -> some View {
+    private func scopedResultsList(topInset: CGFloat, scrollDisabled: Bool) -> some View {
         List {
-            resultsListTopInsetRow()
+            resultsListTopInsetRow(height: topInset)
             ForEach(scopedRowContents) { content in
                 resultRowButton(for: content)
             }
         }
         .globalSearchResultsListChrome()
         .scrollDisabled(scrollDisabled)
-        .ignoresSafeArea(edges: .top)
+        .appFullBleedUnderTopChrome()
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             geometry.contentOffset.y + geometry.contentInsets.top
         } action: { _, offset in
@@ -1140,11 +1107,12 @@ private struct GlobalSearchSearchIndexLayer: View {
         .accessibilityIdentifier(GlobalSearchPresentation.resultsListAccessibilityIdentifier)
     }
 
-    private func sectionedResultsList(scrollDisabled: Bool) -> some View {
+    private func sectionedResultsList(safeAreaTop: CGFloat, scrollDisabled: Bool) -> some View {
         let textSectionsByKind = Dictionary(
             uniqueKeysWithValues: displayedResults.sections.map { ($0.kind, $0) }
         )
-        let pinnedHeaderTopMargin = GlobalSearchPresentation.ResultsSectionHeaderPresentation.scrollContentTopMargin()
+        let pinnedHeaderTopMargin = GlobalSearchPresentation.ResultsSectionHeaderPresentation
+            .fullBleedScrollContentTopMargin(safeAreaTop: safeAreaTop)
         return List {
             ForEach(GlobalSearchPresentation.SectionKind.resultSectionDisplayOrder) { kind in
                 if kind == .media {
@@ -1166,6 +1134,7 @@ private struct GlobalSearchSearchIndexLayer: View {
         .globalSearchResultsListChrome()
         .contentMargins(.top, pinnedHeaderTopMargin, for: .scrollContent)
         .scrollDisabled(scrollDisabled)
+        .appFullBleedUnderTopChrome()
         .accessibilityIdentifier(GlobalSearchPresentation.resultsListAccessibilityIdentifier)
     }
 
@@ -1734,44 +1703,36 @@ private struct GlobalSearchSearchDestinationScreen: View {
 }
 
 private struct GlobalSearchContextTokensView: View {
-    let safeAreaTop: CGFloat
     let isKeyboardVisible: Bool
     let keyboardOverlapHeight: CGFloat
     let onSelect: (GlobalSearchPresentation.ContextToken) -> Void
 
     /// Bumps after a tile tap so SwiftUI fires the selection haptic without blocking navigation.
     @State private var categorySelectHapticTick = 0
+    @State private var headerClearance: CGFloat = AppTheme.Layout.appHeaderClearanceFallback
 
     private var tokens: [GlobalSearchPresentation.ContextToken] {
         GlobalSearchPresentation.ContextToken.allCases
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            let layout = GlobalSearchPresentation.ContextTokenPresentation.self
-            let resolvedSafeAreaTop = AppScrollUnderHeaderListLayout.resolvedSafeAreaTop(safeAreaTop)
-            let resolvedSafeAreaBottom = AppScrollUnderHeaderListLayout.resolvedSafeAreaBottom(
-                geometry.safeAreaInsets.bottom
-            )
+        let layout = GlobalSearchPresentation.ContextTokenPresentation.self
+        AppTopChromePage(headerClearance: $headerClearance) { metrics in
             let bottomInset = layout.categoryGridBottomInset(
-                resolvedSafeAreaBottom: resolvedSafeAreaBottom,
+                resolvedSafeAreaBottom: metrics.safeAreaBottom,
                 keyboardOverlapHeight: keyboardOverlapHeight,
                 isKeyboardVisible: isKeyboardVisible
             )
-
-            VStack(spacing: layout.headerToGridSpacing) {
-                GlobalSearchIdleHeader(statusBarSafeAreaTop: resolvedSafeAreaTop)
-                    .padding(.top, resolvedSafeAreaTop)
-
-                categoryGrid
-                    .padding(.horizontal, layout.contentHorizontalPadding)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .padding(.bottom, bottomInset)
-            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
-            .animation(.easeInOut(duration: 0.25), value: bottomInset)
+            categoryGrid
+                .padding(.horizontal, layout.contentHorizontalPadding)
+                .padding(.top, metrics.topInset + layout.headerToGridSpacing)
+                .padding(.bottom, bottomInset)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .appFullBleedUnderTopChrome()
+        } chrome: { _ in
+            GlobalSearchIdleHeader()
         }
-        .ignoresSafeArea(edges: .top)
+        .animation(.easeInOut(duration: 0.25), value: keyboardOverlapHeight)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(GlobalSearchPresentation.contextTokensAccessibilityIdentifier)
     }
@@ -1819,7 +1780,6 @@ private struct GlobalSearchContextTokensView: View {
 }
 
 struct GlobalSearchResultsTopChrome: View {
-    let statusBarSafeAreaTop: CGFloat
     /// Optional trailing title rendered on the back-button row (above the scrim), e.g. the media count title.
     var trailingTitle: String?
     var trailingTitleAccessibilityIdentifier: String?
@@ -1828,13 +1788,11 @@ struct GlobalSearchResultsTopChrome: View {
     let onBack: () -> Void
 
     init(
-        statusBarSafeAreaTop: CGFloat,
         trailingTitle: String? = nil,
         trailingTitleAccessibilityIdentifier: String? = nil,
         trailingTitleOpacity: Double = 1,
         onBack: @escaping () -> Void
     ) {
-        self.statusBarSafeAreaTop = statusBarSafeAreaTop
         self.trailingTitle = trailingTitle
         self.trailingTitleAccessibilityIdentifier = trailingTitleAccessibilityIdentifier
         self.trailingTitleOpacity = trailingTitleOpacity
@@ -1865,12 +1823,6 @@ struct GlobalSearchResultsTopChrome: View {
         }
         .padding(.horizontal, AppTheme.Spacing.lg)
         .appTopChromeVerticalPadding()
-        .background(alignment: .top) {
-            if statusBarSafeAreaTop > 0.5 {
-                AppStatusBarEdgeScrim(safeAreaTop: statusBarSafeAreaTop)
-                    .ignoresSafeArea(edges: .top)
-            }
-        }
         .background {
             GeometryReader { proxy in
                 Color.clear.preference(key: AppHeaderMetrics.HeightKey.self, value: proxy.size.height)
@@ -1880,8 +1832,6 @@ struct GlobalSearchResultsTopChrome: View {
 }
 
 private struct GlobalSearchIdleHeader: View {
-    let statusBarSafeAreaTop: CGFloat
-
     var body: some View {
         Text(GlobalSearchPresentation.ContextTokenPresentation.idleHeaderTitle)
             .font(AppTheme.Typography.headerTitle.weight(.bold))
@@ -1891,10 +1841,9 @@ private struct GlobalSearchIdleHeader: View {
             .accessibilityIdentifier(GlobalSearchPresentation.ContextTokenPresentation.idleHeaderAccessibilityIdentifier)
             .accessibilityAddTraits(.isHeader)
             .appTopChromeVerticalPadding()
-            .background(alignment: .top) {
-                if statusBarSafeAreaTop > 0.5 {
-                    AppStatusBarEdgeScrim(safeAreaTop: statusBarSafeAreaTop)
-                        .ignoresSafeArea(edges: .top)
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.preference(key: AppHeaderMetrics.HeightKey.self, value: proxy.size.height)
                 }
             }
     }

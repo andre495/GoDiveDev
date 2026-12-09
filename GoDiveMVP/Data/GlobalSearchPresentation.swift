@@ -199,10 +199,22 @@ enum GlobalSearchPresentation: Sendable {
             horizontalPadding + backButtonTapWidth
         }
 
-        /// Top scroll margin that pins each sticky section header **on** the floating back-button row (vertically
-        /// centered on the back button), so the first section label is even with the back arrow instead of sitting
-        /// below the whole chrome band. The sectioned **`List`** already respects the status-bar safe area, so this
-        /// margin is measured from the top of the safe area — do not add **`safeAreaTop`** again here.
+        /// Top margin for a results **`List`** that draws under the status bar
+        /// (**`appFullBleedUnderTopChrome`**). Adds **`safeAreaTop`** to **`scrollContentTopMargin()`**.
+        nonisolated static func fullBleedScrollContentTopMargin(safeAreaTop: CGFloat) -> CGFloat {
+            safeAreaTop + scrollContentTopMargin()
+        }
+
+        /// Sticky headers under floating chrome when the list draws under the status bar.
+        nonisolated static func fullBleedScrollContentTopMarginBelowChrome(
+            safeAreaTop: CGFloat,
+            chromeHeight: CGFloat
+        ) -> CGFloat {
+            safeAreaTop + scrollContentTopMarginBelowChrome(chromeHeight: chromeHeight)
+        }
+
+        /// Offset that centers a sticky section header on the floating back button, measured from the top of the
+        /// status-bar safe area. Full-bleed lists add **`safeAreaTop`** via **`fullBleedScrollContentTopMargin`**.
         ///
         /// Use only when the back row has **no** overlapping count title (multi-category results). When a count
         /// title shares the back row (**Search → Media**, scoped category lists), pin **below** the chrome with

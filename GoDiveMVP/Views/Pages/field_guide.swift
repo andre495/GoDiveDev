@@ -84,10 +84,6 @@ struct FieldGuideView: View {
         }
     }
 
-    private var showsTopChromeScrim: Bool {
-        showsFieldGuideHubChrome
-    }
-
     var body: some View {
         // One tab-level bubble layer — avoids stacked frozen TimelineViews on push.
         ZStack {
@@ -100,44 +96,24 @@ struct FieldGuideView: View {
 
             NavigationStack(path: $path) {
                 AppHeaderlessPage(showsScreenBackgroundGradient: false) {
-                    GeometryReader { proxy in
-                        let listTopInset = proxy.safeAreaInsets.top + fieldGuideHeaderClearance
-                        let listBottomInset = proxy.safeAreaInsets.bottom + AppTheme.Spacing.md
-
-                        ZStack(alignment: .top) {
-                            sectionContent(
-                                topInset: listTopInset,
-                                bottomInset: listBottomInset,
-                                safeAreaTop: proxy.safeAreaInsets.top
+                    AppTopChromePage(
+                        headerClearance: $fieldGuideHeaderClearance,
+                        ignoresKeyboard: true
+                    ) { metrics in
+                        sectionContent(
+                            topInset: metrics.topInset,
+                            bottomInset: metrics.bottomInset,
+                            safeAreaTop: metrics.safeAreaTop
+                        )
+                        .appFullBleedUnderTopChrome()
+                    } chrome: { metrics in
+                        if showsFieldGuideHubChrome {
+                            FieldGuideTopChrome(
+                                isCollapsed: isFieldGuideHeaderCollapsed,
+                                statusBarSafeAreaTop: metrics.safeAreaTop,
+                                onAddSpecies: { showsAddSpeciesSheet = true }
                             )
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                            if showsTopChromeScrim {
-                                LogbookTopChromeScrim(
-                                    topObstructionHeight: listTopInset,
-                                    featherHeight: CollapsibleInlineTitleHeaderPresentation.listScrollFadeFeatherHeight
-                                )
-                                    .padding(.top, -proxy.safeAreaInsets.top)
-                                    .ignoresSafeArea(edges: .top)
-                                    .allowsHitTesting(false)
-                                    .zIndex(0.5)
-                            }
-
-                            if showsFieldGuideHubChrome {
-                                FieldGuideTopChrome(
-                                    isCollapsed: isFieldGuideHeaderCollapsed,
-                                    statusBarSafeAreaTop: proxy.safeAreaInsets.top,
-                                    onAddSpecies: { showsAddSpeciesSheet = true }
-                                )
-                                .zIndex(1)
-                            }
                         }
-                        .frame(width: proxy.size.width, height: proxy.size.height)
-                        .ignoresSafeArea(.keyboard, edges: .bottom)
-                        .ignoresSafeArea(edges: .bottom)
-                    }
-                    .onPreferenceChange(AppHeaderMetrics.HeightKey.self) { height in
-                        if height > 0 { fieldGuideHeaderClearance = height }
                     }
                 }
                 .containerBackground(.clear, for: .navigation)

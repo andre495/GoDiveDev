@@ -35,7 +35,6 @@ struct GlobalSearchMediaResultsView: View {
     /// Prebuilt browse cache filled by the hidden search warmer — lets this grid paint on open
     /// without re-capturing every dive/photo/tag on the main actor.
     let snapshotStore: GlobalSearchMediaSnapshotStore
-    let safeAreaTop: CGFloat
     @Binding var resultsTopChromeHeight: CGFloat
     let scrollDisabled: Bool
     let isSelectionBlocked: Bool
@@ -51,7 +50,6 @@ struct GlobalSearchMediaResultsView: View {
         ownerProfileID: UUID?,
         query: Binding<String>,
         snapshotStore: GlobalSearchMediaSnapshotStore,
-        safeAreaTop: CGFloat,
         resultsTopChromeHeight: Binding<CGFloat>,
         scrollDisabled: Bool,
         isSelectionBlocked: Bool,
@@ -61,7 +59,6 @@ struct GlobalSearchMediaResultsView: View {
         self.ownerProfileID = ownerProfileID
         _query = query
         self.snapshotStore = snapshotStore
-        self.safeAreaTop = safeAreaTop
         _resultsTopChromeHeight = resultsTopChromeHeight
         self.scrollDisabled = scrollDisabled
         self.isSelectionBlocked = isSelectionBlocked
@@ -148,70 +145,53 @@ struct GlobalSearchMediaResultsView: View {
         GlobalSearchPresentation.ContextTokenPresentation.tabSearchChromeHeight + AppTheme.Spacing.md
     }
 
-    private var pinnedHeaderTopMargin: CGFloat {
-        // Count title shares the back row — pin month headers below chrome (scoped results clearance),
-        // not on the back-button centerline used by multi-category section titles.
-        GlobalSearchPresentation.ResultsSectionHeaderPresentation.scrollContentTopMarginBelowChrome(
-            chromeHeight: resultsTopChromeHeight
-        )
-    }
-
     var body: some View {
-        ZStack(alignment: .top) {
-            mediaBrowseList
-                .scrollDisabled(scrollDisabled)
-                .onScrollGeometryChange(for: Double.self) { geometry in
-                    // Transform to the final opacity so the action (and a body invalidation)
-                    // only fires inside the 44 pt fade band, not on every scroll frame.
-                    GlobalSearchPresentation.ResultsCountTitlePresentation.titleOpacity(
-                        scrollOffset: geometry.contentOffset.y + geometry.contentInsets.top
+        AppTopChromePage(headerClearance: $resultsTopChromeHeight) { metrics in
+            mediaBrowseList(
+                topMargin: GlobalSearchPresentation.ResultsSectionHeaderPresentation
+                    .fullBleedScrollContentTopMarginBelowChrome(
+                        safeAreaTop: metrics.safeAreaTop,
+                        chromeHeight: metrics.headerClearance
                     )
-                } action: { _, opacity in
-                    countTitleOpacity = opacity
-                }
-                .accessibilityIdentifier(GlobalSearchMediaBrowsePresentation.rootAccessibilityIdentifier)
-                .fullScreenCover(item: $fullscreenMediaSelection) { selection in
-                    LinkedMediaFullscreenView(
-                        mediaItems: resolvedMediaItems,
-                        timeZoneOffsetByMediaID: timeZoneOffsetByMediaIDForFullscreen,
-                        linkedMediaItems: linkedMediaItemsForFullscreen,
-                        selectedMediaID: $gallerySelectedMediaID,
-                        configuration: .trip,
-                        featuredMediaPhotoID: nil,
-                        onToggleFeatured: nil,
-                        sightings: mediaSightingsForFullscreen,
-                        marineLifeCatalog: speciesCatalog,
-                        ownerProfileID: ownerProfileID,
-                        initialTagOverviewMode: selection.tagOverviewMode,
-                        onOpenDive: onOpenDive
-                    )
-                    .onAppear {
-                        gallerySelectedMediaID = selection.id
-                    }
-                }
-
-            LogbookTopChromeScrim(
-                topObstructionHeight: GlobalSearchPresentation.ResultsChromePresentation.topScrimObstructionHeight(
-                    safeAreaTop: safeAreaTop,
-                    chromeHeight: resultsTopChromeHeight
-                )
             )
-            .padding(.top, -safeAreaTop)
-            .ignoresSafeArea(edges: .top)
-            .allowsHitTesting(false)
-            .zIndex(GlobalSearchPresentation.ResultsChromePresentation.topScrimZIndex)
-
+            .scrollDisabled(scrollDisabled)
+            .onScrollGeometryChange(for: Double.self) { geometry in
+                // Transform to the final opacity so the action (and a body invalidation)
+                // only fires inside the 44 pt fade band, not on every scroll frame.
+                GlobalSearchPresentation.ResultsCountTitlePresentation.titleOpacity(
+                    scrollOffset: geometry.contentOffset.y + geometry.contentInsets.top
+                )
+            } action: { _, opacity in
+                countTitleOpacity = opacity
+            }
+            .accessibilityIdentifier(GlobalSearchMediaBrowsePresentation.rootAccessibilityIdentifier)
+            .appFullBleedUnderTopChrome()
+            .fullScreenCover(item: $fullscreenMediaSelection) { selection in
+                LinkedMediaFullscreenView(
+                    mediaItems: resolvedMediaItems,
+                    timeZoneOffsetByMediaID: timeZoneOffsetByMediaIDForFullscreen,
+                    linkedMediaItems: linkedMediaItemsForFullscreen,
+                    selectedMediaID: $gallerySelectedMediaID,
+                    configuration: .trip,
+                    featuredMediaPhotoID: nil,
+                    onToggleFeatured: nil,
+                    sightings: mediaSightingsForFullscreen,
+                    marineLifeCatalog: speciesCatalog,
+                    ownerProfileID: ownerProfileID,
+                    initialTagOverviewMode: selection.tagOverviewMode,
+                    onOpenDive: onOpenDive
+                )
+                .onAppear {
+                    gallerySelectedMediaID = selection.id
+                }
+            }
+        } chrome: { _ in
             GlobalSearchResultsTopChrome(
-                statusBarSafeAreaTop: safeAreaTop,
                 trailingTitle: countTitle,
                 trailingTitleAccessibilityIdentifier: "GlobalSearch.MediaBrowse.CountTitle",
                 trailingTitleOpacity: countTitleOpacity,
                 onBack: onBack
             )
-            .zIndex(GlobalSearchPresentation.ResultsChromePresentation.topChromeZIndex)
-        }
-        .onPreferenceChange(AppHeaderMetrics.HeightKey.self) { height in
-            if height > 0 { resultsTopChromeHeight = height }
         }
         .task(id: ownerProfileID) {
             let container = modelContext.container
@@ -234,7 +214,7 @@ struct GlobalSearchMediaResultsView: View {
     }
 
     @ViewBuilder
-    private var mediaBrowseList: some View {
+    private func mediaBrowseList(topMargin: CGFloat) -> some View {
         List {
             mediaBrowseListContent
         }
@@ -244,16 +224,9 @@ struct GlobalSearchMediaResultsView: View {
         .scrollContentBackground(.hidden)
         .background(Color.clear)
         .appHidesSystemTopScrollEdge()
-        .contentMargins(
-            .top,
-            pinnedHeaderTopMargin,
-            for: .scrollContent
-        )
-        .contentMargins(
-            .bottom,
-            bottomInset,
-            for: .scrollContent
-        )
+        .contentMargins(.top, topMargin, for: .scrollContent)
+        .contentMargins(.bottom, bottomInset, for: .scrollContent)
+        .appFullBleedUnderTopChrome()
     }
 
     @ViewBuilder

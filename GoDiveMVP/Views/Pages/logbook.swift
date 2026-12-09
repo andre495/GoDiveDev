@@ -1085,11 +1085,7 @@ private struct LogbookListSurface: View, Equatable {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            let safeAreaTop = proxy.safeAreaInsets.top
-            let topInset = safeAreaTop + headerClearance
-            let bottomInset = proxy.safeAreaInsets.bottom + AppTheme.Spacing.md
-
+        AppTopChromePage(headerClearance: $headerClearance) { metrics in
             ZStack(alignment: .top) {
                 if !GoDiveUITestConfiguration.isActive {
                     WaterBubbleBackground(
@@ -1098,46 +1094,21 @@ private struct LogbookListSurface: View, Equatable {
                     )
                 }
 
-                logbookScrollSurface(topInset: topInset, bottomInset: bottomInset)
+                logbookScrollSurface(topInset: metrics.topInset, bottomInset: metrics.bottomInset)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                LogbookTopChromeScrim(
-                    topObstructionHeight: topInset,
-                    featherHeight: CollapsibleInlineTitleHeaderPresentation.listScrollFadeFeatherHeight
-                )
-                .padding(.top, -safeAreaTop)
-                .ignoresSafeArea(edges: .top)
-                .allowsHitTesting(false)
-                .zIndex(0.5)
-
-                // Absorbs list / pager pans in the chrome band so Me | Buddies stays tappable.
-                Color.clear
-                    .frame(height: topInset)
-                    .frame(maxWidth: .infinity, alignment: .top)
-                    .contentShape(Rectangle())
-                    .accessibilityHidden(true)
-                    .zIndex(0.75)
-
-                LogbookCollapsibleHeader(
-                    feedScope: $feedScopeSelection,
-                    myActivitiesKindFilter: $myActivitiesKindFilter,
-                    isCollapsed: isHeaderCollapsed,
-                    showsFeedScopeToggle: !isHeaderCollapsed,
-                    statusBarSafeAreaTop: safeAreaTop
-                )
-                .frame(maxWidth: .infinity, alignment: .top)
-                .zIndex(1)
             }
-            .frame(width: proxy.size.width, height: proxy.size.height)
-            .onPreferenceChange(AppHeaderMetrics.HeightKey.self) { height in
-                if height > 0 { headerClearance = height }
-            }
-            .onChange(of: scrollToTopNonce) { _, _ in
-                expandHeaderForScrollToTop()
-            }
+        } chrome: { metrics in
+            LogbookCollapsibleHeader(
+                feedScope: $feedScopeSelection,
+                myActivitiesKindFilter: $myActivitiesKindFilter,
+                isCollapsed: isHeaderCollapsed,
+                showsFeedScopeToggle: !isHeaderCollapsed,
+                statusBarSafeAreaTop: metrics.safeAreaTop
+            )
         }
-        // Full-screen height (under tab bar) so Me | Buddies lists can scroll behind the menu.
-        .ignoresSafeArea(edges: .bottom)
+        .onChange(of: scrollToTopNonce) { _, _ in
+            expandHeaderForScrollToTop()
+        }
     }
 
     private func expandHeaderForScrollToTop() {
@@ -1161,8 +1132,8 @@ private struct LogbookListSurface: View, Equatable {
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        // Page TabView otherwise clips lists to the tab-bar safe area (Explore/Field Guide do not).
-        .ignoresSafeArea(edges: [.top, .bottom])
+        // Page TabView otherwise clips lists to the tab-bar safe area.
+        .appFullBleedUnderTopChrome()
         .accessibilityIdentifier(LogbookFeedScopePagerPresentation.accessibilityIdentifier)
     }
 

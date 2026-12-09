@@ -356,11 +356,12 @@ private struct SettingsPageContent: View {
                 advancedSection
             }
             .padding(.horizontal, AppTheme.Spacing.lg)
-            .padding(.top, topInset + AppTheme.Spacing.md)
+            .padding(.top, topInset)
             .padding(.bottom, AppTheme.Spacing.lg)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .scrollIndicators(.hidden)
+        .appHidesSystemTopScrollEdge()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
         if let collapsibleScrollOffsetHandler {

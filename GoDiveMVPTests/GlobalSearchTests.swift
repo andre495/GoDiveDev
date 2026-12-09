@@ -925,9 +925,13 @@ struct GlobalSearchTests {
             #expect(layout.scrollContentTopMargin() == expectedTopMargin)
             #expect(layout.scrollContentTopMargin() == 12)
             #expect(layout.scrollContentTopMargin() < layout.backButtonTapWidth)
+            #expect(layout.fullBleedScrollContentTopMargin(safeAreaTop: 59) == 59 + layout.scrollContentTopMargin())
             #expect(layout.scrollContentTopMarginBelowChrome(chromeHeight: 44) == 44)
             #expect(layout.scrollContentTopMarginBelowChrome(chromeHeight: 0) == 0)
             #expect(layout.scrollContentTopMarginBelowChrome(chromeHeight: -8) == 0)
+            #expect(
+                layout.fullBleedScrollContentTopMarginBelowChrome(safeAreaTop: 59, chromeHeight: 44) == 103
+            )
             // Count-title chrome (Media / scoped) pins below the row; multi-category pins on the back button.
             #expect(layout.scrollContentTopMarginBelowChrome(chromeHeight: 44) > layout.scrollContentTopMargin())
         }

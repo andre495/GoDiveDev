@@ -15,7 +15,9 @@ enum BlueSheetTopChromePresentation: Sendable {
     /// Home tab root — status-bar scrim + logbook-style fade over the hero band.
     enum HomeHeroFade {
         nonisolated static var usesBrandStatusBarScrim: Bool { true }
-        nonisolated static var logbookScrimFeather: CGFloat { 52 }
+        nonisolated static var logbookScrimFeather: CGFloat {
+            CollapsibleInlineTitleHeaderPresentation.listScrollFadeFeatherHeight
+        }
     }
 
     /// Pushed detail pages — short status-bar feather only (no full hero-height scrim).

@@ -42,7 +42,6 @@ struct ExploreCatalogGoogleMapRepresentable: UIViewRepresentable {
         // Projection/viewport is often invalid synchronously in makeUIView — defer density
         // refresh so All Sites pins are not culled to zero before the camera settles.
         context.coordinator.schedulePinnedRefresh(on: mapView, reason: "makeUIView")
-        AppTopScrollEdgeEffect.hideHardTopBand(in: mapView)
         return mapView
     }
 
@@ -75,7 +74,6 @@ struct ExploreCatalogGoogleMapRepresentable: UIViewRepresentable {
             focusRequest: focusRequest,
             sites: sites
         )
-        AppTopScrollEdgeEffect.hideHardTopBand(in: mapView)
     }
 
     final class Coordinator: NSObject, GMSMapViewDelegate {

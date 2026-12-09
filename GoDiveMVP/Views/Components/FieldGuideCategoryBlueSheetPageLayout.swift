@@ -123,88 +123,54 @@ struct FieldGuideCatalogBrowseListPage<Summary: View, ListRows: View>: View {
 
     var body: some View {
         AppHeaderlessPage(showsScreenBackgroundGradient: false) {
-            GeometryReader { proxy in
-                let safeTop = AppScrollUnderHeaderListLayout.resolvedSafeAreaTop(proxy.safeAreaInsets.top)
-                let listTopInset = AppScrollUnderHeaderListLayout.listTopInset(
-                    safeAreaTop: safeTop,
-                    headerClearance: headerClearance
-                )
-                let listBottomInset = AppScrollUnderHeaderListLayout.listBottomInset(
-                    safeAreaBottom: proxy.safeAreaInsets.bottom
-                )
+            AppTopChromePage(
+                headerClearance: $headerClearance,
+                ignoresKeyboard: true
+            ) { metrics in
+                List {
+                    Color.clear
+                        .frame(height: metrics.topInset)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                        .accessibilityHidden(true)
 
-                // Bubbles come from Field Guide’s single tab-level layer (transparent page).
-                ZStack(alignment: .top) {
-                    List {
-                        Color.clear
-                            .frame(height: listTopInset)
-                            .listRowInsets(EdgeInsets())
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                            .accessibilityHidden(true)
+                    summary()
+                        .listRowInsets(summaryRowInsets)
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
 
-                        summary()
-                            .listRowInsets(summaryRowInsets)
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-
-                        listRows()
-
-                        Color.clear
-                            .frame(height: listBottomInset)
-                            .listRowInsets(EdgeInsets())
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                            .accessibilityHidden(true)
-                    }
-                    .listStyle(.plain)
-                    .listRowSpacing(FieldGuideCatalogBrowseListPresentation.listRowSpacing)
-                    .scrollContentBackground(.hidden)
-                    .background(Color.clear)
-                    .contentMargins(.top, 0, for: .scrollContent)
-                    .appHidesSystemTopScrollEdge()
-                    .scrollDismissesKeyboard(.interactively)
-                    .ignoresSafeArea(edges: [.top, .bottom])
-                    .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                        geometry.contentOffset.y + geometry.contentInsets.top
-                    } action: { offset, _ in
-                        isHeaderCollapsed = CollapsibleInlineTitleHeaderPresentation
-                            .isCollapsed(forScrollOffset: offset)
-                    }
-                    .accessibilityIdentifier(listAccessibilityIdentifier ?? accessibilityRootIdentifier)
-
-                    LogbookTopChromeScrim(
-                        topObstructionHeight: listTopInset,
-                        featherHeight: CollapsibleInlineTitleHeaderPresentation.listScrollFadeFeatherHeight
-                    )
-                    .padding(.top, -safeTop)
-                    .ignoresSafeArea(edges: .top)
-                    .allowsHitTesting(false)
-                    .zIndex(0.5)
+                    listRows()
 
                     Color.clear
-                        .frame(height: listTopInset)
-                        .frame(maxWidth: .infinity, alignment: .top)
-                        .contentShape(Rectangle())
+                        .frame(height: metrics.bottomInset)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
                         .accessibilityHidden(true)
-                        .zIndex(0.75)
-
-                    FieldGuideBrowseCollapsibleHeader(
-                        title: title,
-                        isCollapsed: isHeaderCollapsed,
-                        statusBarSafeAreaTop: safeTop,
-                        titleAccessibilityIdentifier: titleAccessibilityIdentifier,
-                        onAddSpecies: onAddSpecies
-                    )
-                    .frame(maxWidth: .infinity, alignment: .top)
-                    .zIndex(1)
                 }
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .ignoresSafeArea(.keyboard, edges: .bottom)
-                .ignoresSafeArea(edges: .bottom)
-            }
-            .onPreferenceChange(AppHeaderMetrics.HeightKey.self) { height in
-                if height > 0 { headerClearance = height }
+                .listStyle(.plain)
+                .listRowSpacing(FieldGuideCatalogBrowseListPresentation.listRowSpacing)
+                .scrollContentBackground(.hidden)
+                .background(Color.clear)
+                .appHidesSystemTopScrollEdge()
+                .scrollDismissesKeyboard(.interactively)
+                .appFullBleedUnderTopChrome()
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top
+                } action: { offset, _ in
+                    isHeaderCollapsed = CollapsibleInlineTitleHeaderPresentation
+                        .isCollapsed(forScrollOffset: offset)
+                }
+                .accessibilityIdentifier(listAccessibilityIdentifier ?? accessibilityRootIdentifier)
+            } chrome: { metrics in
+                FieldGuideBrowseCollapsibleHeader(
+                    title: title,
+                    isCollapsed: isHeaderCollapsed,
+                    statusBarSafeAreaTop: metrics.safeAreaTop,
+                    titleAccessibilityIdentifier: titleAccessibilityIdentifier,
+                    onAddSpecies: onAddSpecies
+                )
             }
         }
         .containerBackground(.clear, for: .navigation)

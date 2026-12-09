@@ -67,29 +67,6 @@ struct AppTopChromeFadeFill: View {
 }
 
 #if canImport(UIKit)
-/// Hides the iOS 26 hard scroll-edge band (solid status-bar cutoff) so the custom fade can show.
-enum AppTopScrollEdgeEffect {
-    private static var didHideKey: UInt8 = 0
-
-    static func hideHardTopBand(in root: UIView) {
-        guard objc_getAssociatedObject(root, &didHideKey) == nil else { return }
-        var foundScrollView = false
-        func walk(_ view: UIView) {
-            if let scrollView = view as? UIScrollView {
-                scrollView.topEdgeEffect.isHidden = true
-                foundScrollView = true
-            }
-            for subview in view.subviews {
-                walk(subview)
-            }
-        }
-        walk(root)
-        if foundScrollView {
-            objc_setAssociatedObject(root, &didHideKey, true, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-        }
-    }
-}
-
 private struct AppTopChromeFadeLayer: UIViewRepresentable {
     var base: Color
     var solid: Color
@@ -163,8 +140,8 @@ extension View {
 struct LogbookTopChromeScrim: View {
     /// Safe-area top + measured **`LogbookTopChrome`** height.
     let topObstructionHeight: CGFloat
-    /// Fade tail below the chrome row into list content.
-    var featherHeight: CGFloat = 52
+    /// Fade tail below the chrome row into list content. Same length as Activity Log.
+    var featherHeight: CGFloat = CollapsibleInlineTitleHeaderPresentation.listScrollFadeFeatherHeight
 
     private var bandHeight: CGFloat { topObstructionHeight + featherHeight }
 

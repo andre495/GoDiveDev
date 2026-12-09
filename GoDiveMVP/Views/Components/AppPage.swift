@@ -100,18 +100,10 @@ struct AppPage<Content: View, TrailingContent: View>: View {
         .goDiveLeadingEdgeSwipePopOverlay(enabled: showsBackButton)
     }
 
-    /// Logbook-style layout: list scrolls from the window top; inset = status bar + **`AppHeader`** row.
-    /// Only the **list** ignores the top safe area — **`AppHeader`** stays in the safe area (same as Explore list).
+    /// Logbook-style layout: list scrolls from the window top; inset = status bar + header row.
+    /// Header stays in the safe area. Same stack as Activity Log (**`AppTopChromePage`**).
     private var scrollUnderHeaderBody: some View {
-        GeometryReader { proxy in
-            let safeTop = AppScrollUnderHeaderListLayout.resolvedSafeAreaTop(proxy.safeAreaInsets.top)
-            let safeBottom = AppScrollUnderHeaderListLayout.resolvedSafeAreaBottom(proxy.safeAreaInsets.bottom)
-            let topInset = AppScrollUnderHeaderListLayout.listTopInset(
-                safeAreaTop: safeTop,
-                headerClearance: headerClearance
-            )
-            let bottomInset = AppScrollUnderHeaderListLayout.listBottomInset(safeAreaBottom: safeBottom)
-
+        AppTopChromePage(headerClearance: $headerClearance) { metrics in
             ZStack(alignment: .top) {
                 if showsWaterBubbleBackground, !GoDiveUITestConfiguration.isActive {
                     WaterBubbleBackground(diagnosticsLabel: "AppPage")
@@ -120,7 +112,7 @@ struct AppPage<Content: View, TrailingContent: View>: View {
                 content
                     .environment(
                         \.appScrollUnderHeaderInsets,
-                        AppScrollUnderHeaderInsets(top: topInset, bottom: bottomInset)
+                        AppScrollUnderHeaderInsets(top: metrics.topInset, bottom: metrics.bottomInset)
                     )
                     .environment(\.appCollapsibleInlineTitleHeaderScrollOffset) { offset in
                         guard collapsibleInlineTitleHeader else { return }
@@ -128,64 +120,40 @@ struct AppPage<Content: View, TrailingContent: View>: View {
                             .isCollapsed(forScrollOffset: offset)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                LogbookTopChromeScrim(
-                    topObstructionHeight: topInset,
-                    featherHeight: collapsibleInlineTitleHeader
-                        ? CollapsibleInlineTitleHeaderPresentation.listScrollFadeFeatherHeight
-                        : 52
-                )
-                    .padding(.top, -safeTop)
-                    .ignoresSafeArea(edges: .top)
-                    .allowsHitTesting(false)
-                    .zIndex(0.5)
-
-                /// Absorbs list pans/taps in the chrome band so **`AppHeader`** controls stay tappable.
-                Color.clear
-                    .frame(height: topInset)
-                    .frame(maxWidth: .infinity, alignment: .top)
-                    .contentShape(Rectangle())
-                    .accessibilityHidden(true)
-                    .zIndex(0.75)
-
-                if collapsibleInlineTitleHeader {
-                    CollapsibleInlineTitleHeader(
-                        title: title,
-                        isCollapsed: isCollapsibleHeaderCollapsed,
-                        statusBarSafeAreaTop: safeTop,
-                        expandedTitleFont: collapsibleInlineTitleFont,
-                        statusBarScrimIsProvidedExternally: true
-                    ) {
-                        if showsBackButton {
-                            SecondaryDestinationBackButton()
-                        } else {
-                            Color.clear.accessibilityHidden(true)
-                        }
-                    } trailing: {
-                        trailingContent
+                    .appFullBleedUnderTopChrome()
+            }
+        } chrome: { metrics in
+            if collapsibleInlineTitleHeader {
+                CollapsibleInlineTitleHeader(
+                    title: title,
+                    isCollapsed: isCollapsibleHeaderCollapsed,
+                    statusBarSafeAreaTop: metrics.safeAreaTop,
+                    expandedTitleFont: collapsibleInlineTitleFont,
+                    statusBarScrimIsProvidedExternally: true
+                ) {
+                    if showsBackButton {
+                        SecondaryDestinationBackButton()
+                    } else {
+                        Color.clear.accessibilityHidden(true)
                     }
-                    .frame(maxWidth: .infinity, alignment: .top)
-                    .zIndex(1)
-                } else {
-                    AppHeader(
-                        title: title,
-                        showsBackButton: showsBackButton,
-                        showsBrandWordmark: showsBrandWordmark,
-                        titleUsesBrandForeground: titleUsesBrandForeground,
-                        titleUsesLinkedSiteAccent: titleUsesLinkedSiteAccent,
-                        titlePlacement: titlePlacement,
-                        statusBarSafeAreaTop: safeTop,
-                        statusBarUsesListChromeFeather: true,
-                        statusBarScrimIsProvidedExternally: true
-                    ) {
-                        trailingContent
-                    }
-                    .frame(maxWidth: .infinity, alignment: .top)
-                    .zIndex(1)
+                } trailing: {
+                    trailingContent
+                }
+            } else {
+                AppHeader(
+                    title: title,
+                    showsBackButton: showsBackButton,
+                    showsBrandWordmark: showsBrandWordmark,
+                    titleUsesBrandForeground: titleUsesBrandForeground,
+                    titleUsesLinkedSiteAccent: titleUsesLinkedSiteAccent,
+                    titlePlacement: titlePlacement,
+                    statusBarSafeAreaTop: metrics.safeAreaTop,
+                    statusBarUsesListChromeFeather: true,
+                    statusBarScrimIsProvidedExternally: true
+                ) {
+                    trailingContent
                 }
             }
-            .frame(width: proxy.size.width, height: proxy.size.height)
-            .ignoresSafeArea(edges: .bottom)
         }
     }
 
@@ -350,7 +318,7 @@ struct AppScrollUnderHeaderList<Rows: View>: View {
         .background(Color.clear)
         .appHidesSystemTopScrollEdge()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .ignoresSafeArea(edges: [.top, .bottom])
+        .appFullBleedUnderTopChrome()
         .accessibilityIdentifier(listAccessibilityIdentifier)
 
         if let collapsibleScrollOffsetHandler {

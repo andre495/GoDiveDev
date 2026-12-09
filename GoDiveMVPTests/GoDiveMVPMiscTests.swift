@@ -416,6 +416,11 @@ struct GoDiveMVPMiscTests {
                     AppScrollUnderHeaderListLayout.listBottomInset(safeAreaBottom: 34) == 34 + AppTheme.Spacing.md
                 )
                 #expect(AppScrollUnderHeaderListLayout.resolvedSafeAreaTop(59) == 59)
+                #expect(AppTopChromePageMetrics(safeAreaTop: 59, safeAreaBottom: 34, headerClearance: 72).topInset == 131)
+                #expect(
+                    AppTopChromePageMetrics(safeAreaTop: 59, safeAreaBottom: 34, headerClearance: 72).bottomInset
+                        == 34 + AppTheme.Spacing.md
+                )
             }
             @Test func appScrollUnderSearchChromePresentation_listTopInset_isChromeOnly() {
                 #expect(AppScrollUnderSearchChromePresentation.listTopInset(chromeClearance: 68) == 68)

@@ -38,7 +38,6 @@ struct ExploreCatalogMapRepresentable: UIViewRepresentable {
         )
         context.coordinator.applyRegion(on: mapView, sites: sites, animated: false)
         context.coordinator.schedulePinnedRefresh(on: mapView, reason: "makeUIView")
-        AppTopScrollEdgeEffect.hideHardTopBand(in: mapView)
         return mapView
     }
 
@@ -71,7 +70,6 @@ struct ExploreCatalogMapRepresentable: UIViewRepresentable {
             focusRequest: focusRequest,
             sites: sites
         )
-        AppTopScrollEdgeEffect.hideHardTopBand(in: mapView)
     }
 
     final class Coordinator: NSObject, MKMapViewDelegate {

@@ -367,7 +367,10 @@ struct NavigationPresentationTests {
 
         @Test func blueSheetTopChromePresentation_homeHeroUsesLogbookScrimFeather() {
             #expect(BlueSheetTopChromePresentation.HomeHeroFade.usesBrandStatusBarScrim)
-            #expect(BlueSheetTopChromePresentation.HomeHeroFade.logbookScrimFeather == 52)
+            #expect(
+                BlueSheetTopChromePresentation.HomeHeroFade.logbookScrimFeather
+                    == CollapsibleInlineTitleHeaderPresentation.listScrollFadeFeatherHeight
+            )
         }
 
         @Test func blueSheetTopChromePresentation_detailTopUsesListFeather() {

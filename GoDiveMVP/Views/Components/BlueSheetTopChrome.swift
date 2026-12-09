@@ -16,7 +16,10 @@ struct BlueSheetTopChromeFadeLayer: View {
     var body: some View {
         switch style {
         case .homeHero:
-            LogbookTopChromeScrim(topObstructionHeight: topInset)
+            LogbookTopChromeScrim(
+                topObstructionHeight: topInset,
+                featherHeight: BlueSheetTopChromePresentation.HomeHeroFade.logbookScrimFeather
+            )
                 .padding(.top, -safeTop)
                 .ignoresSafeArea(edges: .top)
                 .allowsHitTesting(false)
