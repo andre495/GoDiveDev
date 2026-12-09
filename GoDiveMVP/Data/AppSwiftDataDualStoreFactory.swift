@@ -814,6 +814,11 @@ enum AppSwiftDataDualStoreFactory {
             GoDiveFileBackupPolicy.excludeFromBackupIfExists(
                 root.appendingPathComponent(cloudKitDiagnosticsFileName)
             )
+            // History on this CloudKit-off store grows with every profile sample and is what
+            // blocks graceful exit (0x8BADF00D). Wipe it before SwiftData opens the file.
+            GoDiveUserLocalPersistentHistoryPruner.purgeOnDiskHistoryIfPresent(
+                storeURL: storeURL(named: userLocalStoreName, rootDirectory: root)
+            )
         }
 
         let fullSchema = Schema(AppSwiftDataStorePartition.allModelTypes)

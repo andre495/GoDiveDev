@@ -8,6 +8,7 @@ enum AppLaunchMaintenance: Sendable {
     private static let log = Logger(subsystem: "PrimoSoftware.GoDiveMVP", category: "LaunchMaintenance")
 
     static func runInBackground(container: ModelContainer) {
+        GoDiveUserLocalPersistentHistoryPruner.startForegroundPurgeObserver(container: container)
         Task.detached(priority: .utility) {
             await performEssentialTier(container: container)
         }
@@ -36,6 +37,7 @@ enum AppLaunchMaintenance: Sendable {
 
         let context = ModelContext(container)
         context.autosaveEnabled = true
+        GoDiveUserLocalPersistentHistoryPruner.purgeOpenStoreHistory(container: container)
         do {
             try DiveActivityDiveNumbering.backfillMissingDiveNumbers(modelContext: context)
             try DiveBuddyLegacyMigration.migrateIfNeeded(modelContext: context)
@@ -62,6 +64,7 @@ enum AppLaunchMaintenance: Sendable {
             try DiveActivityOpenDiveMapSiteBackfill.backfillIfNeeded(modelContext: context)
             try DiveProfileTrackBackfill.backfillIfNeeded(modelContext: context)
             try SnorkelSwimTrackBackfill.backfillIfNeeded(modelContext: context)
+            GoDiveUserLocalPersistentHistoryPruner.purgeOpenStoreHistory(container: container)
             try UserDiveSiteDuplicateConsolidation.consolidateIfNeeded(modelContext: context)
             #if canImport(UIKit)
             await GoDiveMediaDiskMaintenance.reclaimEphemeralMediaCaches()
