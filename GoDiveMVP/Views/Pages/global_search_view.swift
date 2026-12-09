@@ -2197,6 +2197,7 @@ private extension View {
             .listRowSpacing(0)
             .scrollContentBackground(.hidden)
             .background(Color.clear)
+            .appHidesSystemTopScrollEdge()
     }
 
     /// Per-row chrome — custom hairlines only (no system list separators).

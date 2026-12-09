@@ -243,6 +243,7 @@ struct GlobalSearchMediaResultsView: View {
         .listRowSpacing(0)
         .scrollContentBackground(.hidden)
         .background(Color.clear)
+        .appHidesSystemTopScrollEdge()
         .contentMargins(
             .top,
             pinnedHeaderTopMargin,

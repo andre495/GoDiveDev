@@ -161,6 +161,7 @@ struct FieldGuideCatalogBrowseListPage<Summary: View, ListRows: View>: View {
                     .listRowSpacing(FieldGuideCatalogBrowseListPresentation.listRowSpacing)
                     .scrollContentBackground(.hidden)
                     .background(Color.clear)
+                    .appHidesSystemTopScrollEdge()
                     .scrollDismissesKeyboard(.interactively)
                     .ignoresSafeArea(edges: [.top, .bottom])
                     .onScrollGeometryChange(for: CGFloat.self) { geometry in

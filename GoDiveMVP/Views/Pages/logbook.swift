@@ -1424,6 +1424,7 @@ private struct LogbookListSurface: View, Equatable {
         .listRowSpacing(AppTheme.Spacing.sm)
         .scrollContentBackground(.hidden)
         .background(Color.clear)
+        .appHidesSystemTopScrollEdge()
         .scrollDismissesKeyboard(.interactively)
         .ignoresSafeArea(edges: [.top, .bottom])
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
@@ -1501,6 +1502,7 @@ private struct LogbookListSurface: View, Equatable {
         .listRowSpacing(AppTheme.Spacing.sm)
         .scrollContentBackground(.hidden)
         .background(Color.clear)
+        .appHidesSystemTopScrollEdge()
         .animation(nil, value: items.count)
         .scrollDismissesKeyboard(.interactively)
         .ignoresSafeArea(edges: [.top, .bottom])

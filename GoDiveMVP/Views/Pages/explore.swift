@@ -305,6 +305,11 @@ struct ExploreView: View {
                                 openExploreSiteSelection(selection)
                             }
                             .ignoresSafeArea()
+                            .overlay(alignment: .top) {
+                                ExploreMapTopChromeScrim(topObstructionHeight: topInset)
+                                    .ignoresSafeArea(edges: .top)
+                                    .allowsHitTesting(false)
+                            }
                             .onAppear {
                                 CatalogTabLoadDiagnostics.note(
                                     "explore.ui MAP display=\(displayedPlottableSites.count) scope=\(siteScope) inFlight=\(isScopeCacheRebuildInFlight)"
@@ -319,14 +324,6 @@ struct ExploreView: View {
 
                 if viewMode == .list, showsScopedSiteContent {
                     LogbookTopChromeScrim(topObstructionHeight: topInset)
-                        .padding(.top, -proxy.safeAreaInsets.top)
-                        .ignoresSafeArea(edges: .top)
-                        .allowsHitTesting(false)
-                        .zIndex(0.5)
-                }
-
-                if viewMode == .map {
-                    ExploreMapTopChromeScrim(topObstructionHeight: topInset)
                         .padding(.top, -proxy.safeAreaInsets.top)
                         .ignoresSafeArea(edges: .top)
                         .allowsHitTesting(false)
@@ -486,6 +483,7 @@ struct ExploreView: View {
             .listStyle(.plain)
             .listRowSpacing(AppTheme.Spacing.md)
             .scrollContentBackground(.hidden)
+            .appHidesSystemTopScrollEdge()
             .scrollDismissesKeyboard(.interactively)
             .background(Color.clear)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

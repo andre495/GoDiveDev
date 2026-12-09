@@ -348,6 +348,7 @@ struct AppScrollUnderHeaderList<Rows: View>: View {
         .listRowSpacing(AppScrollUnderHeaderListLayout.listRowSpacing)
         .scrollContentBackground(.hidden)
         .background(Color.clear)
+        .appHidesSystemTopScrollEdge()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea(edges: [.top, .bottom])
         .accessibilityIdentifier(listAccessibilityIdentifier)
