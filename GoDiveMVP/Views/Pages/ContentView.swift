@@ -154,6 +154,13 @@ struct ContentView: View {
         }
         .onReceive(
             NotificationCenter.default.publisher(
+                for: GoDiveSharedMediaUploadFailureNotificationPresentation.retryNotification
+            )
+        ) { _ in
+            retryPendingSharedMediaUploadIfNeeded()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
                 for: DiveTripReminderSchedule.openTripDetailNotification
             )
         ) { _ in
@@ -235,6 +242,7 @@ struct ContentView: View {
         openPendingMentionFromPushIfNeeded()
         openPendingEquipmentDetailFromReminderIfNeeded()
         openPendingTripDetailFromReminderIfNeeded()
+        retryPendingSharedMediaUploadIfNeeded()
         openPendingTripShareInviteFromPushIfNeeded()
         openPendingTripShareAcceptedFromPushIfNeeded()
     }
@@ -277,6 +285,21 @@ struct ContentView: View {
             GoDiveOwnedActivityCommentsDeepLinkStore.shared.clear()
             pendingLogbookRoute = GoDiveBuddyActivityMentionedPushPresentation.sharedLogbookRoute(
                 for: target
+            )
+        }
+    }
+
+    private func retryPendingSharedMediaUploadIfNeeded() {
+        guard canOpenPendingPushDeepLinks else { return }
+        guard let ownerID = accountSession.currentProfile?.id else { return }
+        guard let activityID = GoDiveSharedMediaUploadRetryStore.shared.consumePendingActivityID()
+        else { return }
+        let context = modelContext
+        Task { @MainActor in
+            await GoDiveBuddyShareBackgroundUpload.retryFailedSharedMediaUpload(
+                activityID: activityID,
+                ownerProfileID: ownerID,
+                modelContext: context
             )
         }
     }

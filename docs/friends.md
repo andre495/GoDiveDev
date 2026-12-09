@@ -55,7 +55,7 @@ On any **owned** dive or snorkel, tap the **⋯** button (top right) to open **A
 - **Share activity with buddies** — include or exclude this entry from your buddy network (Settings must still have **Share activities with buddies** on).
 - **Share media with buddies** — turn media on for this activity and choose which photos/videos to include in a checkbox grid.
 - **Share private notes with buddies** — include your private activity notes for buddies on this entry.
-- **Status** — **Upload in progress…** banner while publishing, then an **Activity / Media / Private Notes** checklist (**Shared**, **Uploading**, or **Off**).
+- **Status** — **Upload in progress…** banner while publishing, then an **Activity / Media / Private Notes** checklist (**Shared**, **Uploading**, or **Off**). If a full photo or video never finishes, you get a notification: **Your media on Activity 188 did not upload. Tap to retry**. Tap it to try that activity’s media again.
 - **Delete dive** / **Delete snorkel** — pinned at the bottom of the sheet.
 
 Per-activity choices override the global defaults for that entry once you change them in **Activity Settings**. New activities snapshot your media and notes defaults when created but always start unshared until you publish them (see **Publishing a new activity** above); changing Settings later does not alter activities you already have (unless you edit them in **Activity Settings**). Turning sharing off for an activity removes its Firebase projection and shared media from Storage. Global **Share activities with buddies** remains the master on/off switch for the buddy network.

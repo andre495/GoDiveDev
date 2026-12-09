@@ -1912,4 +1912,156 @@ struct FriendSharedMediaTests {
             #expect(decodedInvite?.sharerDisplayName == "Alex")
             #expect(decodedInvite?.tripID == "AAAA-BBBB")
         }
+
+        @Test func sharedVideoExportPolicy_uploadsFullHDWhenItFits() {
+            let decision = GoDiveSharedVideoExportPolicy.decision(
+                tier: .fullHD,
+                exportedByteCount: 100,
+                maxBytes: 150
+            )
+            #expect(decision == .upload(.fullHD))
+        }
+
+        @Test func sharedVideoExportPolicy_retries720WhenFullHDIsOversize() {
+            let decision = GoDiveSharedVideoExportPolicy.decision(
+                tier: .fullHD,
+                exportedByteCount: 200,
+                maxBytes: 150
+            )
+            #expect(decision == .retry(.hd720, reason: .oversize))
+        }
+
+        @Test func sharedVideoExportPolicy_retries720WhenFullHDTranscodeFails() {
+            let decision = GoDiveSharedVideoExportPolicy.decision(
+                tier: .fullHD,
+                exportedByteCount: nil,
+                maxBytes: 150
+            )
+            #expect(decision == .retry(.hd720, reason: .transcodeFailed))
+        }
+
+        @Test func sharedVideoExportPolicy_givesUpWhen720pIsStillOversize() {
+            let decision = GoDiveSharedVideoExportPolicy.decision(
+                tier: .hd720,
+                exportedByteCount: 200,
+                maxBytes: 150
+            )
+            #expect(decision == .giveUp(.oversize))
+            #expect(GoDiveSharedVideoExportPolicy.nextTier(after: .hd720) == nil)
+            #expect(GoDiveSharedVideoExportTier.hd720.width == 1280)
+            #expect(GoDiveSharedVideoExportTier.hd720.height == 720)
+        }
+
+        @Test func sharedMediaUploadFailureNotice_bodyNamesTheActivity() {
+            let label = GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
+                diveNumber: 188,
+                siteName: "Tori's Reef"
+            )
+            #expect(label == "Activity 188")
+            #expect(
+                GoDiveSharedMediaUploadFailureNotificationPresentation.notificationBody(
+                    activityLabel: label
+                ) == "Your media on Activity 188 did not upload. Tap to retry"
+            )
+            #expect(
+                GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
+                    diveNumber: nil,
+                    siteName: "  Shore drift  "
+                ) == "Activity Shore drift"
+            )
+            #expect(
+                GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
+                    diveNumber: nil,
+                    siteName: " "
+                ) == "Activity"
+            )
+        }
+
+        @Test func sharedMediaUploadFailureNotice_readsActivityIDFromUserInfo() {
+            let activityID = UUID(uuidString: "2787140E-E778-4D9D-B0AE-04EEC625187D")!
+            let parsed = GoDiveSharedMediaUploadFailureNotificationPresentation.activityID(
+                fromUserInfo: [
+                    "type": "sharedMediaUploadFailed",
+                    "activityID": activityID.uuidString,
+                ]
+            )
+            #expect(parsed == activityID)
+            #expect(
+                GoDiveSharedMediaUploadFailureNotificationPresentation.activityID(
+                    fromUserInfo: ["type": "friendInvite", "activityID": activityID.uuidString]
+                ) == nil
+            )
+        }
+
+        @Test func sharedMediaUploadFailureNoticeStore_marksAndClearsOneActivity() {
+            let suiteName = "shared-media-upload-notice-\(UUID().uuidString)"
+            let defaults = UserDefaults(suiteName: suiteName)!
+            let ownerUID = "owner-notice"
+            let activityID = UUID()
+            defer { defaults.removePersistentDomain(forName: suiteName) }
+            #expect(
+                !GoDiveSharedMediaUploadFailureNoticeStore.hasNotified(
+                    ownerUID: ownerUID,
+                    activityID: activityID,
+                    userDefaults: defaults
+                )
+            )
+            GoDiveSharedMediaUploadFailureNoticeStore.markNotified(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                userDefaults: defaults
+            )
+            #expect(
+                GoDiveSharedMediaUploadFailureNoticeStore.hasNotified(
+                    ownerUID: ownerUID,
+                    activityID: activityID,
+                    userDefaults: defaults
+                )
+            )
+            GoDiveSharedMediaUploadFailureNoticeStore.clear(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                userDefaults: defaults
+            )
+            #expect(
+                !GoDiveSharedMediaUploadFailureNoticeStore.hasNotified(
+                    ownerUID: ownerUID,
+                    activityID: activityID,
+                    userDefaults: defaults
+                )
+            )
+        }
+
+        @Test func sharedMediaPublishState_legacyBlobHasNoFailureFlag() {
+            let ownerUID = "owner-legacy-media"
+            let activityID = UUID()
+            let key = "goDiveSharedMediaPublish.v1.\(ownerUID).\(activityID.uuidString)"
+            let legacy = #"{"items":[]}"#.data(using: .utf8)!
+            UserDefaults.standard.set(legacy, forKey: key)
+            defer { UserDefaults.standard.removeObject(forKey: key) }
+
+            let loaded = GoDiveSharedMediaPublishState.loadActivityRecord(
+                ownerUID: ownerUID,
+                activityID: activityID
+            )
+            #expect(loaded.items.isEmpty)
+            #expect(loaded.contentUploadGaveUp == nil)
+            #expect(loaded.activityLabel == nil)
+
+            GoDiveSharedMediaPublishState.saveActivityRecord(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                record: .init(
+                    items: [],
+                    contentUploadGaveUp: true,
+                    activityLabel: "Activity 188"
+                )
+            )
+            let saved = GoDiveSharedMediaPublishState.loadActivityRecord(
+                ownerUID: ownerUID,
+                activityID: activityID
+            )
+            #expect(saved.contentUploadGaveUp == true)
+            #expect(saved.activityLabel == "Activity 188")
+        }
 }

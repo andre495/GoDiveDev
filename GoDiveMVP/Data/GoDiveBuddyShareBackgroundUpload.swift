@@ -114,12 +114,26 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
         var activityIDs = GoDiveBuddySharePendingWorkStore.pendingUpsertActivityIDs(
             ownerProfileID: ownerProfileID
         )
+        var gaveUpActivityIDs: [UUID] = []
         for activityID in GoDiveSharedMediaPublishState.allActivityIDs(ownerUID: ownerUID) {
-            let record = GoDiveSharedMediaPublishState.loadActivityRecord(
+            var record = GoDiveSharedMediaPublishState.loadActivityRecord(
                 ownerUID: ownerUID,
                 activityID: activityID
             )
-            if GoDiveSharedMediaPublishState.hasIncompleteContentItems(in: record) {
+            guard GoDiveSharedMediaPublishState.hasIncompleteContentItems(in: record) else { continue }
+            // A pending projection upsert is a fresh publish and should run the content phase.
+            if activityIDs.contains(activityID) { continue }
+            if record.contentUploadGaveUp == nil || record.contentUploadGaveUp == true {
+                if record.contentUploadGaveUp == nil {
+                    record.contentUploadGaveUp = true
+                    GoDiveSharedMediaPublishState.saveActivityRecord(
+                        ownerUID: ownerUID,
+                        activityID: activityID,
+                        record: record
+                    )
+                }
+                gaveUpActivityIDs.append(activityID)
+            } else {
                 activityIDs.insert(activityID)
             }
         }
@@ -171,10 +185,137 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
             )
         }
 
+        await notifyGaveUpSharedMedia(
+            ownerUID: ownerUID,
+            activityIDs: gaveUpActivityIDs,
+            ownerProfileID: ownerProfileID,
+            modelContext: modelContext,
+            userDefaults: userDefaults
+        )
+
         await refreshBackgroundExecutionIdleState(
             ownerProfileID: ownerProfileID,
             ownerUID: ownerUID
         )
+    }
+
+    /// Owner tapped "Tap to retry" on a stuck shared-media notice.
+    @MainActor
+    static func retryFailedSharedMediaUpload(
+        activityID: UUID,
+        ownerProfileID: UUID,
+        modelContext: ModelContext,
+        userDefaults: UserDefaults = .standard
+    ) async {
+        GoDiveFirebaseBootstrap.configureIfNeeded()
+        guard GoDiveFirebaseBootstrap.isConfigured else { return }
+        guard let ownerUID = Auth.auth().currentUser?.uid, !ownerUID.isEmpty else { return }
+        await GoDiveSharedMediaUploadFailureNotifier.clear(
+            ownerUID: ownerUID,
+            activityID: activityID,
+            userDefaults: userDefaults
+        )
+
+        beginBackgroundExecution()
+
+        let dives = (try? modelContext.fetch(FetchDescriptor<DiveActivity>()))?
+            .filter { $0.ownerProfileID == ownerProfileID && $0.id == activityID } ?? []
+        if let dive = dives.first {
+            let upserted = await GoDiveSharedDiveProjectionSync.upsertDive(
+                dive,
+                ownerUID: ownerUID,
+                modelContext: modelContext
+            )
+            if upserted {
+                await GoDiveSharedMediaUploadQueue.shared.awaitPendingUpload(for: dive.id)
+            }
+            await GoDiveSharedMediaUpload.resumeIncompleteContentPhase(
+                ownerUID: ownerUID,
+                activityID: dive.id,
+                userDefaults: userDefaults
+            )
+        } else {
+            let snorkels = (try? modelContext.fetch(FetchDescriptor<SnorkelActivity>()))?
+                .filter { $0.ownerProfileID == ownerProfileID && $0.id == activityID } ?? []
+            if let snorkel = snorkels.first {
+                let upserted = await GoDiveSharedDiveProjectionSync.upsertSnorkel(
+                    snorkel,
+                    ownerUID: ownerUID,
+                    modelContext: modelContext
+                )
+                if upserted {
+                    await GoDiveSharedMediaUploadQueue.shared.awaitPendingUpload(for: snorkel.id)
+                }
+                await GoDiveSharedMediaUpload.resumeIncompleteContentPhase(
+                    ownerUID: ownerUID,
+                    activityID: snorkel.id,
+                    userDefaults: userDefaults
+                )
+            }
+        }
+
+        await refreshBackgroundExecutionIdleState(
+            ownerProfileID: ownerProfileID,
+            ownerUID: ownerUID
+        )
+    }
+
+    @MainActor
+    private static func notifyGaveUpSharedMedia(
+        ownerUID: String,
+        activityIDs: [UUID],
+        ownerProfileID: UUID,
+        modelContext: ModelContext,
+        userDefaults: UserDefaults
+    ) async {
+        guard !activityIDs.isEmpty else { return }
+        let dives = (try? modelContext.fetch(FetchDescriptor<DiveActivity>()))?
+            .filter { $0.ownerProfileID == ownerProfileID } ?? []
+        let snorkels = (try? modelContext.fetch(FetchDescriptor<SnorkelActivity>()))?
+            .filter { $0.ownerProfileID == ownerProfileID } ?? []
+        let diveByID = Dictionary(uniqueKeysWithValues: dives.map { ($0.id, $0) })
+        let snorkelByID = Dictionary(uniqueKeysWithValues: snorkels.map { ($0.id, $0) })
+
+        for activityID in activityIDs {
+            if await GoDiveSharedMediaUploadQueue.shared.hasPendingUpload(for: activityID) {
+                continue
+            }
+            var record = GoDiveSharedMediaPublishState.loadActivityRecord(
+                ownerUID: ownerUID,
+                activityID: activityID
+            )
+            let label: String
+            if let stored = record.activityLabel?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !stored.isEmpty {
+                label = stored
+            } else if let dive = diveByID[activityID] {
+                label = GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
+                    diveNumber: dive.diveNumberExplicitlyNone ? nil : dive.diveNumber,
+                    siteName: dive.siteName
+                )
+            } else if let snorkel = snorkelByID[activityID] {
+                label = GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
+                    diveNumber: nil,
+                    siteName: snorkel.siteName
+                )
+            } else {
+                label = GoDiveSharedMediaUploadFailureNotificationPresentation.fallbackActivityLabel
+            }
+            if record.activityLabel != label {
+                record.activityLabel = label
+                GoDiveSharedMediaPublishState.saveActivityRecord(
+                    ownerUID: ownerUID,
+                    activityID: activityID,
+                    record: record
+                )
+            }
+            await GoDiveSharedMediaUploadFailureNotifier.notifyIfNeeded(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                activityLabel: label,
+                userDefaults: userDefaults
+            )
+        }
     }
 
     @MainActor

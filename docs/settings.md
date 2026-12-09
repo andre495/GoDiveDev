@@ -79,7 +79,7 @@ When **on**, activity notes are included for buddies. **Off** by default.
 
 ### Share Media with buddies
 
-When **on**, buddies see thumbnails right away and full-quality photos (up to 20 per activity) and 1080p video clips (up to 10, 30 seconds each) when they open an activity. Full originals stay in your Photos library. **Off** by default.
+When **on**, buddies see thumbnails right away and full-quality photos (up to 20 per activity) and video clips (up to 10, 30 seconds each, 1080p or 720p when the larger file will not upload) when they open an activity. Full originals stay in your Photos library. **Off** by default. If a full clip never finishes, GoDive notifies you: **Your media on Activity 188 did not upload. Tap to retry** (the number is that activity). Tap it to try the upload again.
 
 Buddy media **downloads** always use Wi‑Fi or cellular (there is no download Wi‑Fi-only setting).
 

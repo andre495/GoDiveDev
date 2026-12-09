@@ -260,6 +260,16 @@ enum GoDiveFirebaseCloudMessaging: Sendable {
 
     @MainActor
     static func handleNotificationResponse(userInfo: [AnyHashable: Any]) {
+        if let activityID = GoDiveSharedMediaUploadFailureNotificationPresentation.activityID(
+            fromUserInfo: userInfo
+        ) {
+            GoDiveSharedMediaUploadRetryStore.shared.setPending(activityID: activityID)
+            NotificationCenter.default.post(
+                name: GoDiveSharedMediaUploadFailureNotificationPresentation.retryNotification,
+                object: nil
+            )
+            return
+        }
         if let equipmentID = EquipmentServiceReminderSchedule.equipmentID(fromUserInfo: userInfo) {
             EquipmentServiceReminderNavigationStore.shared.setPending(equipmentID: equipmentID)
             NotificationCenter.default.post(

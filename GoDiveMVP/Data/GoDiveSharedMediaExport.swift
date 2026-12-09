@@ -1,4 +1,5 @@
 import Foundation
+import os
 #if canImport(Photos)
 import Photos
 #endif
@@ -15,12 +16,16 @@ import ImageIO
 /// Builds tiered upload bytes for friend-visible shared activity media (dives + snorkels).
 ///
 /// Phase one of a publish only needs **`exportThumbnailJPEG`** (stored 256 px preview bytes when
-/// available — no PhotoKit). The expensive content tiers (**4096 px JPEG**, **1080p MP4**) are
-/// exported lazily by the background upload queue via the `photosLocalIdentifier` variants.
+/// available — no PhotoKit). The expensive content tiers (**4096 px JPEG**, **1080p MP4**, **720p**
+/// fallback) are exported lazily by the background upload queue via the `photosLocalIdentifier` variants.
 ///
 /// Encode / PhotoKit / transcode work is **nonisolated** so friend-share publish does not monopolize
 /// the main actor after imports and edits.
 enum GoDiveSharedMediaExport: Sendable {
+    nonisolated private static let log = Logger(
+        subsystem: "PrimoSoftware.GoDiveMVP",
+        category: "FriendShareMediaExport"
+    )
 
     @MainActor
     static func exportThumbnailJPEG<T: ActivityOverviewGalleryMedia>(for media: T) async -> Data? {
@@ -83,22 +88,47 @@ enum GoDiveSharedMediaExport: Sendable {
         }.value
     }
 
-    /// 1080p / 30 s MP4 for the content tier (background queue).
-    nonisolated static func exportSharedVideoMP4(photosLocalIdentifier: String) async -> Data? {
+    /// 1080p / 30 s MP4 for the content tier, falling back to 720p (background queue).
+    ///
+    /// PhotoKit load is serialized on **`DiveMediaVideoPhotoKitGate`**. Transcode runs after the gate
+    /// is released so a second clip can start fetching while this file encodes.
+    nonisolated static func exportSharedVideoMP4(
+        photosLocalIdentifier: String,
+        mediaID: UUID
+    ) async -> GoDiveSharedVideoExportPayload? {
         let localID = photosLocalIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !localID.isEmpty else { return nil }
+        guard !localID.isEmpty else {
+            logExportFailure(.assetUnavailable, mediaID: mediaID)
+            return nil
+        }
         #if canImport(Photos) && canImport(AVFoundation)
-        guard let asset = await DiveMediaReferenceLoader.loadVideoAssetForBackgroundExport(
-            localIdentifier: localID,
-            quality: .fullQuality
-        ) else { return nil }
+        let asset = await DiveMediaVideoPhotoKitGate.withExclusiveAccess {
+            await DiveMediaReferenceLoader.loadVideoAssetForBackgroundExport(
+                localIdentifier: localID,
+                quality: .fullQuality
+            )
+        }
+        guard let asset else {
+            logExportFailure(.assetUnavailable, mediaID: mediaID)
+            return nil
+        }
 
         return await Task.detached(priority: .utility) {
-            await transcodeToSharedMP4(asset: asset)
+            await encodeSharedVideo(asset: asset, mediaID: mediaID)
         }.value
         #else
+        logExportFailure(.assetUnavailable, mediaID: mediaID)
         return nil
         #endif
+    }
+
+    nonisolated static func logExportFailure(
+        _ failure: GoDiveSharedVideoExportFailure,
+        mediaID: UUID
+    ) {
+        log.error(
+            "Shared video export \(failure.rawValue, privacy: .public) media=\(mediaID.uuidString, privacy: .private)"
+        )
     }
 
     #if canImport(UIKit)
@@ -155,7 +185,54 @@ enum GoDiveSharedMediaExport: Sendable {
     }
 
     #if canImport(AVFoundation)
-    nonisolated private static func transcodeToSharedMP4(asset: AVAsset) async -> Data? {
+    nonisolated private static func encodeSharedVideo(
+        asset: AVAsset,
+        mediaID: UUID
+    ) async -> GoDiveSharedVideoExportPayload? {
+        var tier = GoDiveSharedVideoExportTier.fullHD
+        while true {
+            let file = await writeSharedMP4(asset: asset, presetName: presetName(for: tier))
+            switch GoDiveSharedVideoExportPolicy.decision(
+                tier: tier,
+                exportedByteCount: file?.byteCount
+            ) {
+            case .upload:
+                guard let data = file?.data else {
+                    logExportFailure(.transcodeFailed, mediaID: mediaID)
+                    return nil
+                }
+                return GoDiveSharedVideoExportPayload(
+                    data: data,
+                    width: tier.width,
+                    height: tier.height,
+                    tier: tier
+                )
+            case .retry(let next, let reason):
+                logExportFailure(reason, mediaID: mediaID)
+                tier = next
+            case .giveUp(let reason):
+                logExportFailure(reason, mediaID: mediaID)
+                return nil
+            }
+        }
+    }
+
+    nonisolated private static func presetName(for tier: GoDiveSharedVideoExportTier) -> String {
+        switch tier {
+        case .fullHD: return AVAssetExportPreset1920x1080
+        case .hd720: return AVAssetExportPreset1280x720
+        }
+    }
+
+    nonisolated private struct SharedMP4File: Sendable {
+        var byteCount: Int
+        var data: Data?
+    }
+
+    nonisolated private static func writeSharedMP4(
+        asset: AVAsset,
+        presetName: String
+    ) async -> SharedMP4File? {
         let composition = AVMutableComposition()
         guard let sourceVideo = try? await asset.loadTracks(withMediaType: .video).first else {
             return nil
@@ -189,7 +266,7 @@ enum GoDiveSharedMediaExport: Sendable {
 
         guard let export = AVAssetExportSession(
             asset: composition,
-            presetName: AVAssetExportPreset1920x1080
+            presetName: presetName
         ) else { return nil }
         export.outputURL = outputURL
         export.outputFileType = .mp4
@@ -206,10 +283,13 @@ enum GoDiveSharedMediaExport: Sendable {
             guard export.status == .completed else { return nil }
         }
 
-        guard let data = try? Data(contentsOf: outputURL),
-              data.count <= GoDiveSharedMediaLimits.videoStorageMaxBytes
-        else { return nil }
-        return data
+        let byteCount = (try? outputURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
+        guard let byteCount, byteCount > 0 else { return nil }
+        if byteCount > GoDiveSharedMediaLimits.videoStorageMaxBytes {
+            return SharedMP4File(byteCount: byteCount, data: nil)
+        }
+        guard let data = try? Data(contentsOf: outputURL) else { return nil }
+        return SharedMP4File(byteCount: data.count, data: data)
     }
     #endif
 }

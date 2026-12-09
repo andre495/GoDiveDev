@@ -23,6 +23,7 @@ enum GoDiveSharedMediaUpload: Sendable {
     static func clearActivityMedia(ownerUID: String, activityID: UUID) async {
         await GoDiveSharedMediaStorage.deleteAllActivityMedia(ownerUID: ownerUID, activityID: activityID)
         GoDiveSharedMediaPublishState.clearActivity(ownerUID: ownerUID, activityID: activityID)
+        await GoDiveSharedMediaUploadFailureNotifier.clear(ownerUID: ownerUID, activityID: activityID)
         await GoDiveSharedMediaUploadQueue.shared.cancel(activityID: activityID)
     }
 
@@ -44,6 +45,10 @@ enum GoDiveSharedMediaUpload: Sendable {
             ownerUID: ownerUID,
             selectedMediaIDs: selectedMediaIDs,
             restrictsToExplicitSelection: restrictsToExplicitSelection,
+            activityLabel: GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
+                diveNumber: dive.diveNumberExplicitlyNone ? nil : dive.diveNumber,
+                siteName: dive.siteName
+            ),
             userDefaults: userDefaults
         )
     }
@@ -66,6 +71,10 @@ enum GoDiveSharedMediaUpload: Sendable {
             ownerUID: ownerUID,
             selectedMediaIDs: selectedMediaIDs,
             restrictsToExplicitSelection: restrictsToExplicitSelection,
+            activityLabel: GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
+                diveNumber: nil,
+                siteName: snorkel.siteName
+            ),
             userDefaults: userDefaults
         )
     }
@@ -78,6 +87,7 @@ enum GoDiveSharedMediaUpload: Sendable {
         ownerUID: String,
         selectedMediaIDs: Set<UUID>,
         restrictsToExplicitSelection: Bool,
+        activityLabel: String,
         userDefaults: UserDefaults
     ) async -> [GoDiveSharedDiveProjectionMapping.MediaItemSnapshot] {
         let galleryMedia: [T]
@@ -175,7 +185,11 @@ enum GoDiveSharedMediaUpload: Sendable {
             GoDiveSharedMediaPublishState.saveActivity(
                 ownerUID: ownerUID,
                 activityID: activityID,
-                record: .init(items: records + pendingPrevious)
+                record: .init(
+                    items: records + pendingPrevious,
+                    contentUploadGaveUp: false,
+                    activityLabel: activityLabel
+                )
             )
 
             if records.last?.mediaID == mediaIDString, records.last?.contentURL == nil {
@@ -192,8 +206,20 @@ enum GoDiveSharedMediaUpload: Sendable {
         GoDiveSharedMediaPublishState.saveActivity(
             ownerUID: ownerUID,
             activityID: activityID,
-            record: .init(items: records)
+            record: .init(
+                items: records,
+                contentUploadGaveUp: false,
+                activityLabel: activityLabel
+            )
         )
+
+        if contentJobs.isEmpty {
+            await GoDiveSharedMediaUploadFailureNotifier.clear(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                userDefaults: userDefaults
+            )
+        }
 
         if !contentJobs.isEmpty {
             await GoDiveSharedMediaUploadQueue.shared.scheduleContentPhase(
@@ -344,6 +370,43 @@ enum GoDiveSharedMediaUpload: Sendable {
         )
     }
 
+    nonisolated private static func finishContentAttempt(
+        ownerUID: String,
+        activityID: UUID,
+        gaveUp: Bool,
+        userDefaults: UserDefaults
+    ) {
+        var state = GoDiveSharedMediaPublishState.loadActivityRecord(
+            ownerUID: ownerUID,
+            activityID: activityID
+        )
+        state.contentUploadGaveUp = gaveUp
+        GoDiveSharedMediaPublishState.saveActivityRecord(
+            ownerUID: ownerUID,
+            activityID: activityID,
+            record: state
+        )
+        let label = GoDiveSharedMediaUploadFailureNotificationPresentation.normalizedActivityLabel(
+            state.activityLabel ?? ""
+        )
+        Task { @MainActor in
+            if gaveUp {
+                await GoDiveSharedMediaUploadFailureNotifier.notify(
+                    ownerUID: ownerUID,
+                    activityID: activityID,
+                    activityLabel: label,
+                    userDefaults: userDefaults
+                )
+            } else {
+                await GoDiveSharedMediaUploadFailureNotifier.clear(
+                    ownerUID: ownerUID,
+                    activityID: activityID,
+                    userDefaults: userDefaults
+                )
+            }
+        }
+    }
+
     nonisolated private static func scheduleContentRetryIfNeeded(
         ownerUID: String,
         activityID: UUID,
@@ -351,14 +414,22 @@ enum GoDiveSharedMediaUpload: Sendable {
         retryDepth: Int
     ) {
         let remaining = pendingContentJobs(ownerUID: ownerUID, activityID: activityID)
-        guard !remaining.isEmpty else { return }
+        guard !remaining.isEmpty else {
+            finishContentAttempt(ownerUID: ownerUID, activityID: activityID, gaveUp: false, userDefaults: userDefaults)
+            return
+        }
 
         GoDiveBuddyShareBackgroundUpload.scheduleProcessingIfNeeded()
 
         guard retryDepth < 1,
               allowsContentUpload(userDefaults: userDefaults),
               !Task.isCancelled
-        else { return }
+        else {
+            // A newer publish cancels this phase. Leave the failure flag for that attempt.
+            guard !Task.isCancelled else { return }
+            finishContentAttempt(ownerUID: ownerUID, activityID: activityID, gaveUp: true, userDefaults: userDefaults)
+            return
+        }
 
         Task {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
@@ -389,7 +460,12 @@ enum GoDiveSharedMediaUpload: Sendable {
         case .photo:
             guard let jpeg = await GoDiveSharedMediaExport.exportPhotoContentJPEG(
                 photosLocalIdentifier: job.photosLocalIdentifier
-            ) else { return nil }
+            ) else {
+                log.error(
+                    "Shared photo content export failed media=\(job.mediaID.uuidString, privacy: .private)"
+                )
+                return nil
+            }
             contentURL = await GoDiveSharedMediaStorage.uploadTier(
                 ownerUID: ownerUID,
                 activityID: activityID,
@@ -404,23 +480,29 @@ enum GoDiveSharedMediaUpload: Sendable {
             exportFingerprint = GoDiveSharedMediaPublishState.sha256Hex(jpeg)
         case .video:
             guard let mp4 = await GoDiveSharedMediaExport.exportSharedVideoMP4(
-                photosLocalIdentifier: job.photosLocalIdentifier
+                photosLocalIdentifier: job.photosLocalIdentifier,
+                mediaID: job.mediaID
             ) else { return nil }
             contentURL = await GoDiveSharedMediaStorage.uploadTier(
                 ownerUID: ownerUID,
                 activityID: activityID,
                 mediaID: job.mediaID,
                 tier: .video,
-                data: mp4
+                data: mp4.data
             )
-            contentBytes = contentURL == nil ? nil : mp4.count
-            width = 1920
-            height = 1080
+            contentBytes = contentURL == nil ? nil : mp4.data.count
+            width = mp4.width
+            height = mp4.height
             durationSeconds = GoDiveSharedMediaLimits.maxSharedVideoDurationSeconds
-            exportFingerprint = GoDiveSharedMediaPublishState.sha256Hex(mp4)
+            exportFingerprint = GoDiveSharedMediaPublishState.sha256Hex(mp4.data)
         }
 
-        guard let contentURL else { return nil }
+        guard let contentURL else {
+            log.error(
+                "Shared media content upload failed media=\(job.mediaID.uuidString, privacy: .private)"
+            )
+            return nil
+        }
 
         let activity = GoDiveSharedMediaPublishState.loadActivityRecord(
             ownerUID: ownerUID,

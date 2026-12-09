@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-struct GoDiveSharedMediaPublishedMediaRecord: Codable, Equatable, Sendable {
+nonisolated struct GoDiveSharedMediaPublishedMediaRecord: Codable, Equatable, Sendable {
     var mediaID: String
     var kind: String
     var sourceFingerprint: String
@@ -27,12 +27,28 @@ struct GoDiveSharedMediaPublishedMediaRecord: Codable, Equatable, Sendable {
     }
 }
 
-struct GoDiveSharedMediaActivityRecord: Equatable, Sendable {
+nonisolated struct GoDiveSharedMediaActivityRecord: Equatable, Sendable {
     var items: [GoDiveSharedMediaPublishedMediaRecord]
+    /// `nil` on publish blobs saved before failure tracking (treat as a stuck legacy share).
+    /// `false` while a content attempt may still resume. `true` after an attempt gave up.
+    var contentUploadGaveUp: Bool?
+    var activityLabel: String?
+
+    nonisolated init(
+        items: [GoDiveSharedMediaPublishedMediaRecord],
+        contentUploadGaveUp: Bool? = false,
+        activityLabel: String? = nil
+    ) {
+        self.items = items
+        self.contentUploadGaveUp = contentUploadGaveUp
+        self.activityLabel = activityLabel
+    }
 }
 
 nonisolated private struct GoDiveSharedMediaActivityRecordPayload: Codable, Sendable {
     var items: [GoDiveSharedMediaPublishedMediaRecord]
+    var contentUploadGaveUp: Bool?
+    var activityLabel: String?
 }
 
 /// Device-local publish cache for friend-shared media (fingerprints + Storage URLs).
@@ -70,7 +86,11 @@ enum GoDiveSharedMediaPublishState: Sendable {
         guard let data = UserDefaults.standard.data(forKey: storageKey(ownerUID: ownerUID, activityID: activityID)),
               let decoded = try? JSONDecoder().decode(GoDiveSharedMediaActivityRecordPayload.self, from: data)
         else { return ActivityRecord(items: []) }
-        return ActivityRecord(items: decoded.items)
+        return ActivityRecord(
+            items: decoded.items,
+            contentUploadGaveUp: decoded.contentUploadGaveUp,
+            activityLabel: decoded.activityLabel
+        )
     }
 
     @MainActor
@@ -87,7 +107,11 @@ enum GoDiveSharedMediaPublishState: Sendable {
         activityID: UUID,
         record: ActivityRecord
     ) {
-        let payload = GoDiveSharedMediaActivityRecordPayload(items: record.items)
+        let payload = GoDiveSharedMediaActivityRecordPayload(
+            items: record.items,
+            contentUploadGaveUp: record.contentUploadGaveUp,
+            activityLabel: record.activityLabel
+        )
         guard let data = try? JSONEncoder().encode(payload) else { return }
         UserDefaults.standard.set(data, forKey: storageKey(ownerUID: ownerUID, activityID: activityID))
     }
