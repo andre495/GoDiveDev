@@ -287,7 +287,8 @@ struct LinkedMediaFullscreenView: View {
                     .contentShape(Rectangle())
                     .mediaMomentaryPinchZoom(
                         isEnabled: !isTagSheetPresented,
-                        session: pinchSession
+                        session: pinchSession,
+                        before: interactionGesture(containerSize: containerSize)
                     ) { active in
                         guard active else { return }
                         horizontalDragTranslation = 0
@@ -296,7 +297,6 @@ struct LinkedMediaFullscreenView: View {
                     }
                     .offset(y: verticalDismissTranslation)
                     .scaleEffect(dismissScale)
-                    .gesture(interactionGesture(containerSize: containerSize))
                     .onTapGesture {
                         guard !pinchSession.shouldIgnoreTap() else { return }
                         togglePlaybackChrome()
