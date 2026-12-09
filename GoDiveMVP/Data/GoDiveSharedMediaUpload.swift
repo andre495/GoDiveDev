@@ -24,6 +24,7 @@ enum GoDiveSharedMediaUpload: Sendable {
         await GoDiveSharedMediaStorage.deleteAllActivityMedia(ownerUID: ownerUID, activityID: activityID)
         GoDiveSharedMediaPublishState.clearActivity(ownerUID: ownerUID, activityID: activityID)
         await GoDiveSharedMediaUploadFailureNotifier.clear(ownerUID: ownerUID, activityID: activityID)
+        GoDiveSharedMediaUploadProgressStore.reset(activityID: activityID)
         await GoDiveSharedMediaUploadQueue.shared.cancel(activityID: activityID)
     }
 
@@ -109,6 +110,7 @@ enum GoDiveSharedMediaUpload: Sendable {
         if let trimNotice = GoDiveSharedMediaSelection.trimNoticeMessage(trimSummary) {
             log.info("Friend share media capped for activity \(activityID.uuidString, privacy: .private): \(trimNotice, privacy: .public)")
         }
+        GoDiveSharedMediaUploadProgressStore.reset(activityID: activityID)
         let uploadOrder = GoDiveSharedMediaSelection.uploadOrder(selected: selected, featuredID: featuredID)
         let currentIDs = Set(uploadOrder.map { $0.id.uuidString })
 
@@ -395,7 +397,8 @@ enum GoDiveSharedMediaUpload: Sendable {
                     ownerUID: ownerUID,
                     activityID: activityID,
                     activityLabel: label,
-                    userDefaults: userDefaults
+                    userDefaults: userDefaults,
+                    includeInHomeBell: true
                 )
             } else {
                 await GoDiveSharedMediaUploadFailureNotifier.clear(

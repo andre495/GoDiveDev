@@ -758,6 +758,70 @@ struct GoDiveSharedProjectionTests {
             )
         }
 
+        @Test func sharedMediaUploadProgress_fractionUsesBytesAcrossFiles() {
+            #expect(GoDiveSharedMediaUploadProgress.fraction(of: []) == nil)
+            #expect(
+                GoDiveSharedMediaUploadProgress.fraction(
+                    of: [.init(totalBytes: 0, uploadedBytes: 0)]
+                ) == nil
+            )
+            #expect(
+                GoDiveSharedMediaUploadProgress.fraction(
+                    of: [.init(totalBytes: 100, uploadedBytes: 50)]
+                ) == 0.5
+            )
+            #expect(
+                GoDiveSharedMediaUploadProgress.fraction(
+                    of: [
+                        .init(totalBytes: 100, uploadedBytes: 100),
+                        .init(totalBytes: 300, uploadedBytes: 0),
+                    ]
+                ) == 0.25
+            )
+            #expect(
+                GoDiveSharedMediaUploadProgress.fraction(
+                    of: [.init(totalBytes: 50, uploadedBytes: 80)]
+                ) == 1
+            )
+
+            let activityID = UUID()
+            let thumb = UUID()
+            let video = UUID()
+            defer { GoDiveSharedMediaUploadProgressStore.reset(activityID: activityID) }
+            GoDiveSharedMediaUploadProgressStore.reset(activityID: activityID)
+            #expect(GoDiveSharedMediaUploadProgressStore.fraction(for: activityID) == nil)
+
+            GoDiveSharedMediaUploadProgressStore.beginFile(
+                activityID: activityID,
+                key: GoDiveSharedMediaUploadProgressStore.fileKey(mediaID: thumb, tier: .thumb),
+                totalBytes: 100
+            )
+            GoDiveSharedMediaUploadProgressStore.updateFile(
+                activityID: activityID,
+                key: GoDiveSharedMediaUploadProgressStore.fileKey(mediaID: thumb, tier: .thumb),
+                uploadedBytes: 50
+            )
+            #expect(GoDiveSharedMediaUploadProgressStore.fraction(for: activityID) == 0.5)
+
+            GoDiveSharedMediaUploadProgressStore.finishFile(
+                activityID: activityID,
+                key: GoDiveSharedMediaUploadProgressStore.fileKey(mediaID: thumb, tier: .thumb)
+            )
+            GoDiveSharedMediaUploadProgressStore.beginFile(
+                activityID: activityID,
+                key: GoDiveSharedMediaUploadProgressStore.fileKey(mediaID: video, tier: .video),
+                totalBytes: 300
+            )
+            #expect(GoDiveSharedMediaUploadProgressStore.fraction(for: activityID) == 0.25)
+
+            GoDiveSharedMediaUploadProgressStore.updateFile(
+                activityID: activityID,
+                key: GoDiveSharedMediaUploadProgressStore.fileKey(mediaID: video, tier: .video),
+                uploadedBytes: 9_000
+            )
+            #expect(GoDiveSharedMediaUploadProgressStore.fraction(for: activityID) == 1)
+        }
+
         @Test func activityFriendSharePublishCheckpoint_seedNewSnorkelInheritsGlobalShare() {
             let suiteName = "GoDiveFriendsTests.publishCheckpointSnorkelSeed.\(UUID().uuidString)"
             let defaults = UserDefaults(suiteName: suiteName)!

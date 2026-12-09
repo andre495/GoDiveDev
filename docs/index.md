@@ -6,7 +6,7 @@ GoDive is a dive log for iPhone. It helps you import dives and snorkels from you
 
 | Area | What it’s for |
 |------|----------------|
-| **Home** | Featured photos from your dives, lifetime stats, top buddies, and a **Notifications** bell for buddy events, likes, comments, and mentions |
+| **Home** | Featured photos from your dives, lifetime stats, top buddies, and a **Notifications** bell for buddy events, likes, comments, mentions, and failed media uploads |
 | **Logbook** | Your full dive and snorkel list (**Me**), **Buddy Feed** of friends’ shared activities (**Buddies**), import, and trip grouping |
 | **Field Guide** | Browse a marine life catalog; tag species on dive photos |
 | **Explore** | Map or list of dive sites; add your own sites |

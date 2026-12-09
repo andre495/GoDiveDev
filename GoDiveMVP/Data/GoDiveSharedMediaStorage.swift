@@ -106,8 +106,21 @@ enum GoDiveSharedMediaStorage: Sendable {
         let ref = Storage.storage().reference().child(path)
         let metadata = StorageMetadata()
         metadata.contentType = tier.contentType
+        let progressKey = GoDiveSharedMediaUploadProgressStore.fileKey(mediaID: mediaID, tier: tier)
+        GoDiveSharedMediaUploadProgressStore.beginFile(
+            activityID: activityID,
+            key: progressKey,
+            totalBytes: Int64(data.count)
+        )
         do {
-            _ = try await ref.putDataAsync(data, metadata: metadata)
+            _ = try await ref.putDataAsync(data, metadata: metadata) { progress in
+                GoDiveSharedMediaUploadProgressStore.updateFile(
+                    activityID: activityID,
+                    key: progressKey,
+                    uploadedBytes: progress?.completedUnitCount ?? 0
+                )
+            }
+            GoDiveSharedMediaUploadProgressStore.finishFile(activityID: activityID, key: progressKey)
             let url = try await ref.downloadURL()
             return url.absoluteString
         } catch {
@@ -134,8 +147,21 @@ enum GoDiveSharedMediaStorage: Sendable {
         let ref = Storage.storage().reference().child(path)
         let metadata = StorageMetadata()
         metadata.contentType = tier.contentType
+        let progressKey = GoDiveSharedMediaUploadProgressStore.fileKey(mediaID: mediaID, tier: tier)
+        GoDiveSharedMediaUploadProgressStore.beginFile(
+            activityID: activityID,
+            key: progressKey,
+            totalBytes: Int64(byteCount)
+        )
         do {
-            _ = try await ref.putFileAsync(from: fileURL, metadata: metadata)
+            _ = try await ref.putFileAsync(from: fileURL, metadata: metadata) { progress in
+                GoDiveSharedMediaUploadProgressStore.updateFile(
+                    activityID: activityID,
+                    key: progressKey,
+                    uploadedBytes: progress?.completedUnitCount ?? 0
+                )
+            }
+            GoDiveSharedMediaUploadProgressStore.finishFile(activityID: activityID, key: progressKey)
             let url = try await ref.downloadURL()
             return url.absoluteString
         } catch {
@@ -170,8 +196,21 @@ enum GoDiveSharedMediaStorage: Sendable {
         let ref = Storage.storage().reference().child(path)
         let metadata = StorageMetadata()
         metadata.contentType = tier.contentType
+        let progressKey = GoDiveSharedMediaUploadProgressStore.fileKey(mediaID: mediaID, tier: tier)
+        GoDiveSharedMediaUploadProgressStore.beginFile(
+            activityID: activityID,
+            key: progressKey,
+            totalBytes: Int64(fileData.count)
+        )
         do {
-            _ = try await ref.putFileAsync(from: tempURL, metadata: metadata)
+            _ = try await ref.putFileAsync(from: tempURL, metadata: metadata) { progress in
+                GoDiveSharedMediaUploadProgressStore.updateFile(
+                    activityID: activityID,
+                    key: progressKey,
+                    uploadedBytes: progress?.completedUnitCount ?? 0
+                )
+            }
+            GoDiveSharedMediaUploadProgressStore.finishFile(activityID: activityID, key: progressKey)
             let url = try await ref.downloadURL()
             return url.absoluteString
         } catch {

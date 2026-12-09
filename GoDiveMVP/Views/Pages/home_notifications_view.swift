@@ -10,6 +10,7 @@ struct HomeNotificationsView: View {
     let onOpenOwnedActivity: (HomeNotificationsPresentation.OwnedActivityTarget) -> Void
     let onOpenMention: (HomeNotificationsPresentation.MentionTarget) -> Void
     var onOpenTripShareInvite: (HomeNotificationsPresentation.TripShareInviteTarget) -> Void = { _ in }
+    var onRetrySharedMediaUpload: (UUID) -> Void = { _ in }
 
     @Environment(\.modelContext) private var modelContext
     @State private var items: [HomeNotificationsPresentation.Item] = []
@@ -37,8 +38,16 @@ struct HomeNotificationsView: View {
                 onOpenOwnedActivity: onOpenOwnedActivity,
                 onOpenMention: onOpenMention,
                 onOpenTripShareInvite: onOpenTripShareInvite,
+                onRetrySharedMediaUpload: onRetrySharedMediaUpload,
                 onRefresh: { await loadItems() }
             )
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: GoDiveSharedMediaUploadFailureBellStore.didChangeNotification
+            )
+        ) { _ in
+            Task { await loadItems() }
         }
         .hidesBottomTabBarWhenPushed()
         .task {
@@ -95,6 +104,9 @@ struct HomeNotificationsView: View {
             mentionEvents: mentions,
             tripShareInvites: tripShareInvites,
             localTripIDByInviteID: localTripIDByInviteID,
+            sharedMediaUploadFailures: GoDiveSharedMediaUploadFailureBellStore.records(
+                ownerUID: GoDiveFirestoreUserProfileMapping.loadCachedFirebaseUID() ?? ""
+            ),
             currentFirebaseUID: GoDiveFirestoreUserProfileMapping.loadCachedFirebaseUID()
         )
         hasLoadedOnce = true
@@ -116,6 +128,7 @@ private struct HomeNotificationsListContent: View {
     let onOpenOwnedActivity: (HomeNotificationsPresentation.OwnedActivityTarget) -> Void
     let onOpenMention: (HomeNotificationsPresentation.MentionTarget) -> Void
     let onOpenTripShareInvite: (HomeNotificationsPresentation.TripShareInviteTarget) -> Void
+    let onRetrySharedMediaUpload: (UUID) -> Void
     let onRefresh: () async -> Void
 
     private var sections: HomeNotificationsPresentation.Sections {
@@ -236,6 +249,8 @@ private struct HomeNotificationsListContent: View {
             onOpenMention(target)
         case .tripShareInvite(let target):
             onOpenTripShareInvite(target)
+        case .sharedMediaUploadFailed(let activityID):
+            onRetrySharedMediaUpload(activityID)
         }
     }
 
@@ -285,11 +300,7 @@ private struct HomeNotificationRowView: View {
     var body: some View {
         Button(action: onTap) {
             HStack(alignment: .center, spacing: AppTheme.Spacing.md) {
-                FriendSharedMapOwnerAvatarView(
-                    displayName: item.friendDisplayName,
-                    photoURL: item.friendPhotoURL,
-                    diameter: Self.avatarDiameter
-                )
+                notificationAvatar
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.message)
@@ -335,7 +346,31 @@ private struct HomeNotificationRowView: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityLabel)
-        .accessibilityHint("Opens the related page")
+        .accessibilityHint(accessibilityHint)
+    }
+
+    @ViewBuilder
+    private var notificationAvatar: some View {
+        if case .sharedMediaUploadFailed = item.kind {
+            Image(systemName: "photo.badge.exclamationmark")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(AppTheme.Colors.accent)
+                .frame(width: Self.avatarDiameter, height: Self.avatarDiameter)
+                .background(AppTheme.Colors.accent.opacity(0.12), in: Circle())
+        } else {
+            FriendSharedMapOwnerAvatarView(
+                displayName: item.friendDisplayName,
+                photoURL: item.friendPhotoURL,
+                diameter: Self.avatarDiameter
+            )
+        }
+    }
+
+    private var accessibilityHint: String {
+        if case .sharedMediaUploadFailed = item.kind {
+            return "Retries the upload"
+        }
+        return "Opens the related page"
     }
 
     private var accessibilityLabel: String {

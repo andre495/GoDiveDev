@@ -193,6 +193,17 @@ struct LogOverviewView: View {
             .task(id: ownerProfileID) {
                 await refreshNotificationsBadgeIfNeeded()
             }
+            .onReceive(
+                NotificationCenter.default.publisher(
+                    for: GoDiveSharedMediaUploadFailureBellStore.didChangeNotification
+                )
+            ) { _ in
+                let ownerUID = GoDiveFirestoreUserProfileMapping.loadCachedFirebaseUID() ?? ""
+                homeNotificationItems = HomeNotificationsPresentation.replacingSharedMediaUploadFailures(
+                    GoDiveSharedMediaUploadFailureBellStore.records(ownerUID: ownerUID),
+                    in: homeNotificationItems
+                )
+            }
             .onChange(of: path.count) { oldCount, newCount in
                 if newCount == 0, oldCount > 0 {
                     handleReturnToHomeRoot()
@@ -341,12 +352,16 @@ struct LogOverviewView: View {
         async let mentionTask = HomeNotificationsMentionSync.fetchEvents(feedRows: snapshot.rows)
         let ownedSocial = await ownedSocialTask
         let mentions = await mentionTask
+        let firebaseUID = GoDiveFirestoreUserProfileMapping.loadCachedFirebaseUID()
         homeNotificationItems = HomeNotificationsPresentation.items(
             friends: snapshot.friends,
             activityRows: snapshot.rows,
             ownedSocialEvents: ownedSocial,
             mentionEvents: mentions,
-            currentFirebaseUID: GoDiveFirestoreUserProfileMapping.loadCachedFirebaseUID()
+            sharedMediaUploadFailures: GoDiveSharedMediaUploadFailureBellStore.records(
+                ownerUID: firebaseUID ?? ""
+            ),
+            currentFirebaseUID: firebaseUID
         )
     }
 
@@ -580,6 +595,17 @@ struct LogOverviewView: View {
                 },
                 onOpenTripShareInvite: { target in
                     pushHome(.tripDetail(target.localTripID))
+                },
+                onRetrySharedMediaUpload: { activityID in
+                    guard let ownerProfileID else { return }
+                    let context = modelContext
+                    Task { @MainActor in
+                        await GoDiveBuddyShareBackgroundUpload.retryFailedSharedMediaUpload(
+                            activityID: activityID,
+                            ownerProfileID: ownerProfileID,
+                            modelContext: context
+                        )
+                    }
                 }
             )
         case .friendProfile(let friend):

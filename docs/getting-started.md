@@ -96,7 +96,7 @@ After a successful import, GoDive usually opens the new dive so you can review m
 
 ### Home
 
-Your dashboard shows rotating highlights from dive photos, four lifetime stat tiles (deepest, longest, top site, top species), and **Top buddies**. Tap a tile to see a top-ten list. The **bell** (top left) opens **Notifications** for buddy connections, shared activities, likes, comments, and mentions. See [Home](home.md).
+Your dashboard shows rotating highlights from dive photos, four lifetime stat tiles (deepest, longest, top site, top species), and **Top buddies**. Tap a tile to see a top-ten list. The **bell** (top left) opens **Notifications** for buddy connections, shared activities, likes, comments, mentions, and shared media that failed to upload. See [Home](home.md).
 
 ### Logbook
 

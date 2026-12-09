@@ -2051,6 +2051,95 @@ struct FriendSharedMediaTests {
             )
         }
 
+        @Test func sharedMediaUploadFailureBell_recordsOnlyWhatIsStored() {
+            let suiteName = "shared-media-upload-bell-\(UUID().uuidString)"
+            let defaults = UserDefaults(suiteName: suiteName)!
+            let ownerUID = "owner-bell"
+            let activityID = UUID()
+            let failedAt = Date(timeIntervalSince1970: 1_800_000_000)
+            defer { defaults.removePersistentDomain(forName: suiteName) }
+
+            #expect(
+                GoDiveSharedMediaUploadFailureBellStore.records(
+                    ownerUID: ownerUID,
+                    userDefaults: defaults
+                ).isEmpty
+            )
+            GoDiveSharedMediaUploadFailureBellStore.record(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                activityLabel: "Activity 188",
+                failedAt: failedAt,
+                userDefaults: defaults
+            )
+            let stored = GoDiveSharedMediaUploadFailureBellStore.records(
+                ownerUID: ownerUID,
+                userDefaults: defaults
+            )
+            #expect(stored.count == 1)
+            #expect(stored[0].activityID == activityID)
+            #expect(stored[0].activityLabel == "Activity 188")
+            #expect(stored[0].failedAt == failedAt)
+
+            GoDiveSharedMediaUploadFailureBellStore.record(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                activityLabel: "Activity 188",
+                failedAt: failedAt.addingTimeInterval(60),
+                userDefaults: defaults
+            )
+            #expect(
+                GoDiveSharedMediaUploadFailureBellStore.records(
+                    ownerUID: ownerUID,
+                    userDefaults: defaults
+                ).count == 1
+            )
+
+            GoDiveSharedMediaUploadFailureBellStore.clear(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                userDefaults: defaults
+            )
+            #expect(
+                GoDiveSharedMediaUploadFailureBellStore.records(
+                    ownerUID: ownerUID,
+                    userDefaults: defaults
+                ).isEmpty
+            )
+        }
+
+        @Test func homeNotifications_includesNewSharedMediaUploadFailure() {
+            let activityID = UUID()
+            let failedAt = Date(timeIntervalSince1970: 1_800_000_000)
+            let failure = GoDiveSharedMediaUploadFailureBellRecord(
+                activityID: activityID,
+                activityLabel: "Activity 188",
+                failedAt: failedAt
+            )
+            let items = HomeNotificationsPresentation.items(
+                friends: [],
+                activityRows: [],
+                sharedMediaUploadFailures: [failure]
+            )
+            #expect(items.count == 1)
+            #expect(
+                items[0].message
+                    == "Your media on Activity 188 did not upload. Tap to retry"
+            )
+            #expect(items[0].date == failedAt)
+            if case .sharedMediaUploadFailed(let id) = items[0].kind {
+                #expect(id == activityID)
+            } else {
+                Issue.record("Expected sharedMediaUploadFailed kind")
+            }
+
+            let replaced = HomeNotificationsPresentation.replacingSharedMediaUploadFailures(
+                [],
+                in: items
+            )
+            #expect(replaced.isEmpty)
+        }
+
         @Test func sharedMediaPublishState_legacyBlobHasNoFailureFlag() {
             let ownerUID = "owner-legacy-media"
             let activityID = UUID()

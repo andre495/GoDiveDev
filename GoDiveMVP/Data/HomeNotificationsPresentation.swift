@@ -59,6 +59,8 @@ enum HomeNotificationsPresentation: Sendable {
             case buddyActivityCommented(OwnedActivityTarget)
             case buddyActivityMentioned(MentionTarget)
             case tripShareInvite(TripShareInviteTarget)
+            /// Full share media never finished. Tap retries that activity’s upload.
+            case sharedMediaUploadFailed(activityID: UUID)
         }
 
         var id: String
@@ -79,6 +81,7 @@ enum HomeNotificationsPresentation: Sendable {
         mentionEvents: [HomeNotificationsMentionSync.Event] = [],
         tripShareInvites: [GoDiveTripShareMapping.InviteSnapshot] = [],
         localTripIDByInviteID: [String: UUID] = [:],
+        sharedMediaUploadFailures: [GoDiveSharedMediaUploadFailureBellRecord] = [],
         currentFirebaseUID: String? = nil
     ) -> [Item] {
         var merged: [Item] = []
@@ -88,6 +91,7 @@ enum HomeNotificationsPresentation: Sendable {
                 + ownedSocialEvents.count
                 + mentionEvents.count
                 + tripShareInvites.count
+                + sharedMediaUploadFailures.count
         )
 
         let photoURLByUID = friendPhotoURLByUID(friends)
@@ -180,6 +184,46 @@ enum HomeNotificationsPresentation: Sendable {
             )
         }
 
+        for failure in sharedMediaUploadFailures {
+            merged.append(sharedMediaUploadFailureItem(failure))
+        }
+
+        let sorted = merged.sorted { lhs, rhs in
+            if lhs.date != rhs.date { return lhs.date > rhs.date }
+            let lhsRank = sortRank(for: lhs.kind)
+            let rhsRank = sortRank(for: rhs.kind)
+            if lhsRank != rhsRank { return lhsRank < rhsRank }
+            return lhs.id < rhs.id
+        }
+        return Array(sorted.prefix(maxItems))
+    }
+
+    nonisolated static func sharedMediaUploadFailureItem(
+        _ failure: GoDiveSharedMediaUploadFailureBellRecord
+    ) -> Item {
+        Item(
+            id: "shared-media-upload-\(failure.activityID.uuidString)",
+            kind: .sharedMediaUploadFailed(activityID: failure.activityID),
+            date: failure.failedAt,
+            friendDisplayName: "",
+            friendPhotoURL: nil,
+            message: GoDiveSharedMediaUploadFailureNotificationPresentation.notificationBody(
+                activityLabel: failure.activityLabel
+            ),
+            detail: nil
+        )
+    }
+
+    /// Drops prior upload-failure rows and merges `failures` into an already built list.
+    nonisolated static func replacingSharedMediaUploadFailures(
+        _ failures: [GoDiveSharedMediaUploadFailureBellRecord],
+        in items: [Item]
+    ) -> [Item] {
+        let kept = items.filter { item in
+            if case .sharedMediaUploadFailed = item.kind { return false }
+            return true
+        }
+        let merged = kept + failures.map(sharedMediaUploadFailureItem)
         let sorted = merged.sorted { lhs, rhs in
             if lhs.date != rhs.date { return lhs.date > rhs.date }
             let lhsRank = sortRank(for: lhs.kind)
@@ -331,13 +375,14 @@ enum HomeNotificationsPresentation: Sendable {
 
     nonisolated private static func sortRank(for kind: Item.Kind) -> Int {
         switch kind {
-        case .tripShareInvite: return 0
-        case .buddyActivityMentioned: return 1
-        case .buddyActivityCommented: return 2
-        case .buddyActivityLiked: return 3
-        case .buddyActivityTaggedYou: return 4
-        case .buddyActivityShared: return 5
-        case .friendConnected: return 6
+        case .sharedMediaUploadFailed: return 0
+        case .tripShareInvite: return 1
+        case .buddyActivityMentioned: return 2
+        case .buddyActivityCommented: return 3
+        case .buddyActivityLiked: return 4
+        case .buddyActivityTaggedYou: return 5
+        case .buddyActivityShared: return 6
+        case .friendConnected: return 7
         }
     }
 

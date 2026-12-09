@@ -129,8 +129,17 @@ enum GoDiveSharedMediaUploadFailureNotifier: Sendable {
         ownerUID: String,
         activityID: UUID,
         activityLabel: String,
-        userDefaults: UserDefaults = .standard
+        userDefaults: UserDefaults = .standard,
+        includeInHomeBell: Bool = false
     ) async {
+        if includeInHomeBell, !GoDiveUITestConfiguration.isActive {
+            GoDiveSharedMediaUploadFailureBellStore.record(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                activityLabel: activityLabel,
+                userDefaults: userDefaults
+            )
+        }
         guard !GoDiveUITestConfiguration.isActive else { return }
         let granted = await GoDiveLocalNotificationAuthorization.ensureAuthorized()
         guard granted else {
@@ -189,7 +198,102 @@ enum GoDiveSharedMediaUploadFailureNotifier: Sendable {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [identifier])
         center.removeDeliveredNotifications(withIdentifiers: [identifier])
+        GoDiveSharedMediaUploadFailureBellStore.clear(
+            ownerUID: ownerUID,
+            activityID: activityID,
+            userDefaults: userDefaults
+        )
     }
+}
+
+/// Home bell rows for upload failures that happen after this store exists.
+/// Launch recovery of shares that were already stuck does not write here.
+struct GoDiveSharedMediaUploadFailureBellRecord: Codable, Equatable, Sendable {
+    var activityID: UUID
+    var activityLabel: String
+    var failedAt: Date
+}
+
+enum GoDiveSharedMediaUploadFailureBellStore: Sendable {
+    nonisolated static let didChangeNotification = Notification.Name(
+        "goDiveSharedMediaUploadFailureBellDidChange"
+    )
+    nonisolated private static let keyPrefix = "goDiveSharedMediaUploadFailureBell.v1."
+
+    nonisolated static func records(
+        ownerUID: String,
+        userDefaults: UserDefaults = .standard
+    ) -> [GoDiveSharedMediaUploadFailureBellRecord] {
+        guard let data = userDefaults.data(forKey: storageKey(ownerUID: ownerUID)) else { return [] }
+        return (try? decoder.decode([GoDiveSharedMediaUploadFailureBellRecord].self, from: data)) ?? []
+    }
+
+    /// Inserts or replaces the row for this activity and stamps `failedAt` to now.
+    nonisolated static func record(
+        ownerUID: String,
+        activityID: UUID,
+        activityLabel: String,
+        failedAt: Date = Date(),
+        userDefaults: UserDefaults = .standard
+    ) {
+        let label = GoDiveSharedMediaUploadFailureNotificationPresentation.normalizedActivityLabel(
+            activityLabel
+        )
+        var rows = records(ownerUID: ownerUID, userDefaults: userDefaults)
+        rows.removeAll { $0.activityID == activityID }
+        rows.append(
+            GoDiveSharedMediaUploadFailureBellRecord(
+                activityID: activityID,
+                activityLabel: label,
+                failedAt: failedAt
+            )
+        )
+        save(rows, ownerUID: ownerUID, userDefaults: userDefaults)
+        NotificationCenter.default.post(name: didChangeNotification, object: nil)
+    }
+
+    nonisolated static func clear(
+        ownerUID: String,
+        activityID: UUID,
+        userDefaults: UserDefaults = .standard
+    ) {
+        var rows = records(ownerUID: ownerUID, userDefaults: userDefaults)
+        let before = rows.count
+        rows.removeAll { $0.activityID == activityID }
+        guard rows.count != before else { return }
+        save(rows, ownerUID: ownerUID, userDefaults: userDefaults)
+        NotificationCenter.default.post(name: didChangeNotification, object: nil)
+    }
+
+    nonisolated private static func save(
+        _ rows: [GoDiveSharedMediaUploadFailureBellRecord],
+        ownerUID: String,
+        userDefaults: UserDefaults
+    ) {
+        let key = storageKey(ownerUID: ownerUID)
+        if rows.isEmpty {
+            userDefaults.removeObject(forKey: key)
+            return
+        }
+        guard let data = try? encoder.encode(rows) else { return }
+        userDefaults.set(data, forKey: key)
+    }
+
+    nonisolated private static func storageKey(ownerUID: String) -> String {
+        keyPrefix + ownerUID
+    }
+
+    nonisolated private static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        return encoder
+    }()
+
+    nonisolated private static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        return decoder
+    }()
 }
 
 /// Holds a tapped upload-failure notice until the signed-in shell can retry that activity.

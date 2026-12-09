@@ -278,6 +278,7 @@ private struct ActivityFriendShareSettingsForm: View {
     @AppStorage(AppUserSettings.shareDivesWithFriendsKey) private var globalShareEnabled = true
 
     @State private var statusChecklist: ActivityFriendShareStatusPresentation.ShareStatusChecklist?
+    @State private var uploadFraction: Double = 0
     @State private var statusRefreshTask: Task<Void, Never>?
     @State private var showsDeleteConfirmation = false
     @State private var isDeleting = false
@@ -320,12 +321,6 @@ private struct ActivityFriendShareSettingsForm: View {
             .navigationTitle(ActivitySettingsPresentation.pageTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    AppGlassToolbarCancelButton(
-                        action: { dismiss() },
-                        accessibilityIdentifier: "ActivitySettings.Cancel"
-                    )
-                }
                 ToolbarItem(placement: .confirmationAction) {
                     AppGlassProminentDoneButton(
                         action: { dismiss() },
@@ -337,7 +332,15 @@ private struct ActivityFriendShareSettingsForm: View {
         .diveActivityOverviewPanelModalSheetPresentation()
         .accessibilityIdentifier("ActivitySettings.Root")
         .onAppear {
+            uploadFraction = GoDiveSharedMediaUploadProgressStore.fraction(for: activityID) ?? 0
             scheduleStatusRefresh()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: GoDiveSharedMediaUploadProgressStore.didChangeNotification
+            )
+        ) { _ in
+            uploadFraction = GoDiveSharedMediaUploadProgressStore.fraction(for: activityID) ?? 0
         }
         .onDisappear {
             statusRefreshTask?.cancel()
@@ -513,15 +516,39 @@ private struct ActivityFriendShareSettingsForm: View {
     }
 
     private var uploadInProgressBanner: some View {
-        HStack(spacing: AppTheme.Spacing.sm) {
-            GoDiveRotateLoadingIndicator()
-                .controlSize(.small)
-            Text(ActivityFriendSharePresentation.statusUploadBannerLabel)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(AppTheme.Colors.accent)
+        VStack(spacing: AppTheme.Spacing.sm) {
+            HStack(spacing: AppTheme.Spacing.sm) {
+                GoDiveRotateLoadingIndicator()
+                    .controlSize(.small)
+                Text(ActivityFriendSharePresentation.statusUploadBannerLabel)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.Colors.accent)
+            }
+            uploadProgressBar
         }
         .frame(maxWidth: .infinity, alignment: .center)
         .accessibilityIdentifier("ActivityFriendShare.StatusLabel")
+    }
+
+    private var uploadProgressBar: some View {
+        let fraction = min(max(uploadFraction, 0), 1)
+        return GeometryReader { geo in
+            let width = geo.size.width * fraction
+            Capsule()
+                .fill(AppTheme.Colors.accentLight.opacity(0.35))
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .fill(AppTheme.Colors.accentLight)
+                        .frame(width: width)
+                }
+                .clipShape(Capsule())
+        }
+        .frame(height: 6)
+        .animation(.easeInOut(duration: 0.35), value: uploadFraction)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Upload progress")
+        .accessibilityValue("\(Int((fraction * 100).rounded())) percent")
+        .accessibilityIdentifier("ActivityFriendShare.UploadProgress")
     }
 
     private func shareChecklistRows(
