@@ -6,6 +6,8 @@ struct ExploreTopChrome: View {
     @Binding var siteScope: ExploreSiteScope
     let showsSiteScopeToggle: Bool
     let statusBarSafeAreaTop: CGFloat
+    /// When **`true`**, the parent draws **`ExploreMapTopChromeScrim`** / **`LogbookTopChromeScrim`** (Activity Log).
+    var statusBarScrimIsProvidedExternally: Bool = false
     let onAddDiveSite: () -> Void
 
     var body: some View {
@@ -14,7 +16,7 @@ struct ExploreTopChrome: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .background(alignment: .top) {
-            if statusBarSafeAreaTop > 0.5 {
+            if statusBarSafeAreaTop > 0.5, !statusBarScrimIsProvidedExternally {
                 AppStatusBarEdgeScrim(
                     safeAreaTop: statusBarSafeAreaTop,
                     usesExploreMapChrome: viewMode == .map

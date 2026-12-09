@@ -59,6 +59,7 @@ struct FieldGuideCatalogHubView: View, Equatable {
         .listRowSpacing(FieldGuideHubTileLayout.listRowSpacing)
         .scrollContentBackground(.hidden)
         .background(Color.clear)
+        .contentMargins(.top, 0, for: .scrollContent)
         .appHidesSystemTopScrollEdge()
         .scrollDismissesKeyboard(.interactively)
         .ignoresSafeArea(edges: [.top, .bottom])

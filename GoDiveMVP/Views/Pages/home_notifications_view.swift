@@ -150,6 +150,8 @@ private struct HomeNotificationsListContent: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .scrollIndicators(.hidden)
+        .contentMargins(.top, 0, for: .scrollContent)
+        .appHidesSystemTopScrollEdge()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .ignoresSafeArea(edges: [.top, .bottom])
         .refreshable { await onRefresh() }

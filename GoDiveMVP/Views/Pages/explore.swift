@@ -305,11 +305,6 @@ struct ExploreView: View {
                                 openExploreSiteSelection(selection)
                             }
                             .ignoresSafeArea()
-                            .overlay(alignment: .top) {
-                                ExploreMapTopChromeScrim(topObstructionHeight: topInset)
-                                    .ignoresSafeArea(edges: .top)
-                                    .allowsHitTesting(false)
-                            }
                             .onAppear {
                                 CatalogTabLoadDiagnostics.note(
                                     "explore.ui MAP display=\(displayedPlottableSites.count) scope=\(siteScope) inFlight=\(isScopeCacheRebuildInFlight)"
@@ -323,7 +318,18 @@ struct ExploreView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 if viewMode == .list, showsScopedSiteContent {
-                    LogbookTopChromeScrim(topObstructionHeight: topInset)
+                    LogbookTopChromeScrim(
+                        topObstructionHeight: topInset,
+                        featherHeight: CollapsibleInlineTitleHeaderPresentation.listScrollFadeFeatherHeight
+                    )
+                    .padding(.top, -proxy.safeAreaInsets.top)
+                    .ignoresSafeArea(edges: .top)
+                    .allowsHitTesting(false)
+                    .zIndex(0.5)
+                }
+
+                if viewMode == .map {
+                    ExploreMapTopChromeScrim(topObstructionHeight: topInset)
                         .padding(.top, -proxy.safeAreaInsets.top)
                         .ignoresSafeArea(edges: .top)
                         .allowsHitTesting(false)
@@ -343,6 +349,7 @@ struct ExploreView: View {
                     siteScope: $siteScope,
                     showsSiteScopeToggle: showsSiteScopeToggle && isExploreNavigationStackAtRoot,
                     statusBarSafeAreaTop: proxy.safeAreaInsets.top,
+                    statusBarScrimIsProvidedExternally: true,
                     onAddDiveSite: { showsAddDiveSiteSheet = true }
                 )
                 .frame(maxWidth: .infinity, alignment: .top)

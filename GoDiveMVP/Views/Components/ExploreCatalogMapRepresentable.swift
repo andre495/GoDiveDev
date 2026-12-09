@@ -29,6 +29,7 @@ struct ExploreCatalogMapRepresentable: UIViewRepresentable {
         mapView.isPitchEnabled = false
         mapView.showsCompass = false
         GoDiveMapPointOfInterestSuppression.applyToMapKit(mapView)
+        mapView.insetsLayoutMarginsFromSafeArea = false
         mapView.delegate = context.coordinator
         context.coordinator.syncAnnotations(
             on: mapView,

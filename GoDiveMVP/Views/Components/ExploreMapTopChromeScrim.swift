@@ -7,8 +7,8 @@ struct ExploreMapTopChromeScrim: View {
     /// Safe-area top + measured **`ExploreTopChrome`** height.
     let topObstructionHeight: CGFloat
 
-    /// Fade below the chrome row into map imagery.
-    private var feather: CGFloat { 52 }
+    /// Same tail as Activity Log (**`listScrollFadeFeatherHeight`**).
+    private var feather: CGFloat { CollapsibleInlineTitleHeaderPresentation.listScrollFadeFeatherHeight }
 
     private var bandHeight: CGFloat { topObstructionHeight + feather }
 

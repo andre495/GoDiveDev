@@ -28,6 +28,7 @@ struct ExploreCatalogGoogleMapRepresentable: UIViewRepresentable {
         mapView.isBuildingsEnabled = false
         mapView.isIndoorEnabled = false
         GoDiveMapPointOfInterestSuppression.applyToGoogleMaps(mapView)
+        mapView.insetsLayoutMarginsFromSafeArea = false
         mapView.settings.rotateGestures = false
         mapView.settings.tiltGestures = false
         mapView.settings.compassButton = false
