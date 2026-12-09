@@ -139,9 +139,11 @@ From **Home**, tap your avatar (top of the screen) to open **Profile**:
 | Permission | Why |
 |------------|-----|
 | **Photos** | Attach dive photos and videos; optional auto-upload by capture time |
+| **Camera** | Take a photo or video from an activity’s Media tab and add it to that activity |
+| **Microphone** | Record sound when you capture a video for an activity |
 | **Contacts** | Optionally link a dive buddy to someone in your address book |
 
-You can decline either permission and still use most of GoDive. Photo attach and auto-upload need Photos access when you turn those features on.
+You can decline these permissions and still use most of GoDive. Photo attach and auto-upload need Photos access when you turn those features on. Taking a photo or video for an activity needs Camera access (and Microphone access when the clip has sound).
 
 ## Units and defaults
 

@@ -17,24 +17,26 @@ struct DiveMediaImportProgressOverlay: View {
                 case .hidden:
                     EmptyView()
                 case .importing(let completed, let total, let stage):
-                    Text("Adding media")
+                    Text(DiveMediaImportProgressPresentation.overlayTitle(total: total))
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(AppTheme.Colors.textPrimary)
-                    ProgressView(
-                        value: DiveMediaImportProgressPresentation.progressFraction(
-                            completed: completed,
-                            total: total
-                        ),
-                        total: 1.0
-                    )
-                    .tint(AppTheme.Colors.accent)
-                    Text(DiveMediaImportProgressPresentation.countLabel(completed: completed, total: total))
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(AppTheme.Colors.textPrimary)
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .animation(.linear(duration: 0.08), value: completed)
-                    Text(stage)
+                    if DiveMediaImportProgressPresentation.showsDeterminateProgress(total: total) {
+                        ProgressView(
+                            value: DiveMediaImportProgressPresentation.progressFraction(
+                                completed: completed,
+                                total: total
+                            ),
+                            total: 1.0
+                        )
+                        .tint(AppTheme.Colors.accent)
+                        Text(DiveMediaImportProgressPresentation.countLabel(completed: completed, total: total))
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(AppTheme.Colors.textPrimary)
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .animation(.linear(duration: 0.08), value: completed)
+                    }
+                    Text(verbatim: stage)
                         .font(.body)
                         .foregroundStyle(AppTheme.Colors.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)

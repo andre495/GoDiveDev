@@ -29,11 +29,13 @@ struct DiveActivityMediaLargeDetentOverviewContent: View {
     var overlaysChrome: Bool = true
     /// Soft-collapse the dive overview panel when the user overscrolls past the top of tagged detail.
     var onCollapseToMedium: (() -> Void)? = nil
-    /// Owner Media tab — same **PhotosPicker** as minimized carousel trailing **+**.
+    /// Owner Media tab — same add menu as minimized carousel trailing **+**.
     var mediaPickerItems: Binding<[PhotosPickerItem]>? = nil
     var isMediaImportInProgress = false
     /// Owner Media tab — overflow **ellipsis** leading upload deletes the selected gallery item.
     var onDeleteSelectedMedia: (() -> Void)? = nil
+    var onOpenCamera: () -> Void = {}
+    var onAutoScanMedia: () -> Void = {}
 
     @State private var buddyDetailCover: BuddyDetailCover?
     @State private var showsDeleteMediaConfirmation = false
@@ -224,7 +226,9 @@ struct DiveActivityMediaLargeDetentOverviewContent: View {
             if let mediaPickerItems {
                 DiveActivityMediaAddPhotosPickerButton(
                     mediaPickerItems: mediaPickerItems,
-                    isImportInProgress: isMediaImportInProgress
+                    isImportInProgress: isMediaImportInProgress,
+                    onOpenCamera: onOpenCamera,
+                    onAutoScan: onAutoScanMedia
                 )
             }
         }

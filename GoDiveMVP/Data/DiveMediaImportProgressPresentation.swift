@@ -25,6 +25,15 @@ enum DiveMediaImportProgressPresentation: Sendable {
         }
         return "Could not add any of the selected items. Try different photos or videos."
     }
+
+    /// Progress and the "N of M added" line apply when a count is known. A zero total is a text notice.
+    static func showsDeterminateProgress(total: Int) -> Bool {
+        total > 0
+    }
+
+    static func overlayTitle(total: Int) -> String {
+        total > 0 ? "Adding media" : "Media scan"
+    }
 }
 
 enum DiveMediaImportOverlayState: Equatable {

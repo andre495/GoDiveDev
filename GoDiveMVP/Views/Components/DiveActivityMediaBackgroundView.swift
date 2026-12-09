@@ -36,9 +36,11 @@ struct ActivityMediaBackgroundView<Media: PhotoLibraryMediaRow>: View {
     let bottomContentMargin: CGFloat
     /// Lifts the capture-date oval above the overview sheet when the hero is full-bleed.
     var captureOverlayBottomInset: CGFloat = 0
-    /// Empty-hero **Upload Media** CTA — shared picker with the overview sheet **+**.
+    /// Empty-hero **Upload Media** CTA — same add menu as the overview sheet **+**.
     @Binding var mediaPickerItems: [PhotosPickerItem]
     var isImportInProgress = false
+    var onOpenCamera: () -> Void = {}
+    var onAutoScanMedia: () -> Void = {}
     var hasTaggedBuddiesOnSelectedMedia = false
     var hasTaggedMarineLifeOnSelectedMedia = false
     var isSelectedMediaFeatured = false
@@ -413,11 +415,14 @@ struct ActivityMediaBackgroundView<Media: PhotoLibraryMediaRow>: View {
     }
 
     private var emptyHeroUploadMediaCTA: some View {
-        PhotosPicker(
-            selection: $mediaPickerItems,
-            maxSelectionCount: 20,
-            matching: .any(of: [.images, .videos]),
-            photoLibrary: .shared()
+        ActivityMediaAddMenuButton(
+            mediaPickerItems: $mediaPickerItems,
+            isImportInProgress: isImportInProgress,
+            onOpenCamera: onOpenCamera,
+            onAutoScan: onAutoScanMedia,
+            usesGlassChrome: true,
+            accessibilityLabel: DiveActivityMediaEmptyHeroPresentation.uploadMediaCTATitle,
+            accessibilityIdentifier: "DiveActivity.MediaBackground.UploadMedia"
         ) {
             Text(DiveActivityMediaEmptyHeroPresentation.uploadMediaCTATitle)
                 .font(.body.weight(.semibold))
@@ -426,10 +431,6 @@ struct ActivityMediaBackgroundView<Media: PhotoLibraryMediaRow>: View {
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
         }
-        .logYourFirstDiveGlassButtonChrome()
-        .disabled(isImportInProgress)
-        .opacity(isImportInProgress ? 0.45 : 1)
-        .accessibilityIdentifier("DiveActivity.MediaBackground.UploadMedia")
     }
 
     private var emptyStateAccessibilityLabel: String {

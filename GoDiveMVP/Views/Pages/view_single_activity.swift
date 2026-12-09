@@ -86,6 +86,8 @@ struct ViewSingleActivity: View {
     @State private var showsAddEquipmentSheet = false
     @State private var equipmentLinkErrorMessage: String?
     @State private var diveMediaPickerItems: [PhotosPickerItem] = []
+    @State private var showsActivityCamera = false
+    @State private var showsCameraUnavailableAlert = false
     @State private var selectedDiveMediaPhotoID: UUID?
     @State private var marineLifeTagMediaID: UUID?
     @State private var buddyTagMediaID: UUID?
@@ -331,6 +333,16 @@ struct ViewSingleActivity: View {
                 guard !items.isEmpty else { return }
                 Task { await importDiveMediaPickerItems(items) }
             }
+            .activitySystemCameraCapture(
+                isPresented: $showsActivityCamera,
+                isUnavailableAlertPresented: $showsCameraUnavailableAlert,
+                onCapture: { capture in
+                    Task { await importCapturedCameraMedia(capture) }
+                },
+                onFailure: {
+                    mediaImportOverlay = .failed(ActivityMediaAddMenuPresentation.cameraSaveFailureMessage)
+                }
+            )
     }
 
     @ViewBuilder
@@ -937,6 +949,8 @@ struct ViewSingleActivity: View {
                                 ),
                             mediaPickerItems: $diveMediaPickerItems,
                             isImportInProgress: mediaImportOverlay.isBlocking,
+                            onOpenCamera: beginCameraCapture,
+                            onAutoScanMedia: { Task { await rescanLibraryMediaForActivity() } },
                             hasTaggedBuddiesOnSelectedMedia: !selectedMediaTaggedBuddies.isEmpty,
                             hasTaggedMarineLifeOnSelectedMedia: !selectedMediaTaggedSpecies.isEmpty,
                             isSelectedMediaFeatured: {
@@ -1763,7 +1777,9 @@ struct ViewSingleActivity: View {
             ),
             mediaPickerItems: $diveMediaPickerItems,
             isImportInProgress: mediaImportOverlay.isBlocking,
-            onDeleteSelectedMedia: { deleteSelectedMedia() }
+            onDeleteSelectedMedia: { deleteSelectedMedia() },
+            onOpenCamera: beginCameraCapture,
+            onAutoScanMedia: { Task { await rescanLibraryMediaForActivity() } }
         )
         .animation(nil, value: overviewSheetDetent)
         .accessibilityIdentifier(mediaPanelAccessibilityIdentifier)
@@ -1885,6 +1901,50 @@ struct ViewSingleActivity: View {
         diveMediaPickerItems = []
         if let lastAddedID = outcome.lastAddedMediaID {
             selectedDiveMediaPhotoID = lastAddedID
+        }
+    }
+
+    private func beginCameraCapture() {
+        if ActivitySystemCameraAvailability.isAvailable {
+            showsActivityCamera = true
+        } else {
+            showsCameraUnavailableAlert = true
+        }
+    }
+
+    @MainActor
+    private func importCapturedCameraMedia(_ capture: ActivityCameraCapture) async {
+        let mediaID = await ActivityMediaManualAddCoordinator.runCameraAttach(
+            capture: capture,
+            apply: { mediaImportOverlay = $0 }
+        ) { saved in
+            try DiveActivityMediaStorage.addLibraryReference(
+                localIdentifier: saved.localIdentifier,
+                mediaKind: saved.mediaKind,
+                capturedAt: saved.capturedAt,
+                to: activity,
+                modelContext: modelContext
+            )
+        }
+        if let mediaID {
+            selectedDiveMediaPhotoID = mediaID
+        }
+    }
+
+    /// Adds Photos items captured during this dive. Media already linked stays linked.
+    @MainActor
+    private func rescanLibraryMediaForActivity() async {
+        guard let ownerID = activity.ownerProfileID ?? accountSession.currentProfile?.id else {
+            mediaImportOverlay = .failed(ActivityMediaAddMenuPresentation.missingOwnerFailureMessage)
+            return
+        }
+        await ActivityMediaManualAddCoordinator.runAutoScan(apply: { mediaImportOverlay = $0 }) {
+            await DiveLibraryMediaAutoAttach.attachMatchingLibraryMedia(
+                for: activity,
+                ownerProfileID: ownerID,
+                modelContext: modelContext,
+                requiresAutoUploadSetting: false
+            )
         }
     }
 

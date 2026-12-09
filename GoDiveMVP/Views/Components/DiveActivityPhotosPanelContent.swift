@@ -43,6 +43,8 @@ struct ActivityPhotosPanelContent<Media: PhotoLibraryMediaRow>: View {
     @Binding var mediaPickerItems: [PhotosPickerItem]
     var isImportInProgress = false
     var onDeleteSelectedMedia: (() -> Void)? = nil
+    var onOpenCamera: () -> Void = {}
+    var onAutoScanMedia: () -> Void = {}
 
     @State private var selectedTaggedSpeciesUUID: String?
     @State private var largeDetentMode: DiveActivityMediaLargeDetentMode = .marineLife
@@ -125,7 +127,9 @@ struct ActivityPhotosPanelContent<Media: PhotoLibraryMediaRow>: View {
                     onCollapseToMedium: onCollapsePanelToMedium,
                     mediaPickerItems: $mediaPickerItems,
                     isMediaImportInProgress: isImportInProgress,
-                    onDeleteSelectedMedia: onDeleteSelectedMedia
+                    onDeleteSelectedMedia: onDeleteSelectedMedia,
+                    onOpenCamera: onOpenCamera,
+                    onAutoScanMedia: onAutoScanMedia
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else if usesCarouselPinnedLayout {
@@ -299,7 +303,9 @@ struct ActivityPhotosPanelContent<Media: PhotoLibraryMediaRow>: View {
 
             DiveActivityMediaAddPhotosPickerButton(
                 mediaPickerItems: $mediaPickerItems,
-                isImportInProgress: isImportInProgress
+                isImportInProgress: isImportInProgress,
+                onOpenCamera: onOpenCamera,
+                onAutoScan: onAutoScanMedia
             )
         }
     }
@@ -468,13 +474,15 @@ struct ActivityPhotosPanelContent<Media: PhotoLibraryMediaRow>: View {
 struct DiveActivityMediaAddPhotosPickerButton: View {
     @Binding var mediaPickerItems: [PhotosPickerItem]
     var isImportInProgress = false
+    var onOpenCamera: () -> Void = {}
+    var onAutoScan: () -> Void = {}
 
     var body: some View {
-        PhotosPicker(
-            selection: $mediaPickerItems,
-            maxSelectionCount: 20,
-            matching: .any(of: [.images, .videos]),
-            photoLibrary: .shared()
+        ActivityMediaAddMenuButton(
+            mediaPickerItems: $mediaPickerItems,
+            isImportInProgress: isImportInProgress,
+            onOpenCamera: onOpenCamera,
+            onAutoScan: onAutoScan
         ) {
             Image(systemName: "photo.badge.plus")
                 .font(.title3.weight(.semibold))
@@ -482,10 +490,96 @@ struct DiveActivityMediaAddPhotosPickerButton: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
+    }
+}
+
+/// Add-media menu: system camera, Photos multi-select, or a time-window rescan.
+struct ActivityMediaAddMenuButton<Label: View>: View {
+    private enum PendingAction {
+        case camera
+        case photos
+        case scan
+    }
+
+    @Binding var mediaPickerItems: [PhotosPickerItem]
+    var isImportInProgress = false
+    var onOpenCamera: () -> Void
+    var onAutoScan: () -> Void
+    var usesGlassChrome = false
+    var accessibilityLabel: String = ActivityMediaAddMenuPresentation.accessibilityLabel
+    var accessibilityIdentifier: String = ActivityMediaAddMenuPresentation.addButtonIdentifier
+    @ViewBuilder var label: () -> Label
+
+    @State private var showsOptions = false
+    @State private var showsPhotoPicker = false
+    @State private var pendingAction: PendingAction?
+
+    var body: some View {
+        menuButton
+            .accessibilityLabel(accessibilityLabel)
+            .accessibilityHint(ActivityMediaAddMenuPresentation.accessibilityHint)
+            .accessibilityIdentifier(accessibilityIdentifier)
+            .confirmationDialog(
+                ActivityMediaAddMenuPresentation.menuTitle,
+                isPresented: $showsOptions,
+                titleVisibility: .visible
+            ) {
+                Button(ActivityMediaAddMenuPresentation.openCameraTitle) {
+                    pendingAction = .camera
+                }
+                .accessibilityIdentifier(ActivityMediaAddMenuPresentation.openCameraIdentifier)
+                Button(ActivityMediaAddMenuPresentation.selectPhotosTitle) {
+                    pendingAction = .photos
+                }
+                .accessibilityIdentifier(ActivityMediaAddMenuPresentation.selectPhotosIdentifier)
+                Button(ActivityMediaAddMenuPresentation.autoScanTitle) {
+                    pendingAction = .scan
+                }
+                .accessibilityIdentifier(ActivityMediaAddMenuPresentation.autoScanIdentifier)
+                Button("Cancel", role: .cancel) {}
+            }
+            .onChange(of: showsOptions) { _, isShown in
+                guard !isShown, let action = pendingAction else { return }
+                pendingAction = nil
+                // Let the action sheet finish dismissing before the next presentation.
+                Task { @MainActor in
+                    await Task.yield()
+                    switch action {
+                    case .camera:
+                        onOpenCamera()
+                    case .photos:
+                        showsPhotoPicker = true
+                    case .scan:
+                        onAutoScan()
+                    }
+                }
+            }
+            .photosPicker(
+                isPresented: $showsPhotoPicker,
+                selection: $mediaPickerItems,
+                maxSelectionCount: nil,
+                matching: .any(of: [.images, .videos]),
+                photoLibrary: .shared()
+            )
+    }
+
+    private var addButton: some View {
+        Button {
+            showsOptions = true
+        } label: {
+            label()
+        }
         .disabled(isImportInProgress)
         .opacity(isImportInProgress ? 0.45 : 1)
-        .accessibilityLabel("Add photos or videos")
-        .accessibilityIdentifier("DiveOverview.MediaAdd")
+    }
+
+    @ViewBuilder
+    private var menuButton: some View {
+        if usesGlassChrome {
+            addButton.logYourFirstDiveGlassButtonChrome()
+        } else {
+            addButton.buttonStyle(.plain)
+        }
     }
 }
 

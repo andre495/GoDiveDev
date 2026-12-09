@@ -57,6 +57,8 @@ struct ViewSingleSnorkelActivity: View {
     @State private var overviewPanelScrollOffsetY: CGFloat = 0
     @State private var marineLifeCatalog: [MarineLife] = []
     @State private var snorkelMediaPickerItems: [PhotosPickerItem] = []
+    @State private var showsActivityCamera = false
+    @State private var showsCameraUnavailableAlert = false
     @State private var mediaImportOverlay: DiveMediaImportOverlayState = .hidden
     @State private var mediaPresentationEpoch = 0
     @State private var marineLifeTagMediaID: UUID?
@@ -181,6 +183,16 @@ struct ViewSingleSnorkelActivity: View {
             guard !items.isEmpty else { return }
             Task { await importSnorkelMediaPickerItems(items) }
         }
+        .activitySystemCameraCapture(
+            isPresented: $showsActivityCamera,
+            isUnavailableAlertPresented: $showsCameraUnavailableAlert,
+            onCapture: { capture in
+                Task { await importCapturedCameraMedia(capture) }
+            },
+            onFailure: {
+                mediaImportOverlay = .failed(ActivityMediaAddMenuPresentation.cameraSaveFailureMessage)
+            }
+        )
     }
 
     @ViewBuilder
@@ -387,6 +399,8 @@ struct ViewSingleSnorkelActivity: View {
                                 ),
                             mediaPickerItems: $snorkelMediaPickerItems,
                             isImportInProgress: mediaImportOverlay.isBlocking,
+                            onOpenCamera: beginCameraCapture,
+                            onAutoScanMedia: { Task { await rescanLibraryMediaForActivity() } },
                             hasTaggedBuddiesOnSelectedMedia: !selectedMediaTaggedBuddies.isEmpty,
                             hasTaggedMarineLifeOnSelectedMedia: !selectedMediaTaggedSpecies.isEmpty,
                             isSelectedMediaFeatured: {
@@ -713,7 +727,9 @@ struct ViewSingleSnorkelActivity: View {
             ),
             mediaPickerItems: $snorkelMediaPickerItems,
             isImportInProgress: mediaImportOverlay.isBlocking,
-            onDeleteSelectedMedia: { deleteSelectedMedia() }
+            onDeleteSelectedMedia: { deleteSelectedMedia() },
+            onOpenCamera: beginCameraCapture,
+            onAutoScanMedia: { Task { await rescanLibraryMediaForActivity() } }
         )
         .animation(nil, value: overviewSheetDetent)
         .accessibilityIdentifier(snorkelMediaPanelAccessibilityIdentifier)
@@ -820,6 +836,50 @@ struct ViewSingleSnorkelActivity: View {
         snorkelMediaPickerItems = []
         if let lastAddedID = outcome.lastAddedMediaID {
             selectedMediaPhotoID = lastAddedID
+        }
+    }
+
+    private func beginCameraCapture() {
+        if ActivitySystemCameraAvailability.isAvailable {
+            showsActivityCamera = true
+        } else {
+            showsCameraUnavailableAlert = true
+        }
+    }
+
+    @MainActor
+    private func importCapturedCameraMedia(_ capture: ActivityCameraCapture) async {
+        let mediaID = await ActivityMediaManualAddCoordinator.runCameraAttach(
+            capture: capture,
+            apply: { mediaImportOverlay = $0 }
+        ) { saved in
+            try SnorkelActivityMediaStorage.addLibraryReference(
+                localIdentifier: saved.localIdentifier,
+                mediaKind: saved.mediaKind,
+                capturedAt: saved.capturedAt,
+                to: activity,
+                modelContext: modelContext
+            )
+        }
+        if let mediaID {
+            selectedMediaPhotoID = mediaID
+        }
+    }
+
+    /// Adds Photos items captured during this snorkel. Media already linked stays linked.
+    @MainActor
+    private func rescanLibraryMediaForActivity() async {
+        guard let ownerID = activity.ownerProfileID ?? accountSession.currentProfile?.id else {
+            mediaImportOverlay = .failed(ActivityMediaAddMenuPresentation.missingOwnerFailureMessage)
+            return
+        }
+        await ActivityMediaManualAddCoordinator.runAutoScan(apply: { mediaImportOverlay = $0 }) {
+            await SnorkelLibraryMediaAutoAttach.attachMatchingLibraryMedia(
+                for: activity,
+                ownerProfileID: ownerID,
+                modelContext: modelContext,
+                requiresAutoUploadSetting: false
+            )
         }
     }
 
