@@ -15,6 +15,7 @@ struct TripDetailMediaGallerySection: View {
     var onOpenDive: (UUID) -> Void
     var isSharedTrip: Bool = false
     var buddyActivityRows: [LogbookBuddyFeedPresentation.Row] = []
+    var isLoadingBuddyMedia: Bool = false
     var ownerDisplayName: String = TripActivitySharePresentation.ownMediaSharerFallbackName
     var ownerProfilePhoto: Data? = nil
     var onOpenBuddySharedActivity: (LogbookBuddyFeedPresentation.Row) -> Void = { _ in }
@@ -58,21 +59,7 @@ struct TripDetailMediaGallerySection: View {
                 )
             }
             if isSharedTrip, mediaScope == .allMedia {
-                TripDetailAllMediaGrid(
-                    items: allMediaItems,
-                    ownPhotos: mediaItems,
-                    ownerProfilePhoto: ownerProfilePhoto,
-                    onSelectOwn: { mediaID in
-                        activeSelectedMediaID.wrappedValue = mediaID
-                        allMediaOwnSelection = LinkedMediaGridFullscreenSelection(id: mediaID)
-                    },
-                    onSelectBuddy: { friendUID, activityID in
-                        guard let row = buddyActivityRows.first(where: {
-                            $0.friendUID == friendUID && $0.dive.id == activityID
-                        }) else { return }
-                        onOpenBuddySharedActivity(row)
-                    }
-                )
+                allMediaContent
             } else {
                 ownMediaGrid
             }
@@ -92,6 +79,48 @@ struct TripDetailMediaGallerySection: View {
             ownerProfileID: ownerProfileID,
             onOpenDive: onOpenDive
         ))
+    }
+
+    @ViewBuilder
+    private var allMediaContent: some View {
+        let buddyItems = allMediaItems.filter { !$0.isOwnMedia }
+        if isLoadingBuddyMedia, buddyItems.isEmpty, mediaItems.isEmpty {
+            HStack(spacing: AppTheme.Spacing.sm) {
+                GoDiveRotateLoadingIndicator()
+                Text(TripDetailBuddyActivitiesPresentation.loadingMessage)
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.Colors.secondaryText)
+            }
+            .accessibilityIdentifier("TripDetail.Media.All.Loading")
+        } else if buddyItems.isEmpty {
+            VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
+                if !mediaItems.isEmpty {
+                    ownMediaGrid
+                }
+                if !isLoadingBuddyMedia {
+                    TripBuddyContributionPlaceholder(
+                        message: TripActivitySharePresentation.buddyMediaPlaceholder,
+                        accessibilityIdentifier: "TripDetail.Media.All.BuddyEmpty"
+                    )
+                }
+            }
+        } else {
+            TripDetailAllMediaGrid(
+                items: allMediaItems,
+                ownPhotos: mediaItems,
+                ownerProfilePhoto: ownerProfilePhoto,
+                onSelectOwn: { mediaID in
+                    activeSelectedMediaID.wrappedValue = mediaID
+                    allMediaOwnSelection = LinkedMediaGridFullscreenSelection(id: mediaID)
+                },
+                onSelectBuddy: { friendUID, activityID in
+                    guard let row = buddyActivityRows.first(where: {
+                        $0.friendUID == friendUID && $0.dive.id == activityID
+                    }) else { return }
+                    onOpenBuddySharedActivity(row)
+                }
+            )
+        }
     }
 
     private var ownMediaGrid: some View {

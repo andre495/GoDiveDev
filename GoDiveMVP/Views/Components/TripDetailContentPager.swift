@@ -185,6 +185,7 @@ struct TripDetailContentPager: View {
                 ownSnorkelRows: ownSnorkelRows,
                 buddyRows: buddyActivityRows,
                 isLoadingBuddies: isLoadingBuddyActivities,
+                isSharedTrip: isSharedTrip,
                 onOpenDive: onOpenDive,
                 onOpenSnorkel: onOpenSnorkel,
                 onOpenBuddy: onOpenBuddySharedActivity
@@ -204,6 +205,7 @@ struct TripDetailContentPager: View {
                 onOpenDive: onOpenDive,
                 isSharedTrip: isSharedTrip,
                 buddyActivityRows: buddyActivityRows,
+                isLoadingBuddyMedia: isLoadingBuddyActivities,
                 ownerDisplayName: ownerDisplayName,
                 ownerProfilePhoto: ownerProfilePhoto,
                 onOpenBuddySharedActivity: onOpenBuddySharedActivity

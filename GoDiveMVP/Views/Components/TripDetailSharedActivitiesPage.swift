@@ -7,6 +7,7 @@ struct TripDetailSharedActivitiesPage: View {
     let ownSnorkelRows: [TripActivitySharePresentation.OwnSnorkelRow]
     let buddyRows: [LogbookBuddyFeedPresentation.Row]
     let isLoadingBuddies: Bool
+    var isSharedTrip: Bool = false
     let onOpenDive: (UUID) -> Void
     let onOpenSnorkel: (UUID) -> Void
     let onOpenBuddy: (LogbookBuddyFeedPresentation.Row) -> Void
@@ -15,6 +16,7 @@ struct TripDetailSharedActivitiesPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
+            if isSharedTrip {
             TripDetailSegmentToggle(
                 accessibilityLabel: "Trip activities",
                 accessibilityIdentifier: "TripDetail.Activities.Scope",
@@ -33,11 +35,11 @@ struct TripDetailSharedActivitiesPage: View {
                     }
                 }
             )
+            }
 
-            switch scope {
-            case .all:
+            if isSharedTrip, scope == .all {
                 allContent
-            case .me:
+            } else {
                 meContent
             }
         }
@@ -87,12 +89,18 @@ struct TripDetailSharedActivitiesPage: View {
                     .foregroundStyle(AppTheme.Colors.secondaryText)
             }
             .accessibilityIdentifier("TripDetail.Activities.All.Loading")
-        } else if allEntries.isEmpty {
-            Text(DiveTripPresentation.linkedDivesEmptyMessage)
-                .font(.body)
-                .foregroundStyle(AppTheme.Colors.secondaryText)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("TripDetail.Activities.All.Empty")
+        } else if buddyRows.isEmpty {
+            VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
+                if !linkedDiveRows.isEmpty || !ownSnorkelRows.isEmpty {
+                    meContent
+                }
+                if !isLoadingBuddies {
+                    TripBuddyContributionPlaceholder(
+                        message: TripActivitySharePresentation.buddyActivitiesPlaceholder,
+                        accessibilityIdentifier: "TripDetail.Activities.All.BuddyEmpty"
+                    )
+                }
+            }
         } else {
             VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
                 ForEach(allEntries) { entry in
@@ -228,5 +236,18 @@ struct TripDetailSharedActivitiesPage: View {
             siteName: row.siteName,
             startTime: row.startTime
         ))
+    }
+}
+
+struct TripBuddyContributionPlaceholder: View {
+    let message: String
+    let accessibilityIdentifier: String
+
+    var body: some View {
+        Text(message)
+            .font(.body)
+            .foregroundStyle(AppTheme.Colors.secondaryText)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier(accessibilityIdentifier)
     }
 }

@@ -24,6 +24,30 @@ struct TripActivitySharePresentationTests {
         #expect(!TripActivitySharePresentation.showsActivityShareControl(isSharedTrip: false))
     }
 
+    @Test func goDiveBuddyOnTheRosterMakesTheTripShared() {
+        #expect(
+            TripActivitySharePresentation.isSharedTrip(
+                isAcceptedInvitee: false,
+                sharedWithFriendCount: 0,
+                goDiveBuddyCount: 1
+            )
+        )
+        #expect(
+            !TripActivitySharePresentation.isSharedTrip(
+                isAcceptedInvitee: false,
+                sharedWithFriendCount: 0,
+                goDiveBuddyCount: 0
+            )
+        )
+        #expect(TripActivitySharePresentation.goDiveBuddyCount(linkedUIDs: [nil, " ", "uid-a"]) == 1)
+    }
+
+    @Test func emptyBuddyContributionUsesThePagePlaceholder() {
+        #expect(TripActivitySharePresentation.buddyActivitiesPlaceholder == "No Activities added by Buddies yet.")
+        #expect(TripActivitySharePresentation.buddyMarineLifePlaceholder == "No Marine Life added by Buddies yet.")
+        #expect(TripActivitySharePresentation.buddyMediaPlaceholder == "No Media added by Buddies yet.")
+    }
+
     @Test func sharedTripWhenAcceptedOrOwnerHasInvitedFriends() {
         #expect(
             TripActivitySharePresentation.isSharedTrip(

@@ -5,3 +5,4 @@
 Agents: append summaries and bullets here during work; refresh **`cursor/app_summary.md`** for architecture.
 
 ---
+

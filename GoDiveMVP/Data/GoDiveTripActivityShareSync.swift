@@ -30,7 +30,12 @@ enum GoDiveTripActivityShareSync: Sendable {
 
         let shared = TripActivitySharePresentation.isSharedTrip(
             isAcceptedInvitee: DiveTripShareLineagePresentation.isAcceptedInvite(trip),
-            sharedWithFriendCount: trip.sharedWithFriendUIDs.count
+            sharedWithFriendCount: trip.sharedWithFriendUIDs.count,
+            goDiveBuddyCount: TripActivitySharePresentation.goDiveBuddyCount(
+                linkedUIDs: DiveTripPlannedBuddyLinking.plannedBuddies(for: trip).map {
+                    DiveBuddyFriendLinkPresentation.linkedFirebaseUID(for: $0)
+                }
+            )
         )
         guard TripActivitySharePresentation.shouldSyncRemote(
             isSharedTrip: shared,

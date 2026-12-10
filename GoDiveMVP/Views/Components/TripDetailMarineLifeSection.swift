@@ -77,6 +77,18 @@ struct TripDetailMarineLifeSection: View {
                     .foregroundStyle(AppTheme.Colors.secondaryText)
             }
             .accessibilityIdentifier("TripDetail.MarineLife.All.Loading")
+        } else if isSharedTrip, scope == .all, buddyActivityRows.allSatisfy({ $0.dive.sightings.isEmpty }) {
+            VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
+                if !items.isEmpty {
+                    speciesGrid(items)
+                }
+                if !isLoadingBuddyLife {
+                    TripBuddyContributionPlaceholder(
+                        message: TripActivitySharePresentation.buddyMarineLifePlaceholder,
+                        accessibilityIdentifier: "TripDetail.MarineLife.All.BuddyEmpty"
+                    )
+                }
+            }
         } else if shown.isEmpty {
             Text(DiveTripPresentation.tripMarineLifeEmptyMessage)
                 .font(.body)
@@ -84,13 +96,17 @@ struct TripDetailMarineLifeSection: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("TripDetail.MarineLife.Empty")
         } else {
-            LazyVGrid(columns: columns, spacing: AppTheme.Spacing.md) {
-                ForEach(shown) { item in
-                    mosaicCard(for: item)
-                }
-            }
-            .accessibilityIdentifier("TripDetail.MarineLife.Grid")
+            speciesGrid(shown)
         }
+    }
+
+    private func speciesGrid(_ shown: [TripDetailMarineLifeCarouselItem]) -> some View {
+        LazyVGrid(columns: columns, spacing: AppTheme.Spacing.md) {
+            ForEach(shown) { item in
+                mosaicCard(for: item)
+            }
+        }
+        .accessibilityIdentifier("TripDetail.MarineLife.Grid")
     }
 
     @ViewBuilder

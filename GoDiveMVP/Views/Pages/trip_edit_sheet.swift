@@ -198,7 +198,12 @@ struct TripEditSheetView: View {
         TripActivitySharePresentation.showsActivityShareControl(
             isSharedTrip: TripActivitySharePresentation.isSharedTrip(
                 isAcceptedInvitee: DiveTripShareLineagePresentation.isAcceptedInvite(trip),
-                sharedWithFriendCount: trip.sharedWithFriendUIDs.count
+                sharedWithFriendCount: trip.sharedWithFriendUIDs.count,
+                goDiveBuddyCount: TripActivitySharePresentation.goDiveBuddyCount(
+                    linkedUIDs: selectedBuddyIDs.map { rosterByID[$0] }.map {
+                        $0.flatMap { DiveBuddyFriendLinkPresentation.linkedFirebaseUID(for: $0) }
+                    }
+                )
             )
         )
     }

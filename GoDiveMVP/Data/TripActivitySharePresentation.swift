@@ -13,18 +13,29 @@ enum TripActivitySharePresentation: Sendable {
     nonisolated static let allMediaSegmentTitle = "All"
     nonisolated static let mediaAvatarDiameter: CGFloat = 28
     nonisolated static let ownMediaSharerFallbackName = "You"
+    nonisolated static let buddyActivitiesPlaceholder = "No Activities added by Buddies yet."
+    nonisolated static let buddyMarineLifePlaceholder = "No Marine Life added by Buddies yet."
+    nonisolated static let buddyMediaPlaceholder = "No Media added by Buddies yet."
 
     /// Activity sharing belongs on shared trips only.
     nonisolated static func showsActivityShareControl(isSharedTrip: Bool) -> Bool {
         isSharedTrip
     }
 
-    /// Accepted invite, or the owner has shared this trip with at least one GoDive friend.
+    /// A trip is shared when a GoDive buddy is on it, the owner has sent a share, or this copy was accepted.
     nonisolated static func isSharedTrip(
         isAcceptedInvitee: Bool,
-        sharedWithFriendCount: Int
+        sharedWithFriendCount: Int,
+        goDiveBuddyCount: Int = 0
     ) -> Bool {
-        isAcceptedInvitee || sharedWithFriendCount > 0
+        isAcceptedInvitee || sharedWithFriendCount > 0 || goDiveBuddyCount > 0
+    }
+
+    nonisolated static func goDiveBuddyCount(linkedUIDs: [String?]) -> Int {
+        linkedUIDs.reduce(into: 0) { count, raw in
+            let uid = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !uid.isEmpty { count += 1 }
+        }
     }
 
     /// Firestore key shared by every member’s copy of the trip.

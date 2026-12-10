@@ -42,7 +42,6 @@ struct TripDetailView: View {
     @State private var shareInviteErrorMessage: String?
     @State private var buddyActivityRows: [LogbookBuddyFeedPresentation.Row] = []
     @State private var isLoadingBuddyActivities = false
-    @State private var didLoadBuddyActivitiesForTripID: UUID?
 
     let tripID: UUID
     var initialContentPage: TripDetailContentPage?
@@ -102,7 +101,12 @@ struct TripDetailView: View {
         guard let trip else { return false }
         return TripActivitySharePresentation.isSharedTrip(
             isAcceptedInvitee: DiveTripShareLineagePresentation.isAcceptedInvite(trip),
-            sharedWithFriendCount: trip.sharedWithFriendUIDs.count
+            sharedWithFriendCount: trip.sharedWithFriendUIDs.count,
+            goDiveBuddyCount: TripActivitySharePresentation.goDiveBuddyCount(
+                linkedUIDs: DiveTripPlannedBuddyLinking.plannedBuddies(for: trip).map {
+                    DiveBuddyFriendLinkPresentation.linkedFirebaseUID(for: $0)
+                }
+            )
         )
     }
 
@@ -215,7 +219,7 @@ struct TripDetailView: View {
             syncTripActivityLinks()
             didRunAutoLinkThisVisit = true
         }
-        .task(id: tripID) {
+        .task(id: buddyActivitiesLoadToken) {
             await loadBuddyActivitiesIfNeeded()
         }
         .task(id: tripActivityShareToken) {
@@ -478,12 +482,7 @@ struct TripDetailView: View {
 
     private func showsTripSettingsEntry(_ trip: DiveTrip) -> Bool {
         DiveTripShareLineagePresentation.canEditSharedDetails(trip)
-            || TripActivitySharePresentation.showsActivityShareControl(
-                isSharedTrip: TripActivitySharePresentation.isSharedTrip(
-                    isAcceptedInvitee: DiveTripShareLineagePresentation.isAcceptedInvite(trip),
-                    sharedWithFriendCount: trip.sharedWithFriendUIDs.count
-                )
-            )
+            || TripActivitySharePresentation.showsActivityShareControl(isSharedTrip: isSharedTrip)
     }
 
     private func tripSettingsEntryTitle(_ trip: DiveTrip) -> String {
@@ -657,25 +656,35 @@ struct TripDetailView: View {
         guard DiveTripActivityLinking.hasStarted(trip: trip) else {
             buddyActivityRows = []
             isLoadingBuddyActivities = false
-            didLoadBuddyActivitiesForTripID = trip.id
             return
         }
-        guard didLoadBuddyActivitiesForTripID != trip.id else { return }
+        guard isSharedTrip else {
+            buddyActivityRows = []
+            isLoadingBuddyActivities = false
+            return
+        }
         isLoadingBuddyActivities = true
         defer { isLoadingBuddyActivities = false }
         await Task.yield()
-        let rows = await {
-            if TripActivitySharePresentation.isSharedTrip(
-                isAcceptedInvitee: DiveTripShareLineagePresentation.isAcceptedInvite(trip),
-                sharedWithFriendCount: trip.sharedWithFriendUIDs.count
-            ) {
-                return await TripDetailBuddyActivitiesFetch.loadSharedTripRows(for: trip)
-            }
-            return await TripDetailBuddyActivitiesFetch.loadRows(for: trip)
-        }()
+        let rows = await TripDetailBuddyActivitiesFetch.loadSharedTripRows(for: trip)
         guard !Task.isCancelled else { return }
         buddyActivityRows = rows
-        didLoadBuddyActivitiesForTripID = trip.id
+    }
+
+    private var buddyActivitiesLoadToken: String {
+        guard let trip else { return tripID.uuidString }
+        let buddyUIDs = DiveTripPlannedBuddyLinking.plannedBuddies(for: trip)
+            .compactMap { DiveBuddyFriendLinkPresentation.linkedFirebaseUID(for: $0) }
+            .sorted()
+            .joined(separator: ",")
+        return [
+            trip.id.uuidString,
+            isSharedTrip ? "1" : "0",
+            buddyUIDs,
+            trip.sharedWithFriendUIDs.sorted().joined(separator: ","),
+            trip.tripShareAcceptedFriendUIDs.sorted().joined(separator: ","),
+            trip.sharedFromFirebaseUID ?? "",
+        ].joined(separator: "|")
     }
 
     @MainActor
