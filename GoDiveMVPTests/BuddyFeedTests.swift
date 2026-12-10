@@ -207,6 +207,25 @@ struct BuddyFeedTests {
                     now: now
                 ) == "now"
             )
+            #expect(
+                LogbookBuddyFeedPresentation.postHeaderTimestampText(
+                    for: dive(start: now.addingTimeInterval(-2 * 86_400)),
+                    now: now
+                ) == "2d"
+            )
+            #expect(
+                LogbookBuddyFeedPresentation.postHeaderTimestampText(
+                    for: dive(start: now.addingTimeInterval(-40 * 86_400)),
+                    now: now
+                ) == nil
+            )
+            #expect(
+                LogbookBuddyFeedPresentation.postHeaderTimestampText(
+                    for: dive(start: now.addingTimeInterval(3_600)),
+                    now: now
+                ) == nil
+            )
+            #expect(LogbookBuddyFeedPresentation.postHeaderWithBuddiesLine(for: dive(start: now)) == nil)
         }
 
         @Test func buddyFeed_postSocialChrome_taggedBuddiesNotesAndLikeCopy() {
@@ -246,7 +265,9 @@ struct BuddyFeedTests {
                 bottomTimeSeconds: nil
             )
 
-            #expect(LogbookBuddyFeedPresentation.postActivityVerb(for: dive) == "logged a dive")
+            #expect(
+                LogbookBuddyFeedPresentation.postHeaderWithBuddiesLine(for: dive) == "with Alex and 4 others"
+            )
             #expect(LogbookBuddyFeedPresentation.postNotesPreview(for: dive) == "Crystal clear day")
             #expect(LogbookBuddyFeedPresentation.feedTaggedBuddies(for: dive).count == 5)
             #expect(LogbookBuddyFeedPresentation.visibleFeedTaggedBuddies(for: dive).count == 4)
@@ -285,9 +306,14 @@ struct BuddyFeedTests {
                 waterTempMinCelsius: nil,
                 bottomTimeSeconds: nil
             )
-            #expect(LogbookBuddyFeedPresentation.postActivityVerb(for: twoBuddies) == "logged a snorkel")
             #expect(LogbookBuddyFeedPresentation.postNotesPreview(for: twoBuddies) == nil)
             #expect(LogbookBuddyFeedPresentation.withTaggedBuddyNamesLine(for: twoBuddies) == "Alex & Sam")
+            #expect(
+                LogbookBuddyFeedPresentation.postHeaderWithBuddiesLine(for: twoBuddies) == "with Alex and 1 other"
+            )
+            var oneBuddy = twoBuddies
+            oneBuddy.taggedBuddies = [twoBuddies.taggedBuddies[0]]
+            #expect(LogbookBuddyFeedPresentation.postHeaderWithBuddiesLine(for: oneBuddy) == "with Alex")
             #expect(
                 !LogbookBuddyFeedPresentation.feedTaggedBuddies(for: twoBuddies)[0].showsGoDiveUserPin
             )

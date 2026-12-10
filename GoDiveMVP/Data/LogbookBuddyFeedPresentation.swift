@@ -347,7 +347,7 @@ enum LogbookBuddyFeedPresentation: Sendable {
     nonisolated static let withTaggedDiversLabel = "with"
     nonisolated static let maxVisibleTaggedBuddyAvatars = 4
 
-    /// Compact Instagram-style relative timestamp for the post header (`5m`, `2h`, `3d`, `2w`, or abbreviated date).
+    /// Compact relative timestamp (`5m`, `2h`, `3d`, `2w`, or a month/day once older than four weeks).
     nonisolated static func postTimestampText(
         for dive: GoDiveSharedDiveProjectionMapping.FriendVisibleDive,
         now: Date = Date(),
@@ -360,11 +360,13 @@ enum LogbookBuddyFeedPresentation: Sendable {
     nonisolated static func compactRelativeTimestamp(
         for date: Date?,
         now: Date = Date(),
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        includesCalendarDate: Bool = true
     ) -> String? {
         guard let date else { return nil }
         let seconds = now.timeIntervalSince(date)
         if seconds < 0 {
+            guard includesCalendarDate else { return nil }
             return date.formatted(date: .abbreviated, time: .omitted)
         }
         if seconds < 60 { return "now" }
@@ -380,22 +382,38 @@ enum LogbookBuddyFeedPresentation: Sendable {
         if seconds < 86_400 * 28 {
             return "\(Int(seconds / (86_400 * 7)))w"
         }
+        guard includesCalendarDate else { return nil }
         if calendar.isDate(date, equalTo: now, toGranularity: .year) {
             return date.formatted(.dateTime.month(.abbreviated).day())
         }
         return date.formatted(date: .abbreviated, time: .omitted)
     }
 
-    /// One-line activity verb under the friend name (e.g. "logged a dive").
-    nonisolated static func postActivityVerb(
+    /// Feed-header time: relative units only. Month/day stays off the card.
+    nonisolated static func postHeaderTimestampText(
+        for dive: GoDiveSharedDiveProjectionMapping.FriendVisibleDive,
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> String? {
+        compactRelativeTimestamp(
+            for: dive.startTime,
+            now: now,
+            calendar: calendar,
+            includesCalendarDate: false
+        )
+    }
+
+    /// Subtitle under the friend name: "with Alex", or "with Alex and 2 others".
+    nonisolated static func postHeaderWithBuddiesLine(
         for dive: GoDiveSharedDiveProjectionMapping.FriendVisibleDive
-    ) -> String {
-        switch dive.resolvedActivityKind {
-        case .scubaDive:
-            "logged a dive"
-        case .snorkel:
-            "logged a snorkel"
+    ) -> String? {
+        let buddies = feedTaggedBuddies(for: dive)
+        guard let first = buddies.first else { return nil }
+        let name = DiveBuddyPresentation.firstName(from: first.displayName)
+        if let others = BuddyActivityLikesPresentation.othersPhrase(othersCount: buddies.count - 1) {
+            return "\(withTaggedDiversLabel) \(name) \(others)"
         }
+        return "\(withTaggedDiversLabel) \(name)"
     }
 
     /// Trimmed shared notes for the post caption (nil when empty / not shared).

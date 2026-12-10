@@ -7,8 +7,6 @@ enum LogbookBuddyFeedTileLayout {
     static let contentPadding: CGFloat = AppTheme.Spacing.sm
     static let contentSpacing: CGFloat = 4
     static let postHeaderAvatarDiameter: CGFloat = 36
-    static let taggedBuddyAvatarDiameter: CGFloat = 28
-    static let taggedBuddyAvatarOverlap: CGFloat = 10
     static let actionBarIconSize: CGFloat = 28
     /// Slightly larger like / comment glyphs on friend-shared activity detail.
     static let detailActionBarIconSize: CGFloat = 34
@@ -20,9 +18,9 @@ enum LogbookBuddyFeedTileLayout {
 enum LogbookBuddyFeedTilePart {
     case full
     case hero
-    /// Caption + “with” tagged row (standalone / full tile).
+    /// Site, place, and stats under the hero.
     case body
-    /// Caption only — tagged row is rendered outside **`NavigationLink`** in the navigable tile.
+    /// Same caption as **`body`**, kept so the feed link can target caption-only content.
     case caption
 }
 
@@ -49,7 +47,7 @@ extension View {
 }
 
 /// Social-style Buddy Feed post: header + hero + caption body + bottom like bar.
-/// Hero, “with” tags, and like stay outside **`NavigationLink`** so those taps do not compete with navigation.
+/// Hero and like stay outside **`NavigationLink`** so those taps do not compete with navigation.
 struct LogbookBuddyFeedNavigableTile<BodyLink: View>: View {
     let row: LogbookBuddyFeedPresentation.Row
     var avatarLookup: BuddyFeedAvatarLookup = .empty
@@ -64,23 +62,11 @@ struct LogbookBuddyFeedNavigableTile<BodyLink: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             LogbookBuddyFeedPostHeaderView(
                 row: row,
-                onOpenFriendProfile: onOpenFriendProfile
+                onOpenFriendProfile: onOpenFriendProfile,
+                onOpenTaggedBuddies: onOpenTaggedBuddies
             )
             LogbookBuddyFeedTileView(row: row, part: .hero, avatarLookup: avatarLookup)
             bodyLink()
-            if !LogbookBuddyFeedPresentation.feedTaggedBuddies(for: row.dive).isEmpty {
-                LogbookBuddyFeedTaggedDiversRow(
-                    dive: row.dive,
-                    avatarLookup: avatarLookup,
-                    appliesContentPadding: true
-                )
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    onOpenTaggedBuddies?()
-                }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint("Opens activity and shows tagged buddies")
-            }
             Divider()
                 .overlay(AppTheme.Colors.tabUnselected.opacity(0.18))
                 .padding(.horizontal, LogbookBuddyFeedTileLayout.contentPadding)
@@ -96,10 +82,16 @@ struct LogbookBuddyFeedNavigableTile<BodyLink: View>: View {
     }
 }
 
-/// Avatar + name + relative time header for a Buddy Feed post.
+/// Avatar + name, with tagged buddies under the name. Relative time only — no month/day.
 struct LogbookBuddyFeedPostHeaderView: View {
     let row: LogbookBuddyFeedPresentation.Row
     var onOpenFriendProfile: (() -> Void)? = nil
+    /// Opens the shared activity Map panel scrolled to tagged buddies.
+    var onOpenTaggedBuddies: (() -> Void)? = nil
+
+    private var withBuddiesLine: String? {
+        LogbookBuddyFeedPresentation.postHeaderWithBuddiesLine(for: row.dive)
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: AppTheme.Spacing.sm) {
@@ -119,15 +111,14 @@ struct LogbookBuddyFeedPostHeaderView: View {
                         .lineLimit(1)
                 }
 
-                Text(LogbookBuddyFeedPresentation.postActivityVerb(for: row.dive))
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.Colors.secondaryText)
-                    .lineLimit(1)
+                if let withBuddiesLine {
+                    withBuddiesControl(withBuddiesLine)
+                }
             }
 
             Spacer(minLength: AppTheme.Spacing.sm)
 
-            if let timestamp = LogbookBuddyFeedPresentation.postTimestampText(for: row.dive) {
+            if let timestamp = LogbookBuddyFeedPresentation.postHeaderTimestampText(for: row.dive) {
                 Text(timestamp)
                     .font(.caption)
                     .foregroundStyle(AppTheme.Colors.secondaryText)
@@ -137,6 +128,24 @@ struct LogbookBuddyFeedPostHeaderView: View {
         .padding(.horizontal, LogbookBuddyFeedTileLayout.contentPadding)
         .padding(.top, LogbookBuddyFeedTileLayout.contentPadding)
         .padding(.bottom, AppTheme.Spacing.sm)
+    }
+
+    @ViewBuilder
+    private func withBuddiesControl(_ line: String) -> some View {
+        let label = Text(line)
+            .font(.caption)
+            .foregroundStyle(AppTheme.Colors.secondaryText)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+        if let onOpenTaggedBuddies {
+            Button(action: onOpenTaggedBuddies) {
+                label
+            }
+            .buttonStyle(.borderless)
+            .accessibilityHint("Opens activity and shows tagged buddies")
+        } else {
+            label
+        }
     }
 
     @ViewBuilder
@@ -374,14 +383,12 @@ struct LogbookBuddyFeedTileView: View, Equatable {
             case .full:
                 VStack(alignment: .leading, spacing: 0) {
                     heroHeader
-                    tileBody(includesTaggedBuddies: true)
+                    tileBody
                 }
             case .hero:
                 heroHeader
-            case .body:
-                tileBody(includesTaggedBuddies: true)
-            case .caption:
-                tileBody(includesTaggedBuddies: false)
+            case .body, .caption:
+                tileBody
             }
         }
         .modifier(ApplyBuddyFeedTileCardStyle(apply: part == .full))
@@ -595,42 +602,30 @@ struct LogbookBuddyFeedTileView: View, Equatable {
         }
     }
 
-    private func tileBody(includesTaggedBuddies: Bool) -> some View {
-        VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
-            VStack(alignment: .leading, spacing: LogbookBuddyFeedTileLayout.contentSpacing) {
-                Text(LogbookBuddyFeedPresentation.tileSiteTitle(for: row.dive))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(AppTheme.Colors.textPrimary)
-                    .lineLimit(2)
-
-                if let regionCountry = LogbookBuddyFeedPresentation.tileRegionCountryLine(for: row.dive) {
-                    Text(regionCountry)
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.Colors.secondaryText)
-                        .lineLimit(1)
-                }
-
-                Text(
-                    LogbookBuddyFeedPresentation.tileStatsLine(
-                        for: row.dive,
-                        unitSystem: diveDisplayUnitSystem
-                    )
-                )
-                .font(.caption)
-                .foregroundStyle(AppTheme.Colors.secondaryText)
+    private var tileBody: some View {
+        VStack(alignment: .leading, spacing: LogbookBuddyFeedTileLayout.contentSpacing) {
+            Text(LogbookBuddyFeedPresentation.tileSiteTitle(for: row.dive))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppTheme.Colors.textPrimary)
                 .lineLimit(2)
-                .minimumScaleFactor(0.85)
+
+            if let regionCountry = LogbookBuddyFeedPresentation.tileRegionCountryLine(for: row.dive) {
+                Text(regionCountry)
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.Colors.secondaryText)
+                    .lineLimit(1)
             }
 
-            if includesTaggedBuddies,
-               !LogbookBuddyFeedPresentation.feedTaggedBuddies(for: row.dive).isEmpty
-            {
-                LogbookBuddyFeedTaggedDiversRow(
-                    dive: row.dive,
-                    avatarLookup: avatarLookup,
-                    appliesContentPadding: false
+            Text(
+                LogbookBuddyFeedPresentation.tileStatsLine(
+                    for: row.dive,
+                    unitSystem: diveDisplayUnitSystem
                 )
-            }
+            )
+            .font(.caption)
+            .foregroundStyle(AppTheme.Colors.secondaryText)
+            .lineLimit(2)
+            .minimumScaleFactor(0.85)
         }
         .padding(.horizontal, LogbookBuddyFeedTileLayout.contentPadding)
         .padding(.top, AppTheme.Spacing.sm)
@@ -652,76 +647,6 @@ struct LogbookBuddyFeedTileView: View, Equatable {
         guard isTileVisible, item.kind == .video else { return false }
         let activePageID = visibleHeroPageID ?? heroPages.first?.id
         return activePageID == page.id
-    }
-}
-
-/// “with” overlapping avatars + names on a Buddy Feed post.
-struct LogbookBuddyFeedTaggedDiversRow: View {
-    let dive: GoDiveSharedDiveProjectionMapping.FriendVisibleDive
-    var avatarLookup: BuddyFeedAvatarLookup = .empty
-    var appliesContentPadding: Bool = false
-
-    var body: some View {
-        let visible = LogbookBuddyFeedPresentation.visibleFeedTaggedBuddies(for: dive)
-        let overflow = LogbookBuddyFeedPresentation.overflowTaggedBuddyCount(for: dive)
-        let namesLine = LogbookBuddyFeedPresentation.withTaggedBuddyNamesLine(for: dive)
-
-        return HStack(alignment: .center, spacing: 6) {
-            Text(LogbookBuddyFeedPresentation.withTaggedDiversLabel)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(AppTheme.Colors.secondaryText)
-
-            HStack(spacing: -LogbookBuddyFeedTileLayout.taggedBuddyAvatarOverlap) {
-                ForEach(Array(visible.enumerated()), id: \.element.id) { index, buddy in
-                    let resolved = BuddyFeedAvatarPresentation.resolve(
-                        firebaseUID: buddy.firebaseUID,
-                        lookup: avatarLookup
-                    )
-                    FriendSharedMapOwnerAvatarView(
-                        displayName: buddy.displayName,
-                        photoURL: resolved.photoURL,
-                        diameter: LogbookBuddyFeedTileLayout.taggedBuddyAvatarDiameter,
-                        showsGoDiveUserPin: buddy.showsGoDiveUserPin,
-                        localProfilePhoto: resolved.localProfilePhoto
-                    )
-                    .overlay {
-                        Circle()
-                            .stroke(AppListTileCardChrome.fill, lineWidth: 2)
-                    }
-                    .zIndex(Double(visible.count - index))
-                }
-            }
-            .accessibilityHidden(true)
-
-            if overflow > 0 {
-                Text("+\(overflow)")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(AppTheme.Colors.secondaryText)
-            } else if let namesLine {
-                Text(namesLine)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(AppTheme.Colors.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-            }
-        }
-        .padding(.horizontal, appliesContentPadding ? LogbookBuddyFeedTileLayout.contentPadding : 0)
-        .padding(.bottom, appliesContentPadding ? AppTheme.Spacing.sm : 0)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilityLabelText(visible: visible, overflow: overflow))
-    }
-
-    private func accessibilityLabelText(
-        visible: [LogbookBuddyFeedPresentation.FeedTaggedBuddy],
-        overflow: Int
-    ) -> String {
-        let names = visible.map(\.displayName)
-        var label = "\(LogbookBuddyFeedPresentation.withTaggedDiversLabel) \(names.joined(separator: ", "))"
-        if overflow > 0 {
-            label += ", and \(overflow) more"
-        }
-        return label
     }
 }
 

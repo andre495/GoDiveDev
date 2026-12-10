@@ -100,7 +100,7 @@ Your dashboard shows rotating highlights from dive photos, four lifetime stat ti
 
 ### Logbook
 
-Switch **Me** (your log) and **Buddies** (Buddy Feed of friends’ shared posts — likes, comments, and tagged “with” rows). On **Me**, all dives and snorkels appear newest first; use the filter for all / dives / snorkels. Use **+** to import or add an activity. To delete, open the activity → **⋯** → **Activity Settings** → **Delete dive** / **Delete snorkel**. See [Logbook](logbook.md) and [Friends](friends.md).
+Switch **Me** (your log) and **Buddies** (Buddy Feed of friends’ shared posts — likes, comments, and who they were with). On **Me**, all dives and snorkels appear newest first; use the filter for all / dives / snorkels. Use **+** to import or add an activity. To delete, open the activity → **⋯** → **Activity Settings** → **Delete dive** / **Delete snorkel**. See [Logbook](logbook.md) and [Friends](friends.md).
 
 ### Open a dive
 
