@@ -77,6 +77,12 @@ final class DiveActivity {
 
     // User-Provided Data
     var notes: String?
+    /// Accepted copy of a buddy’s activity. Personal air and heart-rate fields stay empty.
+    var sharedFromDisplayName: String? = nil
+    var sharedFromFirebaseUID: String? = nil
+    var sharedFromSourceActivityID: String? = nil
+    var sharedFromInviteID: String? = nil
+    var sharedFromMediaJSON: String? = nil
 
     // Manual log (overview sheet, large detent — not from import)
     /// **`DiveCurrentStrength`** raw value; **`nil`** = unset.

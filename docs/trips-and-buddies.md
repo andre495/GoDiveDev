@@ -64,7 +64,7 @@ Each trip opens a map-forward overview:
 === "After the trip starts"
 
     - Stats tiles  
-    - **Trip activities** — **Me** (your linked dives and snorkels in the trip dates) or **Buddies** (dives and snorkels GoDive buddies on this trip are sharing). Tap a buddy activity to open it.  
+    - **Trip activities** — **All** (default), **Me**, or **Buddies**. **All** lists your linked dives and snorkels together with buddies who are sharing. When you and friends logged the same type within 10 minutes at the same site (a missing site can join one named site), those activities sit in one collapsed card: a line such as **You and Alex recorded a dive**, the earliest start, and the site. Expand the card for each person’s row; tap a row to open that activity. **Leave group** drops you off the card and keeps the activity in your log. **Me** is your linked dives and snorkels in the trip dates. **Buddies** is dives and snorkels GoDive buddies on this trip are sharing. Tap a buddy activity to open it.  
     - **Marine life** spotted on linked dives  
     - **Buddies** with dive counts  
     - **Trip media** — **My media**, or **All media** (yours plus buddies who are sharing, with their avatar on each item)  

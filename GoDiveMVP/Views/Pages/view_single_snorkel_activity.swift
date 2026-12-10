@@ -524,7 +524,10 @@ struct ViewSingleSnorkelActivity: View {
             diveNumberText: "Snorkel",
             maxDepthText: formatDepth(activity.maxDepthMeters),
             swimDistanceText: formattedSwimDistance(activity.swimDistanceMeters),
-            durationText: "\(activity.durationMinutes) min"
+            durationText: "\(activity.durationMinutes) min",
+            sharedFromLine: ActivityShareInviteMapping.sharedFromLine(
+                displayName: activity.sharedFromDisplayName
+            )
         )
     }
 
@@ -620,7 +623,10 @@ struct ViewSingleSnorkelActivity: View {
             avgHeartRateBPM: activity.avgHeartRateBPM,
             maxHeartRateBPM: activity.maxHeartRateBPM,
             profileHeartRateStats: derivedSnorkelData.heartRateStats,
-            totalCalories: activity.totalCalories
+            totalCalories: activity.totalCalories,
+            sharedFromLine: ActivityShareInviteMapping.sharedFromLine(
+                displayName: activity.sharedFromDisplayName
+            )
         )
     }
 

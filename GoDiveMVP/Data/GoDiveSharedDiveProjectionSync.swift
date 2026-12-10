@@ -215,6 +215,7 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
                 existingData: existingProjection.data(),
                 activityStartTime: dive.startTime
             )
+            ActivityGroupOptOutStore.applyFirestoreFlag(to: &fields, activityID: dive.id.uuidString)
             try await projectionRef.setData(fields, merge: true)
             await GoDiveSharedMediaUpload.syncFirestoreMediaItemsFromPublishStateIfProjectionExists(
                 ownerUID: uid,
@@ -318,6 +319,7 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
                 existingData: existingProjection.data(),
                 activityStartTime: snorkel.startTime
             )
+            ActivityGroupOptOutStore.applyFirestoreFlag(to: &fields, activityID: snorkel.id.uuidString)
             try await projectionRef.setData(fields, merge: true)
             await GoDiveSharedMediaUpload.syncFirestoreMediaItemsFromPublishStateIfProjectionExists(
                 ownerUID: uid,
@@ -575,6 +577,7 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
             options: options
         )
         applyOptOutFieldDeletes(to: &fields, options: options)
+        ActivityGroupOptOutStore.applyFirestoreFlag(to: &fields, activityID: dive.id.uuidString)
         return fields
     }
 
@@ -608,6 +611,7 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
             options: options
         )
         applyOptOutFieldDeletes(to: &fields, options: options)
+        ActivityGroupOptOutStore.applyFirestoreFlag(to: &fields, activityID: snorkel.id.uuidString)
         return fields
     }
 

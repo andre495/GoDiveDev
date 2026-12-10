@@ -123,7 +123,7 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 ## Friends and sharing
 
 - **Invites:** QR / **`links.godiveios.com/invite/{token}`**; 24h **`friendInvites`**; mutual **`friendships`**.
-- **Buddy feed:** Firestore **`sharedDives`** projections; Me \| Buddies pager on Logbook; likes, comments, @mentions. The comments sheet previews likers (“Alex and 3 others liked your dive”) and expands to the full list; on your activity the like icon opens that sheet.
+- **Buddy feed:** Firestore **`sharedDives`** projections; Me \| Buddies pager on Logbook; likes, comments, @mentions. Matching friend dives or snorkels (same type, starts within 10 minutes, one site) collapse into one card here and on a trip’s All list. From the Buddies sheet you can share a snapshot with a GoDive friend who did not record it; they accept before it is in their log (no air, heart rate, or second community sighting). The comments sheet previews likers (“Alex and 3 others liked your dive”) and expands to the full list; on your activity the like icon opens that sheet.
 - **Friend profile:** shared stats, activities, media — read-only; distinct from local **`ViewDiveBuddyDetails`**.
 - **Owner sharing:** Settings master toggle + per-activity **Activity Settings** (activity / media / private notes). New activities default sharing off with optional publish checkpoint banner.
 - **Push:** FCM for invite accepted and buddy activity shared (batched, deduped server-side).
@@ -135,7 +135,7 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 | Screen | Summary |
 |--------|---------|
 | **Home** | Featured media carousel (3 daily picks), lifetime stats tiles, top buddies/species leaderboards, notifications bell |
-| **Logbook** | Me: merged dives + snorkels, filters, trip grouping, swipe delete. Buddies: friend feed with social actions |
+| **Logbook** | Me: merged dives + snorkels, filters, trip grouping, swipe delete. Buddies: friend feed with social actions; matching outings collapse into one card |
 | **Dive detail** | Map-first; icon tabs map / tank / media; embedded blue overview sheet; map and photo marine-life tag sheets both browse Field Guide categories with Search-style results; landscape on phone sideways. Media **Add** offers the system camera, a multi-select Photos picker, or a time-window rescan that only adds new matches (snorkel Media uses the same menu). |
 | **Snorkel detail** | Same shell; map / heart-rate / media; map stats (duration, distance, depth, temperature) edit from the map tab; map and photo marine-life tagging use the same Field Guide category sheet |
 | **Field Guide** | Category hub → subcategory → species detail (about, range, similar, tagged dives/media) |
@@ -143,7 +143,7 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 | **Search** | Unified index: dives, snorkels, buddies, sites, species, trips, gear, certs, media grid |
 | **Profile** | Blue-sheet hero, stats + tagged photos pager, side menu (trips, certs, locker, buddies, settings) |
 | **Settings** | Units, tank default, renumber, auto-upload, sharing, notifications, crash reports, sign out / delete |
-| **Trips** | Planner list (upcoming / active / past); detail with map hero, stats, one Trip Activities page (Me / Buddies), buddies, media (My / All), and per-trip activity sharing (on until you opt out) |
+| **Trips** | Planner list (upcoming / active / past); detail with map hero, stats, one Trip Activities page (All / Me / Buddies; All is the grouped list), buddies, media (My / All), and per-trip activity sharing (on until you opt out) |
 | **Equipment / Certs** | Locker + service reminders; cert OCR from card photos |
 
 Fullscreen photo and video viewers (your log and a friend’s shared media) pinch-zoom while your fingers are down, including during playback, then snap back on release.

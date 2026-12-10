@@ -118,6 +118,20 @@ enum OntologySightingContributionSync: Sendable {
         var writes: [StagingDocumentWrite] = []
         writes.reserveCapacity(sightings.count)
         for sighting in sightings {
+            if let diveID = sighting.diveActivityID,
+               let dive = diveByID[diveID],
+               !ActivityShareCommunityContribution.shouldContribute(
+                sharedFromFirebaseUID: dive.sharedFromFirebaseUID
+               ) {
+                continue
+            }
+            if let snorkelID = sighting.snorkelActivityID,
+               let snorkel = snorkelByID[snorkelID],
+               !ActivityShareCommunityContribution.shouldContribute(
+                sharedFromFirebaseUID: snorkel.sharedFromFirebaseUID
+               ) {
+                continue
+            }
             let contributionId = contributionId(
                 forSightingUUID: sighting.sightingUUID,
                 userDefaults: userDefaults

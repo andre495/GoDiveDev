@@ -36,6 +36,12 @@ final class SnorkelActivity {
     var diveSiteID: UUID?
 
     var notes: String?
+    /// Accepted copy of a buddy’s activity. Heart-rate fields stay empty.
+    var sharedFromDisplayName: String? = nil
+    var sharedFromFirebaseUID: String? = nil
+    var sharedFromSourceActivityID: String? = nil
+    var sharedFromInviteID: String? = nil
+    var sharedFromMediaJSON: String? = nil
 
     @Relationship(deleteRule: .cascade)
     var marineLifeSightingsStorage: [SightingInstance]? = []

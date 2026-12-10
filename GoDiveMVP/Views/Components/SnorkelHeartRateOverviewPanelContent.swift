@@ -12,6 +12,7 @@ struct SnorkelHeartRateOverviewPanelContent: View {
     let maxHeartRateBPM: Int?
     let profileHeartRateStats: SnorkelHeartRatePanelSummary.ProfileHeartRateStats
     let totalCalories: Int?
+    var sharedFromLine: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
@@ -23,7 +24,8 @@ struct SnorkelHeartRateOverviewPanelContent: View {
                     linkedCatalogSiteID: linkedCatalogSiteID,
                     onOpenLinkedSite: onOpenLinkedSite,
                     regionCountryLine: regionCountryLine,
-                    dateDashTimeLine: dateDashTimeLine
+                    dateDashTimeLine: dateDashTimeLine,
+                    sharedFromLine: sharedFromLine
                 )
             }
 

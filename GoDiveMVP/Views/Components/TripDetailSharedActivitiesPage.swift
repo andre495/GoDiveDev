@@ -11,6 +11,8 @@ struct TripDetailSharedActivitiesPage: View {
     let onOpenSnorkel: (UUID) -> Void
     let onOpenBuddy: (LogbookBuddyFeedPresentation.Row) -> Void
 
+    @State private var groupOptOutRevision = 0
+
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
             TripDetailSegmentToggle(
@@ -33,6 +35,8 @@ struct TripDetailSharedActivitiesPage: View {
             )
 
             switch scope {
+            case .all:
+                allContent
             case .me:
                 meContent
             case .buddies:
@@ -45,6 +49,120 @@ struct TripDetailSharedActivitiesPage: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var buddyRowsByID: [String: LogbookBuddyFeedPresentation.Row] {
+        Dictionary(uniqueKeysWithValues: buddyRows.map { ($0.id, $0) })
+    }
+
+    private var allEntries: [ActivityGroupMatching.FeedEntry] {
+        let _ = groupOptOutRevision
+        let viewerDives = linkedDiveRows.map {
+            ActivityGroupMatching.ViewerActivity(
+                id: $0.id,
+                kind: $0.activityKind == .snorkel ? .snorkel : .dive,
+                start: $0.startTime,
+                siteName: $0.displayName,
+                locationName: nil
+            )
+        }
+        let viewerSnorkels = ownSnorkelRows.map {
+            ActivityGroupMatching.ViewerActivity(
+                id: $0.id,
+                kind: .snorkel,
+                start: $0.startTime,
+                siteName: $0.siteName,
+                locationName: nil
+            )
+        }
+        return ActivityGroupMatching.feed(
+            participants: ActivityGroupMatching.participants(
+                buddyRows: buddyRows,
+                viewerActivities: viewerDives + viewerSnorkels,
+                optedOutIDs: ActivityGroupOptOutStore.ids()
+            )
+        )
+    }
+
+    @ViewBuilder
+    private var allContent: some View {
+        if isLoadingBuddies, buddyRows.isEmpty, linkedDiveRows.isEmpty, ownSnorkelRows.isEmpty {
+            HStack(spacing: AppTheme.Spacing.sm) {
+                GoDiveRotateLoadingIndicator()
+                Text(TripDetailBuddyActivitiesPresentation.loadingMessage)
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.Colors.secondaryText)
+            }
+            .accessibilityIdentifier("TripDetail.Activities.All.Loading")
+        } else if allEntries.isEmpty {
+            Text(DiveTripPresentation.linkedDivesEmptyMessage)
+                .font(.body)
+                .foregroundStyle(AppTheme.Colors.secondaryText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("TripDetail.Activities.All.Empty")
+        } else {
+            VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
+                ForEach(allEntries) { entry in
+                    allEntry(entry)
+                }
+            }
+            .accessibilityIdentifier("TripDetail.Activities.All.List")
+        }
+    }
+
+    @ViewBuilder
+    private func allEntry(_ entry: ActivityGroupMatching.FeedEntry) -> some View {
+        switch entry {
+        case .group(let group):
+            ActivityGroupCardView(group: group, onOpen: openGroupedParticipant) {
+                leave(group)
+            }
+        case .single(let id):
+            if let diveID = ActivityGroupMatching.parseViewerDiveID(id),
+               let row = linkedDiveRows.first(where: { $0.id == diveID }) {
+                Button {
+                    onOpenDive(diveID)
+                } label: {
+                    LogbookActivityRow(data: row)
+                }
+                .buttonStyle(.plain)
+            } else if let snorkelID = ActivityGroupMatching.parseViewerSnorkelID(id),
+                      let row = ownSnorkelRows.first(where: { $0.id == snorkelID }) {
+                Button {
+                    onOpenSnorkel(snorkelID)
+                } label: {
+                    ownSnorkelRow(row)
+                }
+                .buttonStyle(.plain)
+            } else if let row = buddyRowsByID[id] {
+                Button {
+                    onOpenBuddy(row)
+                } label: {
+                    TripDetailBuddyActivityRow(row: row)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func openGroupedParticipant(_ participant: ActivityGroupMatching.Participant) {
+        if let diveID = ActivityGroupMatching.parseViewerDiveID(participant.id) {
+            onOpenDive(diveID)
+        } else if let snorkelID = ActivityGroupMatching.parseViewerSnorkelID(participant.id) {
+            onOpenSnorkel(snorkelID)
+        } else if let row = buddyRowsByID[participant.id] {
+            onOpenBuddy(row)
+        }
+    }
+
+    private func leave(_ group: ActivityGroupMatching.Group) {
+        let ids = group.participants.filter(\.isViewer).map(\.activityDocumentID)
+        ActivityGroupOptOutStore.leave(activityIDs: ids)
+        groupOptOutRevision += 1
+        let ownerUID = GoDiveFirebaseAuthSession.currentFirebaseUID()
+        Task {
+            await ActivityGroupOptOutSync.publish(activityIDs: ids, ownerUID: ownerUID)
+        }
     }
 
     @ViewBuilder

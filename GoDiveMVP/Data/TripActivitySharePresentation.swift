@@ -219,6 +219,7 @@ enum TripActivitySharePresentation: Sendable {
 }
 
 enum TripActivitiesFeedScope: String, CaseIterable, Identifiable, Sendable {
+    case all
     case me
     case buddies
 
@@ -226,6 +227,7 @@ enum TripActivitiesFeedScope: String, CaseIterable, Identifiable, Sendable {
 
     var segmentTitle: String {
         switch self {
+        case .all: "All"
         case .me: "Me"
         case .buddies: "Buddies"
         }
@@ -233,6 +235,7 @@ enum TripActivitiesFeedScope: String, CaseIterable, Identifiable, Sendable {
 
     var systemImage: String {
         switch self {
+        case .all: "list.bullet"
         case .me: "book.closed.fill"
         case .buddies: "person.2.fill"
         }

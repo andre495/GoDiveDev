@@ -62,7 +62,7 @@ Per-activity choices override the global defaults for that entry once you change
 
 ## Buddy Feed posts
 
-On **Logbook → Buddies**, each shared activity looks like a social post. Tap the buddy’s **avatar or name** on a post (or on the shared activity details header) to open their friend profile.
+On **Logbook → Buddies**, matching outings from you and your friends collapse into one card (same type, starts within 10 minutes, not two different named sites). Expand the card and tap a row to open that person’s activity. Every other shared activity looks like a social post. Tap the buddy’s **avatar or name** on a post (or on the shared activity details header) to open their friend profile.
 
 - **Header** — your buddy’s avatar and name (tap either to open their profile), a short “logged a dive/snorkel” line, and a compact time stamp.
 - **Hero** — their featured photo or video when shared, and/or the dive depth profile (or snorkel map). Swipe when both are available.
@@ -110,6 +110,8 @@ When you connect with someone (or they connect with you), GoDive links them to y
 Linked friends show the GoDive pin on the lower-right of their avatar (Buddies list, friend profile, Home, activities, trips, and search). Tap them from a dive, trip, search, or **Profile → Buddies** to open their **friend profile** (not the local-only buddy detail page). Buddies who are not friends yet show an **Invite** button on the Buddies list and a blue **+** on the lower-right of their avatar on buddy detail — it creates your invite link and opens Messages (prefilled to their linked contact when you connected them in Contacts; otherwise the recipient field stays empty).
 
 Tag friends on a dive from the dive overview **Buddies** sheet like any other buddy. Linked friends show their GoDive profile photo on the overview **Buddies** row (and on friend-shared activity **Buddies**) even when you have not saved a local Contacts photo for them. If they tagged you on a dive they shared, their shared dive detail can show that you were tagged.
+
+When that roster includes a GoDive friend, the same sheet offers **Share with a buddy who did not record this dive?** (or **snorkel**). Pick that friend, then choose whether to share notes and whether to share photos and videos (both start off). Air and heart rate are never included. They see the invite in Home **Notifications** and on **Logbook → Me**. After they accept, a copy is in their log with **Shared from {your name}** above the title. It counts in their totals and marine life. Later edits on either copy stay separate. If they already logged a matching activity, GoDive does not add a second one.
 
 ## Remove a friend
 

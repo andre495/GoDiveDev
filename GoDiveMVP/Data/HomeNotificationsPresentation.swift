@@ -59,6 +59,7 @@ enum HomeNotificationsPresentation: Sendable {
             case buddyActivityCommented(OwnedActivityTarget)
             case buddyActivityMentioned(MentionTarget)
             case tripShareInvite(TripShareInviteTarget)
+            case activityShareInvite(inviteID: String)
             /// Full share media never finished. Tap retries that activity’s upload.
             case sharedMediaUploadFailed(activityID: UUID)
         }
@@ -80,6 +81,7 @@ enum HomeNotificationsPresentation: Sendable {
         ownedSocialEvents: [HomeNotificationsOwnedSocialSync.Event] = [],
         mentionEvents: [HomeNotificationsMentionSync.Event] = [],
         tripShareInvites: [GoDiveTripShareMapping.InviteSnapshot] = [],
+        activityShareInvites: [ActivityShareInviteMapping.InviteSnapshot] = [],
         localTripIDByInviteID: [String: UUID] = [:],
         sharedMediaUploadFailures: [GoDiveSharedMediaUploadFailureBellRecord] = [],
         currentFirebaseUID: String? = nil
@@ -91,6 +93,7 @@ enum HomeNotificationsPresentation: Sendable {
                 + ownedSocialEvents.count
                 + mentionEvents.count
                 + tripShareInvites.count
+                + activityShareInvites.count
                 + sharedMediaUploadFailures.count
         )
 
@@ -180,6 +183,24 @@ enum HomeNotificationsPresentation: Sendable {
                     friendPhotoURL: photoURL,
                     message: tripShareInviteMessage(displayName: name),
                     detail: trimmedNonEmpty(invite.title)
+                )
+            )
+        }
+
+        for invite in activityShareInvites where invite.status == .pending {
+            let name = invite.sharerDisplayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "A buddy"
+            merged.append(
+                Item(
+                    id: "activity-share-\(invite.inviteID)",
+                    kind: .activityShareInvite(inviteID: invite.inviteID),
+                    date: invite.updatedAt ?? invite.createdAt,
+                    friendDisplayName: name.isEmpty ? "A buddy" : name,
+                    friendPhotoURL: photoURLByUID[invite.sharerUID],
+                    message: ActivityShareInviteMapping.notificationMessage(
+                        displayName: name,
+                        kind: invite.payload.activityKind
+                    ),
+                    detail: trimmedNonEmpty(invite.payload.siteName)
                 )
             )
         }
@@ -377,6 +398,7 @@ enum HomeNotificationsPresentation: Sendable {
         switch kind {
         case .sharedMediaUploadFailed: return 0
         case .tripShareInvite: return 1
+        case .activityShareInvite: return 1
         case .buddyActivityMentioned: return 2
         case .buddyActivityCommented: return 3
         case .buddyActivityLiked: return 4

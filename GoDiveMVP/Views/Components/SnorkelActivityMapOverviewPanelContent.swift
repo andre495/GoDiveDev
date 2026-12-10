@@ -167,6 +167,9 @@ struct SnorkelActivityMapOverviewPanelContent: View {
             dateDashTimeLine: DiveActivityOverviewPresentation.startDateDashTimeLine(
                 startTime: activity.startTime,
                 timeZoneOffsetSeconds: activity.timeZoneOffsetSeconds
+            ),
+            sharedFromLine: ActivityShareInviteMapping.sharedFromLine(
+                displayName: activity.sharedFromDisplayName
             )
         )
     }

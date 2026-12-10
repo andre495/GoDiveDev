@@ -33,18 +33,47 @@ struct LogbookView: View {
     @State private var buddyFeedFriends: [GoDiveFriendGraphService.FriendEdge] = []
     @State private var isBuddyFeedLoading = false
     @State private var buddyFeedLoadGeneration = 0
+    @State private var activityGroupOptOutRevision = 0
+    @State private var pendingActivityShareInvites: [ActivityShareInviteMapping.InviteSnapshot] = []
 
-    private var buddyFeedVisibleRows: [LogbookBuddyFeedPresentation.Row] {
-        LogbookBuddyFeedPresentation.visibleRows(
-            from: buddyFeedAllRows,
-            displayedCount: buddyFeedDisplayedCount
-        )
+    private var buddyFeedEntries: [ActivityGroupMatching.FeedEntry] {
+        let _ = activityGroupOptOutRevision
+        return ActivityGroupMatching.feed(participants: buddyFeedGroupingParticipants)
+    }
+
+    private var buddyFeedVisibleEntries: [ActivityGroupMatching.FeedEntry] {
+        Array(buddyFeedEntries.prefix(max(buddyFeedDisplayedCount, 0)))
     }
 
     private var buddyFeedHasMoreRows: Bool {
         LogbookBuddyFeedPresentation.hasMoreRows(
-            totalRowCount: buddyFeedAllRows.count,
+            totalRowCount: buddyFeedEntries.count,
             displayedCount: buddyFeedDisplayedCount
+        )
+    }
+
+    private var buddyFeedGroupingParticipants: [ActivityGroupMatching.Participant] {
+        let viewer = visibleActivities.map {
+            ActivityGroupMatching.ViewerActivity(
+                id: $0.id,
+                kind: .dive,
+                start: $0.startTime,
+                siteName: $0.siteName,
+                locationName: $0.locationName
+            )
+        } + visibleSnorkelActivities.map {
+            ActivityGroupMatching.ViewerActivity(
+                id: $0.id,
+                kind: .snorkel,
+                start: $0.startTime,
+                siteName: $0.siteName,
+                locationName: $0.locationName
+            )
+        }
+        return ActivityGroupMatching.participants(
+            buddyRows: buddyFeedAllRows,
+            viewerActivities: viewer,
+            optedOutIDs: ActivityGroupOptOutStore.ids()
         )
     }
 
@@ -137,9 +166,13 @@ struct LogbookView: View {
         attachLogbookOverviewUIStatePathObserver(
             to: attachLogbookStoreObservers(
                 to: attachLogbookNotificationObservers(
-                    to: logbookNavigationStack
+                    to:         logbookNavigationStack
                         .navigationInteractivePopGestureForHiddenNavBar()
                         .logbookTabReselectObserver()
+                        .task { await refreshActivityShareInvites() }
+                        .onReceive(NotificationCenter.default.publisher(for: .activityShareInvitesDidChange)) { _ in
+                            Task { await refreshActivityShareInvites() }
+                        }
                 )
             )
         )
@@ -441,11 +474,13 @@ struct LogbookView: View {
 
     @MainActor
     private func expandBuddyFeedDisplayToInclude(friendUID: String, diveDocumentID: String) {
-        buddyFeedDisplayedCount = LogbookBuddyFeedPresentation.displayedCountMakingTargetVisible(
-            rows: buddyFeedAllRows,
-            friendUID: friendUID,
-            diveDocumentID: diveDocumentID,
-            currentDisplayedCount: buddyFeedDisplayedCount
+        buddyFeedDisplayedCount = ActivityGroupMatching.displayedCountMakingVisible(
+            entries: buddyFeedEntries,
+            activityID: LogbookBuddyFeedPresentation.rowID(
+                friendUID: friendUID,
+                diveDocumentID: diveDocumentID
+            ),
+            current: buddyFeedDisplayedCount
         )
     }
 
@@ -472,7 +507,7 @@ struct LogbookView: View {
         buddyFeedFriends = snapshot.friends
         buddyFeedAllRows = snapshot.rows
         buddyFeedDisplayedCount = LogbookBuddyFeedPresentation.initialDisplayedCount(
-            for: snapshot.rows.count
+            for: buddyFeedEntries.count
         )
         isBuddyFeedLoading = false
         if let owner = accountSession.currentProfile {
@@ -597,9 +632,10 @@ struct LogbookView: View {
             feedScopeSelection: $logbookFeedScope,
             myActivitiesKindFilter: $myActivitiesKindFilter,
             items: logbookDisplayItems,
-            buddyFeedRows: buddyFeedVisibleRows,
+            buddyFeedRows: buddyFeedAllRows,
+            buddyFeedEntries: buddyFeedVisibleEntries,
             buddyFeedHasMoreRows: buddyFeedHasMoreRows,
-            buddyFeedTotalRowCount: buddyFeedAllRows.count,
+            buddyFeedTotalRowCount: buddyFeedEntries.count,
             buddyFeedEmptyKind: buddyFeedEmptyKind,
             isBuddyFeedLoading: isBuddyFeedLoading,
             isMyActivitiesLoading: isMyActivitiesLogbookLoading,
@@ -613,6 +649,15 @@ struct LogbookView: View {
             onSelectMediaPreview: openActivityMediaPreview,
             onOpenTrip: { pushLogbook(.tripDetail($0)) },
             onOpenDive: { pushLogbook(.diveDetail($0)) },
+            onOpenSnorkel: { pushLogbook(.snorkelDetail($0)) },
+            onOpenBuddyActivity: { row in
+                pushLogbook(
+                    .buddySharedDive(
+                        friendUID: row.friendUID,
+                        diveDocumentID: row.dive.id
+                    )
+                )
+            },
             onOpenFriendProfile: { friend in
                 pushLogbook(.friendProfile(friend))
             },
@@ -620,7 +665,11 @@ struct LogbookView: View {
             onBuddyFeedOpenComments: openBuddyFeedComments,
             onBuddyFeedOpenTaggedBuddies: openBuddyFeedTaggedBuddies,
             onBuddyFeedRefresh: refreshBuddyFeed,
-            onBuddyFeedLoadMore: loadMoreBuddyFeedRowsIfNeeded
+            onBuddyFeedLoadMore: loadMoreBuddyFeedRowsIfNeeded,
+            onLeaveActivityGroup: leaveActivityGroup,
+            pendingActivityShareInvite: pendingActivityShareInvites.first { $0.status == .pending },
+            onAcceptActivityShareInvite: acceptActivityShareInvite,
+            onDeclineActivityShareInvite: declineActivityShareInvite
         )
         .equatable()
     }
@@ -717,10 +766,57 @@ struct LogbookView: View {
     }
 
     @MainActor
+    private func leaveActivityGroup(_ group: ActivityGroupMatching.Group) {
+        let ids = group.participants.filter(\.isViewer).map(\.activityDocumentID)
+        ActivityGroupOptOutStore.leave(activityIDs: ids)
+        activityGroupOptOutRevision += 1
+        let ownerUID = GoDiveFirebaseAuthSession.currentFirebaseUID()
+        Task {
+            await ActivityGroupOptOutSync.publish(activityIDs: ids, ownerUID: ownerUID)
+        }
+    }
+
+    @MainActor
+    private func refreshActivityShareInvites() async {
+        guard let uid = GoDiveFirestoreUserProfileMapping.loadCachedFirebaseUID() else {
+            pendingActivityShareInvites = []
+            return
+        }
+        let invites = await ActivityShareInviteSync.fetchIncomingInvites(recipientUID: uid)
+        pendingActivityShareInvites = invites.filter { $0.status == .pending }
+    }
+
+    @MainActor
+    private func acceptActivityShareInvite(_ invite: ActivityShareInviteMapping.InviteSnapshot) async -> String? {
+        guard let owner = accountSession.currentProfile else {
+            return ActivityShareInviteMapping.acceptFailedMessage
+        }
+        do {
+            _ = try await ActivityShareInviteSync.accept(
+                invite: invite,
+                owner: owner,
+                modelContext: modelContext
+            )
+            pendingActivityShareInvites.removeAll { $0.inviteID == invite.inviteID }
+            return nil
+        } catch ActivityShareInviteMaterializer.Failure.alreadyLogged {
+            return ActivityShareInviteMapping.alreadyLoggedMessage
+        } catch {
+            return ActivityShareInviteMapping.acceptFailedMessage
+        }
+    }
+
+    @MainActor
+    private func declineActivityShareInvite(_ invite: ActivityShareInviteMapping.InviteSnapshot) async {
+        try? await ActivityShareInviteSync.decline(inviteID: invite.inviteID)
+        pendingActivityShareInvites.removeAll { $0.inviteID == invite.inviteID }
+    }
+
+    @MainActor
     private func loadMoreBuddyFeedRowsIfNeeded() {
         let nextCount = LogbookBuddyFeedPresentation.nextDisplayedCount(
             current: buddyFeedDisplayedCount,
-            totalRowCount: buddyFeedAllRows.count
+            totalRowCount: buddyFeedEntries.count
         )
         guard nextCount > buddyFeedDisplayedCount else { return }
         buddyFeedDisplayedCount = nextCount
@@ -1036,6 +1132,7 @@ private struct LogbookListSurface: View, Equatable {
     @Binding var myActivitiesKindFilter: LogbookMyActivitiesKindFilter
     let items: [LogbookListDisplayItem]
     let buddyFeedRows: [LogbookBuddyFeedPresentation.Row]
+    let buddyFeedEntries: [ActivityGroupMatching.FeedEntry]
     let buddyFeedHasMoreRows: Bool
     let buddyFeedTotalRowCount: Int
     let buddyFeedEmptyKind: LogbookBuddyFeedPresentation.EmptyKind?
@@ -1050,12 +1147,18 @@ private struct LogbookListSurface: View, Equatable {
     let onSelectMediaPreview: (DiveLogbookRowDisplayData) -> Void
     let onOpenTrip: (UUID) -> Void
     let onOpenDive: (UUID) -> Void
+    let onOpenSnorkel: (UUID) -> Void
+    let onOpenBuddyActivity: (LogbookBuddyFeedPresentation.Row) -> Void
     let onOpenFriendProfile: (GoDiveFriendGraphService.FriendEdge) -> Void
     let onBuddyFeedToggleLike: (LogbookBuddyFeedPresentation.Row) -> Void
     let onBuddyFeedOpenComments: (LogbookBuddyFeedPresentation.Row) -> Void
     let onBuddyFeedOpenTaggedBuddies: (LogbookBuddyFeedPresentation.Row) -> Void
     let onBuddyFeedRefresh: () async -> Void
     let onBuddyFeedLoadMore: () -> Void
+    let onLeaveActivityGroup: (ActivityGroupMatching.Group) -> Void
+    let pendingActivityShareInvite: ActivityShareInviteMapping.InviteSnapshot?
+    let onAcceptActivityShareInvite: (ActivityShareInviteMapping.InviteSnapshot) async -> String?
+    let onDeclineActivityShareInvite: (ActivityShareInviteMapping.InviteSnapshot) async -> Void
 
     @State private var isHeaderCollapsed = false
     @State private var headerClearance: CGFloat = AppTheme.Layout.appHeaderClearanceFallback
@@ -1071,6 +1174,8 @@ private struct LogbookListSurface: View, Equatable {
             showsMyActivitiesKindFilterEmptyState: showsMyActivitiesKindFilterEmptyState,
             items: items,
             buddyFeedRows: buddyFeedRows,
+            buddyFeedEntryIDs: buddyFeedEntries.map(\.id),
+            pendingActivityShareInviteID: pendingActivityShareInvite?.inviteID,
             buddyFeedHasMoreRows: buddyFeedHasMoreRows,
             buddyFeedTotalRowCount: buddyFeedTotalRowCount,
             buddyFeedEmptyKind: buddyFeedEmptyKind,
@@ -1277,6 +1382,103 @@ private struct LogbookListSurface: View, Equatable {
         .logbookBuddyFeedPullToRefresh(topInset: topInset, action: onBuddyFeedRefresh)
     }
 
+    private var buddyFeedRowsByID: [String: LogbookBuddyFeedPresentation.Row] {
+        Dictionary(uniqueKeysWithValues: buddyFeedRows.map { ($0.id, $0) })
+    }
+
+    @ViewBuilder
+    private func buddyFeedEntryRow(_ entry: ActivityGroupMatching.FeedEntry, index: Int) -> some View {
+        switch entry {
+        case .group(let group):
+            ActivityGroupCardView(group: group) { participant in
+                if let diveID = ActivityGroupMatching.parseViewerDiveID(participant.id) {
+                    onOpenDive(diveID)
+                } else if let snorkelID = ActivityGroupMatching.parseViewerSnorkelID(participant.id) {
+                    onOpenSnorkel(snorkelID)
+                } else if let row = buddyFeedRowsByID[participant.id] {
+                    onOpenBuddyActivity(row)
+                }
+            } onLeave: {
+                onLeaveActivityGroup(group)
+            }
+            .listRowInsets(
+                EdgeInsets(
+                    top: 0,
+                    leading: AppTheme.Spacing.lg,
+                    bottom: AppTheme.Spacing.sm,
+                    trailing: AppTheme.Spacing.lg
+                )
+            )
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+        case .single(let id):
+            if let row = buddyFeedRowsByID[id] {
+                buddyFeedSingleRow(row, index: index)
+            }
+        }
+    }
+
+    private func buddyFeedSingleRow(_ row: LogbookBuddyFeedPresentation.Row, index: Int) -> some View {
+        LogbookBuddyFeedNavigableTile(
+            row: row,
+            avatarLookup: buddyFeedAvatarLookup,
+            onOpenFriendProfile: {
+                onOpenFriendProfile(
+                    GoDiveFriendGraphService.friendEdge(
+                        friendUID: row.friendUID,
+                        displayName: row.friendDisplayName,
+                        photoURL: row.friendPhotoURL
+                    )
+                )
+            },
+            onToggleLike: {
+                onBuddyFeedToggleLike(row)
+            },
+            onOpenComments: {
+                onBuddyFeedOpenComments(row)
+            },
+            onOpenTaggedBuddies: {
+                onBuddyFeedOpenTaggedBuddies(row)
+            }
+        ) {
+            NavigationLink(
+                value: LogbookRoute.buddySharedDive(
+                    friendUID: row.friendUID,
+                    diveDocumentID: row.dive.id
+                )
+            ) {
+                LogbookBuddyFeedTileView(
+                    row: row,
+                    part: .caption,
+                    avatarLookup: buddyFeedAvatarLookup
+                )
+            }
+            .buttonStyle(.plain)
+        }
+        .buttonStyle(.plain)
+        .navigationLinkIndicatorVisibility(.hidden)
+        .listRowInsets(
+            EdgeInsets(
+                top: 0,
+                leading: AppTheme.Spacing.lg,
+                bottom: AppTheme.Spacing.sm,
+                trailing: AppTheme.Spacing.lg
+            )
+        )
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+        .onAppear {
+            guard buddyFeedHasMoreRows else { return }
+            guard LogbookBuddyFeedPresentation.shouldLoadNextPage(
+                rowIndex: index,
+                visibleRowCount: buddyFeedEntries.count,
+                totalRowCount: buddyFeedTotalRowCount,
+                displayedCount: buddyFeedEntries.count
+            ) else { return }
+            onBuddyFeedLoadMore()
+        }
+    }
+
     private func logbookBuddyFeedList(topInset: CGFloat, bottomInset: CGFloat) -> some View {
         List {
             Color.clear
@@ -1286,82 +1488,8 @@ private struct LogbookListSurface: View, Equatable {
                 .listRowBackground(Color.clear)
                 .accessibilityHidden(true)
 
-            ForEach(Array(buddyFeedRows.enumerated()), id: \.element.id) { index, row in
-                LogbookBuddyFeedNavigableTile(
-                    row: row,
-                    avatarLookup: buddyFeedAvatarLookup,
-                    onOpenFriendProfile: {
-                        onOpenFriendProfile(
-                            GoDiveFriendGraphService.friendEdge(
-                                friendUID: row.friendUID,
-                                displayName: row.friendDisplayName,
-                                photoURL: row.friendPhotoURL
-                            )
-                        )
-                    },
-                    onToggleLike: {
-                        onBuddyFeedToggleLike(row)
-                    },
-                    onOpenComments: {
-                        onBuddyFeedOpenComments(row)
-                    },
-                    onOpenTaggedBuddies: {
-                        onBuddyFeedOpenTaggedBuddies(row)
-                    }
-                ) {
-                    NavigationLink(
-                        value: LogbookRoute.buddySharedDive(
-                            friendUID: row.friendUID,
-                            diveDocumentID: row.dive.id
-                        )
-                    ) {
-                        LogbookBuddyFeedTileView(
-                            row: row,
-                            part: .caption,
-                            avatarLookup: buddyFeedAvatarLookup
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-                .buttonStyle(.plain)
-                .navigationLinkIndicatorVisibility(.hidden)
-                .listRowInsets(
-                    EdgeInsets(
-                        top: 0,
-                        leading: AppTheme.Spacing.lg,
-                        bottom: AppTheme.Spacing.sm,
-                        trailing: AppTheme.Spacing.lg
-                    )
-                )
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-                .onAppear {
-                    guard buddyFeedHasMoreRows else { return }
-                    guard LogbookBuddyFeedPresentation.shouldLoadNextPage(
-                        rowIndex: index,
-                        visibleRowCount: buddyFeedRows.count,
-                        totalRowCount: buddyFeedTotalRowCount,
-                        displayedCount: buddyFeedRows.count
-                    ) else { return }
-                    onBuddyFeedLoadMore()
-                }
-                .task(id: row.id) {
-                    let thumbURLs = FriendSharedMediaPresentation.buddyFeedThumbnailPrefetchURLs(
-                        rows: buddyFeedRows,
-                        startIndex: index
-                    )
-                    let avatarURLs = GoDiveRemoteAvatarPresentation.buddyFeedAvatarPrefetchURLs(
-                        rows: buddyFeedRows,
-                        startIndex: index,
-                        avatarLookup: buddyFeedAvatarLookup
-                    )
-                    let allowsNetwork = AppNetworkConnectivitySnapshot.shared.allowsCloudMediaFetch
-                    await GoDiveSharedMediaCache.shared.prefetch(
-                        remoteURLStrings: thumbURLs + avatarURLs,
-                        tier: .thumb,
-                        allowsNetworkFetch: allowsNetwork
-                    )
-                }
+            ForEach(Array(buddyFeedEntries.enumerated()), id: \.element.id) { index, entry in
+                buddyFeedEntryRow(entry, index: index)
             }
 
             if buddyFeedHasMoreRows {
@@ -1458,6 +1586,10 @@ private struct LogbookListSurface: View, Equatable {
                 logbookUpcomingTripBannerRow(upcomingTripBanner)
             }
 
+            if let pendingActivityShareInvite {
+                activityShareInviteBanner(pendingActivityShareInvite)
+            }
+
             ForEach(items) { item in
                 logbookListItem(item)
             }
@@ -1503,6 +1635,24 @@ private struct LogbookListSurface: View, Equatable {
             )
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
+    }
+
+    private func activityShareInviteBanner(_ invite: ActivityShareInviteMapping.InviteSnapshot) -> some View {
+        ActivityShareInvitePrompt(invite: invite, dismissesOnFinish: false) {
+            await onAcceptActivityShareInvite(invite)
+        } onDecline: {
+            await onDeclineActivityShareInvite(invite)
+        }
+        .listRowInsets(
+            EdgeInsets(
+                top: 0,
+                leading: AppTheme.Spacing.lg,
+                bottom: AppTheme.Spacing.sm,
+                trailing: AppTheme.Spacing.lg
+            )
+        )
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
     }
 
     @ViewBuilder

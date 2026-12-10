@@ -2014,6 +2014,9 @@ struct ViewSingleActivity: View {
             dateDashTimeLine: DiveActivityOverviewPresentation.startDateDashTimeLine(
                 startTime: activity.startTime,
                 timeZoneOffsetSeconds: activity.timeZoneOffsetSeconds
+            ),
+            sharedFromLine: ActivityShareInviteMapping.sharedFromLine(
+                displayName: activity.sharedFromDisplayName
             )
         )
     }
@@ -2048,7 +2051,10 @@ struct ViewSingleActivity: View {
             onOpenLinkedSite: openLinkedDiveSiteOverview,
             diveNumberText: activity.diveNumberPlainLabel,
             maxDepthText: formatDepth(activity.maxDepthMeters),
-            durationText: "\(activity.durationMinutes) min"
+            durationText: "\(activity.durationMinutes) min",
+            sharedFromLine: ActivityShareInviteMapping.sharedFromLine(
+                displayName: activity.sharedFromDisplayName
+            )
         )
     }
 

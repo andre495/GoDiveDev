@@ -10,9 +10,16 @@ struct DiveActivityOverviewCollapsedSummary: View {
     let maxDepthText: String
     var swimDistanceText: String? = nil
     let durationText: String
+    var sharedFromLine: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if let sharedFromLine, !sharedFromLine.isEmpty {
+                Text(verbatim: sharedFromLine)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.Colors.secondaryText)
+                    .accessibilityIdentifier("DiveOverview.SharedFrom")
+            }
             DiveActivityLinkedSiteTitle(
                 title: titleText,
                 linkedCatalogSiteID: linkedCatalogSiteID,
@@ -39,7 +46,11 @@ struct DiveActivityOverviewCollapsedSummary: View {
     }
 
     private var collapsedSummaryAccessibilityLabel: String {
-        var parts = ["\(titleText)", dateText, "dive \(diveNumberText)"]
+        var parts: [String] = []
+        if let sharedFromLine, !sharedFromLine.isEmpty {
+            parts.append(sharedFromLine)
+        }
+        parts.append(contentsOf: ["\(titleText)", dateText, "dive \(diveNumberText)"])
         if let swimDistanceText {
             parts.append("swim distance \(swimDistanceText)")
         }

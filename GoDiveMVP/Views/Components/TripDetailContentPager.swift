@@ -34,7 +34,7 @@ struct TripDetailContentPager: View {
     var ownerProfilePhoto: Data?
 
     @State private var selectedPage: TripDetailContentPage
-    @State private var activitiesScope: TripActivitiesFeedScope = .me
+    @State private var activitiesScope: TripActivitiesFeedScope = .all
 
     private var pages: [TripDetailContentPage] {
         TripDetailContentPagerPresentation.pages(hasStarted: hasStarted)

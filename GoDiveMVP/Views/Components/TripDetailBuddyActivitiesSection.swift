@@ -44,7 +44,7 @@ struct TripDetailBuddyActivitiesSection: View {
     }
 }
 
-private struct TripDetailBuddyActivityRow: View {
+struct TripDetailBuddyActivityRow: View {
     let row: LogbookBuddyFeedPresentation.Row
 
     private var kindSymbol: String {

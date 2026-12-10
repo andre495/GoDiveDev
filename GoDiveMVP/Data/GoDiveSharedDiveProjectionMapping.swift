@@ -434,6 +434,8 @@ enum GoDiveSharedDiveProjectionMapping: Sendable {
         var likeCount: Int = 0
         /// Denormalized tally maintained by Cloud Function (not written by clients).
         var commentCount: Int = 0
+        /// Owner left the automatic group. Friends keep the activity, but not the group card.
+        var groupMatchOptOut: Bool = false
 
         nonisolated var resolvedActivityKind: FriendSharedActivityKind {
             activityKind
@@ -510,7 +512,8 @@ enum GoDiveSharedDiveProjectionMapping: Sendable {
             updatedAt: dateValue(data["updatedAt"]),
             sharedAt: dateValue(data["sharedAt"]),
             likeCount: nonNegativeInt(data["likeCount"]),
-            commentCount: nonNegativeInt(data["commentCount"])
+            commentCount: nonNegativeInt(data["commentCount"]),
+            groupMatchOptOut: data["groupMatchOptOut"] as? Bool ?? false
         )
     }
 

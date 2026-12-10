@@ -160,6 +160,8 @@ struct LogbookListSurfaceEquatableInputs: Equatable, Sendable {
     var showsMyActivitiesKindFilterEmptyState: Bool
     var items: [LogbookListDisplayItem]
     var buddyFeedRows: [LogbookBuddyFeedPresentation.Row]
+    var buddyFeedEntryIDs: [String] = []
+    var pendingActivityShareInviteID: String? = nil
     var buddyFeedHasMoreRows: Bool
     var buddyFeedTotalRowCount: Int
     var buddyFeedEmptyKind: LogbookBuddyFeedPresentation.EmptyKind?
@@ -178,6 +180,8 @@ struct LogbookListSurfaceEquatableInputs: Equatable, Sendable {
             && lhs.showsMyActivitiesKindFilterEmptyState == rhs.showsMyActivitiesKindFilterEmptyState
             && lhs.items == rhs.items
             && LogbookBuddyFeedPresentation.rowsEqual(lhs.buddyFeedRows, rhs.buddyFeedRows)
+            && lhs.buddyFeedEntryIDs == rhs.buddyFeedEntryIDs
+            && lhs.pendingActivityShareInviteID == rhs.pendingActivityShareInviteID
             && lhs.buddyFeedHasMoreRows == rhs.buddyFeedHasMoreRows
             && lhs.buddyFeedTotalRowCount == rhs.buddyFeedTotalRowCount
             && LogbookBuddyFeedPresentation.emptyKindsEqual(lhs.buddyFeedEmptyKind, rhs.buddyFeedEmptyKind)

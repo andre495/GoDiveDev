@@ -16,6 +16,7 @@ struct DiveActivityBuddiesEditSheet: View {
     @State private var draftTaggedBuddyIDs: Set<UUID> = []
     @State private var draftRosterOverrides: [UUID: DiveBuddy] = [:]
     @State private var searchQuery = ""
+    @State private var showsUnrecordedShare = false
     @FocusState private var isSearchFocused: Bool
 
     init(activity: DiveActivity) {
@@ -54,6 +55,17 @@ struct DiveActivityBuddiesEditSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                if !goDiveShareBuddies.isEmpty {
+                    Button(ActivityShareInviteMapping.sharePromptTitleDive) {
+                        showsUnrecordedShare = true
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.Colors.accent)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, AppTheme.Spacing.lg)
+                    .padding(.vertical, AppTheme.Spacing.md)
+                    .accessibilityIdentifier("DiveBuddiesEditSheet.ShareUnrecorded")
+                }
                 if ownedBuddies.isEmpty {
                     emptyRoster
                 } else if filteredBuddies.isEmpty {
@@ -97,6 +109,43 @@ struct DiveActivityBuddiesEditSheet: View {
             )
         }
         .accessibilityIdentifier("DiveBuddiesEditSheet.Root")
+        .sheet(isPresented: $showsUnrecordedShare) {
+            ActivityShareUnrecordedBuddySheet(
+                title: ActivityShareInviteMapping.sharePromptTitleDive,
+                buddies: goDiveShareBuddies
+            ) { buddyUID, shareNotes, shareMedia in
+                await shareUnrecorded(
+                    buddyUID: buddyUID,
+                    shareNotes: shareNotes,
+                    shareMedia: shareMedia
+                )
+            }
+        }
+    }
+
+    private var goDiveShareBuddies: [ActivityShareBuddyCandidate] {
+        var seen: Set<String> = []
+        return ownedBuddies.compactMap { buddy in
+            let uid = buddy.linkedFirebaseUID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !uid.isEmpty, seen.insert(uid).inserted else { return nil }
+            return ActivityShareBuddyCandidate(id: uid, displayName: buddy.displayName)
+        }
+    }
+
+    private func shareUnrecorded(buddyUID: String, shareNotes: Bool, shareMedia: Bool) async -> String? {
+        do {
+            try await ActivityShareInviteSync.send(
+                dive: activity,
+                recipientUID: buddyUID,
+                shareNotes: shareNotes,
+                shareMedia: shareMedia,
+                sharerDisplayName: accountSession.currentProfile?.displayName,
+                modelContext: modelContext
+            )
+            return nil
+        } catch {
+            return ActivityShareInviteMapping.sendFailedMessage
+        }
     }
 
     private var emptyRoster: some View {

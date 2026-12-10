@@ -22,6 +22,8 @@ struct DiveActivityMapOverviewHeader: View {
     var onOpenSharedBy: (() -> Void)? = nil
     /// Tap site / place / date (not the buddy row) — e.g. expand minimized overview.
     var onTapNonOwnerContent: (() -> Void)? = nil
+    /// Shown above the site title on a log copy accepted from a buddy.
+    var sharedFromLine: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
@@ -38,6 +40,12 @@ struct DiveActivityMapOverviewHeader: View {
 
     private var nonOwnerContent: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
+            if let sharedFromLine, !sharedFromLine.isEmpty {
+                Text(verbatim: sharedFromLine)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.Colors.secondaryText)
+                    .accessibilityIdentifier("DiveOverview.SharedFrom")
+            }
             if usesBuddyOwnerHeader {
                 siteTitleWithTrailingIdentity
             } else {

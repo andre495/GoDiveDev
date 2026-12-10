@@ -20,6 +20,8 @@ struct HomeNotificationsView: View {
     /// until the user leaves (markSeen still clears the bell on open).
     @State private var unreadBaselineAt: Date?
     @State private var didCaptureUnreadBaseline = false
+    @State private var activityShareInvites: [ActivityShareInviteMapping.InviteSnapshot] = []
+    @State private var activitySharePrompt: ActivityShareInviteMapping.InviteSnapshot?
 
     var body: some View {
         AppPage(
@@ -39,8 +41,20 @@ struct HomeNotificationsView: View {
                 onOpenMention: onOpenMention,
                 onOpenTripShareInvite: onOpenTripShareInvite,
                 onRetrySharedMediaUpload: onRetrySharedMediaUpload,
+                onOpenActivityShareInvite: { inviteID in
+                    activitySharePrompt = activityShareInvites.first { $0.inviteID == inviteID }
+                },
                 onRefresh: { await loadItems() }
             )
+        }
+        .sheet(item: $activitySharePrompt) { invite in
+            ActivityShareInvitePrompt(invite: invite) {
+                await acceptActivityShare(invite)
+            } onDecline: {
+                await declineActivityShare(invite)
+            }
+            .presentationDetents([.medium])
+            .appSheetPresentationChrome()
         }
         .onReceive(
             NotificationCenter.default.publisher(
@@ -78,6 +92,7 @@ struct HomeNotificationsView: View {
         let mentions = await mentionTask
 
         var tripShareInvites: [GoDiveTripShareMapping.InviteSnapshot] = []
+        var loadedActivityShareInvites: [ActivityShareInviteMapping.InviteSnapshot] = []
         var localTripIDByInviteID: [String: UUID] = [:]
         if let uid = GoDiveFirestoreUserProfileMapping.loadCachedFirebaseUID(),
            let ownerProfileID,
@@ -86,6 +101,7 @@ struct HomeNotificationsView: View {
            ).first {
             await GoDiveTripShareSync.reconcileIncoming(owner: owner, modelContext: modelContext)
             tripShareInvites = (try? await GoDiveTripShareSync.fetchIncomingInvites(recipientUID: uid)) ?? []
+            loadedActivityShareInvites = await ActivityShareInviteSync.fetchIncomingInvites(recipientUID: uid)
             let trips = (try? modelContext.fetch(FetchDescriptor<DiveTrip>()))?
                 .filter { $0.ownerProfileID == ownerProfileID } ?? []
             for trip in trips {
@@ -97,12 +113,14 @@ struct HomeNotificationsView: View {
             }
         }
 
+        activityShareInvites = loadedActivityShareInvites
         items = HomeNotificationsPresentation.items(
             friends: snapshot.friends,
             activityRows: snapshot.rows,
             ownedSocialEvents: ownedSocial,
             mentionEvents: mentions,
             tripShareInvites: tripShareInvites,
+            activityShareInvites: loadedActivityShareInvites.filter { $0.status == .pending },
             localTripIDByInviteID: localTripIDByInviteID,
             sharedMediaUploadFailures: GoDiveSharedMediaUploadFailureBellStore.records(
                 ownerUID: GoDiveFirestoreUserProfileMapping.loadCachedFirebaseUID() ?? ""
@@ -113,6 +131,34 @@ struct HomeNotificationsView: View {
         if let ownerProfileID {
             HomeNotificationsLastSeenStore.markSeen(ownerProfileID: ownerProfileID)
         }
+    }
+
+    @MainActor
+    private func acceptActivityShare(_ invite: ActivityShareInviteMapping.InviteSnapshot) async -> String? {
+        guard let ownerProfileID,
+              let owner = try? modelContext.fetch(
+                FetchDescriptor<UserProfile>(predicate: #Predicate { $0.id == ownerProfileID })
+              ).first
+        else { return ActivityShareInviteMapping.acceptFailedMessage }
+        do {
+            _ = try await ActivityShareInviteSync.accept(
+                invite: invite,
+                owner: owner,
+                modelContext: modelContext
+            )
+            await loadItems()
+            return nil
+        } catch ActivityShareInviteMaterializer.Failure.alreadyLogged {
+            return ActivityShareInviteMapping.alreadyLoggedMessage
+        } catch {
+            return ActivityShareInviteMapping.acceptFailedMessage
+        }
+    }
+
+    @MainActor
+    private func declineActivityShare(_ invite: ActivityShareInviteMapping.InviteSnapshot) async {
+        try? await ActivityShareInviteSync.decline(inviteID: invite.inviteID)
+        await loadItems()
     }
 }
 
@@ -129,6 +175,7 @@ private struct HomeNotificationsListContent: View {
     let onOpenMention: (HomeNotificationsPresentation.MentionTarget) -> Void
     let onOpenTripShareInvite: (HomeNotificationsPresentation.TripShareInviteTarget) -> Void
     let onRetrySharedMediaUpload: (UUID) -> Void
+    var onOpenActivityShareInvite: (String) -> Void = { _ in }
     let onRefresh: () async -> Void
 
     private var sections: HomeNotificationsPresentation.Sections {
@@ -249,6 +296,8 @@ private struct HomeNotificationsListContent: View {
             onOpenMention(target)
         case .tripShareInvite(let target):
             onOpenTripShareInvite(target)
+        case .activityShareInvite(let inviteID):
+            onOpenActivityShareInvite(inviteID)
         case .sharedMediaUploadFailed(let activityID):
             onRetrySharedMediaUpload(activityID)
         }

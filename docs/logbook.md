@@ -14,7 +14,7 @@ Use the **filter** next to the segment control to show **all** activities, **div
 
 | **Buddies** | Buddy Feed — social-style posts for dives and snorkels your friends share with you (newest first) |
 
-The **Buddies** feed loads when you select it. Each shared activity appears as a **social post**:
+The **Buddies** feed loads when you select it. When you and friends logged the same type (all dives or all snorkels), start times chain within 10 minutes, and the activities are not at two different named sites, those posts collapse into one card. The header reads like **You and Alex recorded a dive** or **Alex and 2 others recorded a snorkel**, with the earliest start, site, and place. The card starts collapsed. Expand it to see each person’s row, then tap a row to open that activity. **Leave group** removes you from the card for everyone and leaves the activity in your log. A friend who is not your friend stays on their own post. Everyone else still appears as a **social post**:
 
 - **Header** — friend’s avatar and name (tap either to open their [friend profile](friends.md#friend-profile)), activity verb, and a compact time stamp  
 - **Hero** — featured photo or video when shared, and/or the dive depth profile (or snorkel swim map); swipe when both are available  
@@ -26,7 +26,7 @@ Full Buddy Feed behavior (likes, comments, `@mentions`, media playback) is in [F
 
 **Share activities with buddies** (Settings) includes **snorkel sessions** as well as scuba dives — each uploads a buddy-visible projection with the correct activity type and GPS track when available. New activities stay **local only** until you publish them: open the activity and use the **Share with Buddies?** banner (or ⋯ → **Activity Settings**) after you've tagged marine life, added notes, and picked photos.
 
-Pull down on **Buddies** to refresh. The feed also refreshes when you switch to **Buddies**, open the **Logbook** tab while that segment is selected, return from a shared dive detail, tap the **Logbook** tab again while already on it, or bring the app back to the foreground while you’re on **Buddies** in Logbook. The list loads **20 activities** at a time; scroll to the bottom to load the next **20**.
+Pull down on **Buddies** to refresh. The feed also refreshes when you switch to **Buddies**, open the **Logbook** tab while that segment is selected, return from a shared dive detail, tap the **Logbook** tab again while already on it, or bring the app back to the foreground while you’re on **Buddies** in Logbook. The list loads **20 posts** at a time (a matched outing is one post); scroll to the bottom to load the next **20**.
 
 If you have no friends yet, **Buddies** explains that and offers **Add friends** to open **Profile → menu (☰) → Buddies** (invite via QR or link). If friends have not shared activities yet, you’ll see **No buddy activities yet** with **View friends**.
 

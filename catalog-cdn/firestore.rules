@@ -203,6 +203,84 @@ service cloud.firestore {
             )
           );
       }
+      // Copy of an activity for a buddy who did not record it.
+      // Recipient inbox. Air, tank, gas, and heart-rate fields are rejected.
+      match /activityShareInvites/{inviteId} {
+        allow read: if signedIn()
+          && (
+            request.auth.uid == userId
+            || (
+              'sharerUid' in resource.data
+              && request.auth.uid == resource.data.sharerUid
+            )
+          );
+        allow create: if signedIn()
+          && request.auth.uid == request.resource.data.sharerUid
+          && request.auth.uid != userId
+          && areFriends(request.auth.uid, userId)
+          && request.resource.data.status == 'pending'
+          && request.resource.data.activityKind in ['scubaDive', 'snorkel']
+          && request.resource.data.sourceActivityId is string
+          && request.resource.data.sourceActivityId.size() > 0
+          && request.resource.data.sourceActivityId.size() <= 80
+          && request.resource.data.startTime is timestamp
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.shareNotes is bool
+          && request.resource.data.shareMedia is bool
+          && !('tankPressureStartPSI' in request.resource.data)
+          && !('tankPressureEndPSI' in request.resource.data)
+          && !('gasType' in request.resource.data)
+          && !('oxygenMix' in request.resource.data)
+          && !('avgSAC' in request.resource.data)
+          && !('avgRMV' in request.resource.data)
+          && !('tankMaterial' in request.resource.data)
+          && !('tankVolumeDescription' in request.resource.data)
+          && !('avgHeartRateBPM' in request.resource.data)
+          && !('maxHeartRateBPM' in request.resource.data)
+          && !('heartRateBPM' in request.resource.data)
+          && (
+            !('notes' in request.resource.data)
+            || (
+              request.resource.data.shareNotes == true
+              && request.resource.data.notes is string
+              && request.resource.data.notes.size() <= 4000
+            )
+          )
+          && (
+            !('media' in request.resource.data)
+            || (
+              request.resource.data.shareMedia == true
+              && request.resource.data.media is list
+              && request.resource.data.media.size() <= 20
+            )
+          );
+        allow update: if signedIn() && (
+          (
+            request.auth.uid == userId
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'updatedAt'])
+            && resource.data.status == 'pending'
+            && request.resource.data.status in ['accepted', 'declined']
+          )
+          || (
+            'sharerUid' in resource.data
+            && request.auth.uid == resource.data.sharerUid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'updatedAt'])
+            && request.resource.data.status == 'revoked'
+          )
+        );
+        allow delete: if signedIn()
+          && (
+            request.auth.uid == userId
+            || (
+              'sharerUid' in resource.data
+              && request.auth.uid == resource.data.sharerUid
+            )
+          );
+      }
+
+
     }
 
     // QR / link invites — creator writes; signed-in users may get by known token.

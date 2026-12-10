@@ -52,6 +52,9 @@ enum OntologySiteReportContributionSync: Sendable {
         userDefaults: UserDefaults = .standard,
         status: SiteReportGraphExportPayload.Status = .active
     ) -> StagingDocumentWrite? {
+        guard ActivityShareCommunityContribution.shouldContribute(
+            sharedFromFirebaseUID: dive.sharedFromFirebaseUID
+        ) else { return nil }
         let catalogSites = (try? modelContext.fetch(FetchDescriptor<DiveSite>())) ?? []
         let userSites = (try? modelContext.fetch(FetchDescriptor<UserDiveSite>())) ?? []
         let contributionId = contributionId(forActivityUUID: dive.id, userDefaults: userDefaults)
@@ -72,6 +75,9 @@ enum OntologySiteReportContributionSync: Sendable {
         userDefaults: UserDefaults = .standard,
         status: SiteReportGraphExportPayload.Status = .active
     ) -> StagingDocumentWrite? {
+        guard ActivityShareCommunityContribution.shouldContribute(
+            sharedFromFirebaseUID: snorkel.sharedFromFirebaseUID
+        ) else { return nil }
         let catalogSites = (try? modelContext.fetch(FetchDescriptor<DiveSite>())) ?? []
         let userSites = (try? modelContext.fetch(FetchDescriptor<UserDiveSite>())) ?? []
         let contributionId = contributionId(forActivityUUID: snorkel.id, userDefaults: userDefaults)
