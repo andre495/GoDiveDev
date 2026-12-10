@@ -823,8 +823,9 @@ enum GlobalSearchResultsDismissPresentation: Sendable {
 enum GlobalSearchTabActivationPresentation: Sendable {
     /// Selecting Search activates the field and keyboard.
     ///
-    /// Driven by **`searchable(isPresented:)`** when the tab changes to Search. **`.searchTabSelection`**
-    /// also activates on select, but dismissing the field then leaves the Search tab.
+    /// **`.automatic`** never opens the keyboard on arrival. **`.searchTabSelection`** does, but the
+    /// field's X then leaves Search. The tab-bar delegate arms activation only for the selection,
+    /// then turns it off so the X dismisses the keyboard and stays on this page.
     nonisolated static let activatesSearchWhenSearchTabIsSelected = true
 
     /// The field's X only drops the keyboard. **`true`** uses **`.searchTabSelection`**, which leaves Search.
@@ -832,6 +833,16 @@ enum GlobalSearchTabActivationPresentation: Sendable {
 
     /// Opening a result must not call **`dismissSearch()`**. That cancels the field the user is still on.
     nonisolated static let cancelsSearchInterfaceOnResultPush = false
+
+    /// Wait out the tab morph before clearing automatic activation, so the keyboard can finish opening.
+    nonisolated static let searchActivationDisarmDelayNanoseconds: UInt64 = 400_000_000
+
+    /// Arm system search activation while the Search tab is being selected.
+    nonisolated static func shouldArmSearchActivation(isSelectingSearchTab: Bool) -> Bool {
+        isSelectingSearchTab
+            && activatesSearchWhenSearchTabIsSelected
+            && !dismissingSearchLeavesSearchTab
+    }
 
     /// Present on arrival at Search. A dismiss while the tab stays Search (`tabSelectionChanged == false`)
     /// must not present again — that is the X, and the category page should stay with the keyboard down.

@@ -24,6 +24,8 @@ private final class RootTabBarReselectForwarder: NSObject, UITabBarControllerDel
     private weak var tabBarController: UITabBarController?
     private weak var forwardedDelegate: UITabBarControllerDelegate?
     private var tabIndexNotifications: [Int: Notification.Name] = [:]
+    private weak var armedSearchTab: UISearchTab?
+    private var searchActivationDisarmWork: DispatchWorkItem?
 
     /// Attach as tab-bar delegate from any view in the tab hierarchy (ContentView or a tab root).
     func ensureInstalled(from view: UIView) {
@@ -64,14 +66,21 @@ private final class RootTabBarReselectForwarder: NSObject, UITabBarControllerDel
             NotificationCenter.default.post(name: notification, object: nil)
         }
 
+        let allowSelection: Bool
         if let forwardedDelegate,
            forwardedDelegate.responds(to: #selector(UITabBarControllerDelegate.tabBarController(_:shouldSelect:))) {
-            return forwardedDelegate.tabBarController!(tabBarController, shouldSelect: viewController)
+            allowSelection = forwardedDelegate.tabBarController!(tabBarController, shouldSelect: viewController)
+        } else {
+            allowSelection = true
         }
-        return true
+        if allowSelection {
+            armSearchActivationIfNeeded(selecting: viewController, in: tabBarController)
+        }
+        return allowSelection
     }
 
     func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+        scheduleSearchActivationDisarm(selecting: viewController, in: tabBarController)
         if let index = tabBarController.viewControllers?.firstIndex(of: viewController) {
             RootTabBarSelectionSync.postDidSelect(index: index)
             #if DEBUG
@@ -83,6 +92,55 @@ private final class RootTabBarReselectForwarder: NSObject, UITabBarControllerDel
            forwardedDelegate.responds(to: #selector(UITabBarControllerDelegate.tabBarController(_:didSelect:))) {
             forwardedDelegate.tabBarController!(tabBarController, didSelect: viewController)
         }
+    }
+
+    /// **`.automatic`** does not open the keyboard. Arm activation for this selection only, then turn it
+    /// off so the field's X does not switch back to the previous tab.
+    private func armSearchActivationIfNeeded(
+        selecting viewController: UIViewController,
+        in tabBarController: UITabBarController
+    ) {
+        guard let searchTab = searchTab(for: viewController, in: tabBarController),
+              GlobalSearchTabActivationPresentation.shouldArmSearchActivation(isSelectingSearchTab: true)
+        else { return }
+        searchTab.automaticallyActivatesSearch = true
+        armedSearchTab = searchTab
+    }
+
+    private func scheduleSearchActivationDisarm(
+        selecting viewController: UIViewController,
+        in tabBarController: UITabBarController
+    ) {
+        let selectedSearchTab = searchTab(for: viewController, in: tabBarController)
+        guard selectedSearchTab != nil || armedSearchTab != nil else { return }
+        searchActivationDisarmWork?.cancel()
+        guard GlobalSearchTabActivationPresentation.shouldArmSearchActivation(
+            isSelectingSearchTab: selectedSearchTab != nil
+        ) else {
+            armedSearchTab?.automaticallyActivatesSearch = false
+            return
+        }
+        let work = DispatchWorkItem { [weak self] in
+            self?.armedSearchTab?.automaticallyActivatesSearch = false
+        }
+        searchActivationDisarmWork = work
+        let delay = Double(GlobalSearchTabActivationPresentation.searchActivationDisarmDelayNanoseconds)
+            / 1_000_000_000
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func searchTab(
+        for viewController: UIViewController,
+        in tabBarController: UITabBarController
+    ) -> UISearchTab? {
+        if let tab = viewController.tab as? UISearchTab { return tab }
+        if let tab = viewController.navigationController?.tab as? UISearchTab { return tab }
+        if let index = tabBarController.viewControllers?.firstIndex(of: viewController),
+           tabBarController.tabs.indices.contains(index),
+           let tab = tabBarController.tabs[index] as? UISearchTab {
+            return tab
+        }
+        return nil
     }
 
     private func isMember(_ member: UIViewController, ofTabRoot root: UIViewController) -> Bool {

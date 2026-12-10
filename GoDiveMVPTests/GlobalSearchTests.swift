@@ -971,6 +971,9 @@ struct GlobalSearchTests {
             #expect(GlobalSearchTabActivationPresentation.activatesSearchWhenSearchTabIsSelected)
             #expect(!GlobalSearchTabActivationPresentation.dismissingSearchLeavesSearchTab)
             #expect(!GlobalSearchTabActivationPresentation.cancelsSearchInterfaceOnResultPush)
+            #expect(GlobalSearchTabActivationPresentation.shouldArmSearchActivation(isSelectingSearchTab: true))
+            #expect(!GlobalSearchTabActivationPresentation.shouldArmSearchActivation(isSelectingSearchTab: false))
+            #expect(GlobalSearchTabActivationPresentation.searchActivationDisarmDelayNanoseconds >= 200_000_000)
             #expect(
                 GlobalSearchTabActivationPresentation.shouldPresentSearchInterface(
                     selectedTab: .search,
