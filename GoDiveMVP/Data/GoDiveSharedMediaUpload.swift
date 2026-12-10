@@ -121,6 +121,13 @@ enum GoDiveSharedMediaUpload: Sendable {
         await GoDiveSharedMediaUploadQueue.shared.cancel(activityID: activityID)
 
         let previous = GoDiveSharedMediaPublishState.loadActivity(ownerUID: ownerUID, activityID: activityID)
+        GoDiveSharedMediaUploadProgressStore.setItemCounts(
+            activityID: activityID,
+            counts: GoDiveSharedMediaUploadItemProgress.Counts(
+                completed: completedContentItems(in: uploadOrder, previous: previous),
+                total: uploadOrder.count
+            )
+        )
         let removedIDs = GoDiveSharedMediaPublishState.removedMediaIDs(
             previous: previous,
             currentMediaIDs: currentIDs
@@ -216,6 +223,13 @@ enum GoDiveSharedMediaUpload: Sendable {
                 activityLabel: activityLabel
             )
         )
+        GoDiveSharedMediaUploadProgressStore.setItemCounts(
+            activityID: activityID,
+            counts: GoDiveSharedMediaUploadItemProgress.counts(
+                items: records,
+                plannedTotal: uploadOrder.count
+            )
+        )
 
         if contentJobs.isEmpty {
             await GoDiveSharedMediaUploadFailureNotifier.clear(
@@ -305,6 +319,7 @@ enum GoDiveSharedMediaUpload: Sendable {
         }
 
         var patchedAnyRecord = false
+        publishItemCounts(ownerUID: ownerUID, activityID: activityID)
 
         await withTaskGroup(of: GoDiveSharedMediaPublishState.PublishedMediaRecord?.self) { group in
             var iterator = jobs.makeIterator()
@@ -317,7 +332,15 @@ enum GoDiveSharedMediaUpload: Sendable {
                 else { return }
                 inFlight += 1
                 group.addTask {
-                    await uploadContentJob(job, ownerUID: ownerUID, activityID: activityID)
+                    guard let record = await uploadContentJob(job, ownerUID: ownerUID, activityID: activityID)
+                    else { return nil }
+                    // Save this item before the next one finishes so a stall keeps the ones already done.
+                    guard checkpointContentItem(
+                        ownerUID: ownerUID,
+                        activityID: activityID,
+                        record: record
+                    ) else { return nil }
+                    return record
                 }
             }
 
@@ -327,22 +350,8 @@ enum GoDiveSharedMediaUpload: Sendable {
 
             for await record in group {
                 inFlight -= 1
-                // Checkpoint each completed object immediately — a killed app or cancelled phase
-                // never loses finished uploads.
-                if let record {
-                    var state = GoDiveSharedMediaPublishState.loadActivityRecord(
-                        ownerUID: ownerUID,
-                        activityID: activityID
-                    )
-                    if let index = state.items.firstIndex(where: { $0.mediaID == record.mediaID }) {
-                        state.items[index] = record
-                        GoDiveSharedMediaPublishState.saveActivityRecord(
-                            ownerUID: ownerUID,
-                            activityID: activityID,
-                            record: state
-                        )
-                        patchedAnyRecord = true
-                    }
+                if record != nil {
+                    patchedAnyRecord = true
                 }
                 enqueueNext()
             }
@@ -372,6 +381,77 @@ enum GoDiveSharedMediaUpload: Sendable {
             userDefaults: userDefaults,
             retryDepth: retryDepth
         )
+    }
+
+    /// Serializes per-item content checkpoints. Concurrent jobs must not clobber each other's URLs.
+    nonisolated private static let contentCheckpointLock = NSLock()
+
+    nonisolated private static func publishItemCounts(ownerUID: String, activityID: UUID) {
+        let record = GoDiveSharedMediaPublishState.loadActivityRecord(
+            ownerUID: ownerUID,
+            activityID: activityID
+        )
+        let planned = GoDiveSharedMediaUploadProgressStore.itemCounts(for: activityID)?.total ?? 0
+        GoDiveSharedMediaUploadProgressStore.setItemCounts(
+            activityID: activityID,
+            counts: GoDiveSharedMediaUploadItemProgress.counts(
+                items: record.items,
+                plannedTotal: planned
+            )
+        )
+    }
+
+    @discardableResult
+    nonisolated private static func checkpointContentItem(
+        ownerUID: String,
+        activityID: UUID,
+        record: GoDiveSharedMediaPublishState.PublishedMediaRecord
+    ) -> Bool {
+        contentCheckpointLock.lock()
+        var state = GoDiveSharedMediaPublishState.loadActivityRecord(
+            ownerUID: ownerUID,
+            activityID: activityID
+        )
+        guard let index = state.items.firstIndex(where: { $0.mediaID == record.mediaID }) else {
+            contentCheckpointLock.unlock()
+            return false
+        }
+        state.items[index] = record
+        GoDiveSharedMediaPublishState.saveActivityRecord(
+            ownerUID: ownerUID,
+            activityID: activityID,
+            record: state
+        )
+        let planned = GoDiveSharedMediaUploadProgressStore.itemCounts(for: activityID)?.total ?? 0
+        let counts = GoDiveSharedMediaUploadItemProgress.counts(
+            items: state.items,
+            plannedTotal: planned
+        )
+        contentCheckpointLock.unlock()
+        GoDiveSharedMediaUploadProgressStore.setItemCounts(activityID: activityID, counts: counts)
+        return true
+    }
+
+    private static func completedContentItems(
+        in uploadOrder: [any ActivityOverviewGalleryMedia],
+        previous: GoDiveSharedMediaPublishState.ActivityRecord
+    ) -> Int {
+        uploadOrder.reduce(into: 0) { count, media in
+            let fingerprint = GoDiveSharedMediaPublishState.sourceFingerprint(
+                mediaKind: media.mediaKind,
+                photosLocalIdentifier: media.photosLocalIdentifier,
+                capturedAt: media.capturedAt,
+                sortOrder: media.sortOrder
+            )
+            guard let cached = GoDiveSharedMediaPublishState.record(for: media.id, in: previous),
+                  cached.sourceFingerprint == fingerprint
+            else { return }
+            let thumb = cached.thumbnailURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            let content = (cached.contentURL ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !thumb.isEmpty, !content.isEmpty {
+                count += 1
+            }
+        }
     }
 
     nonisolated private static func finishContentAttempt(

@@ -282,6 +282,7 @@ private struct ActivityFriendShareSettingsForm: View {
     @State private var statusChecklist: ActivityFriendShareStatusPresentation.ShareStatusChecklist?
     @State private var isRetryingUpload = false
     @State private var uploadFraction: Double = 0
+    @State private var uploadItemCounts: GoDiveSharedMediaUploadItemProgress.Counts?
     @State private var statusRefreshTask: Task<Void, Never>?
     @State private var showsDeleteConfirmation = false
     @State private var isDeleting = false
@@ -336,6 +337,7 @@ private struct ActivityFriendShareSettingsForm: View {
         .accessibilityIdentifier("ActivitySettings.Root")
         .onAppear {
             uploadFraction = GoDiveSharedMediaUploadProgressStore.fraction(for: activityID) ?? 0
+            reloadUploadItemCounts()
             scheduleStatusRefresh()
         }
         .onReceive(
@@ -344,6 +346,7 @@ private struct ActivityFriendShareSettingsForm: View {
             )
         ) { _ in
             uploadFraction = GoDiveSharedMediaUploadProgressStore.fraction(for: activityID) ?? 0
+            reloadUploadItemCounts()
         }
         .onDisappear {
             statusRefreshTask?.cancel()
@@ -525,7 +528,7 @@ private struct ActivityFriendShareSettingsForm: View {
             HStack(spacing: AppTheme.Spacing.sm) {
                 GoDiveRotateLoadingIndicator()
                     .controlSize(.small)
-                Text(ActivityFriendSharePresentation.statusUploadBannerLabel)
+                Text(uploadInProgressTitle)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(AppTheme.Colors.accent)
             }
@@ -535,13 +538,27 @@ private struct ActivityFriendShareSettingsForm: View {
         .accessibilityIdentifier("ActivityFriendShare.StatusLabel")
     }
 
+    private var uploadInProgressTitle: String {
+        ActivityFriendSharePresentation.statusUploadProgressLabel(
+            completed: uploadItemCounts?.completed ?? 0,
+            total: uploadItemCounts?.total ?? 0
+        )
+    }
+
+    private var uploadFailedTitle: String {
+        ActivityFriendSharePresentation.statusUploadFailedProgressLabel(
+            completed: uploadItemCounts?.completed ?? 0,
+            total: uploadItemCounts?.total ?? 0
+        )
+    }
+
     private var uploadFailedBanner: some View {
         VStack(spacing: AppTheme.Spacing.sm) {
             HStack(spacing: AppTheme.Spacing.sm) {
                 Image(systemName: "exclamationmark.circle.fill")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.red)
-                Text(ActivityFriendSharePresentation.statusUploadFailedBannerLabel)
+                Text(uploadFailedTitle)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.red)
             }
@@ -689,6 +706,25 @@ private struct ActivityFriendShareSettingsForm: View {
             notesExpected: notesExpected,
             ownerUID: ownerUID
         )
+        reloadUploadItemCounts()
+    }
+
+    private func reloadUploadItemCounts() {
+        if let live = GoDiveSharedMediaUploadProgressStore.itemCounts(for: activityID), live.total > 0 {
+            uploadItemCounts = live
+            return
+        }
+        let ownerUID = GoDiveFirebaseBootstrap.isConfigured ? Auth.auth().currentUser?.uid : nil
+        guard let ownerUID, !ownerUID.isEmpty else { return }
+        let counts = GoDiveSharedMediaUploadItemProgress.counts(
+            items: GoDiveSharedMediaPublishState.loadActivityRecord(
+                ownerUID: ownerUID,
+                activityID: activityID
+            ).items
+        )
+        if counts.total > 0 {
+            uploadItemCounts = counts
+        }
     }
 
     private func retryFailedUpload() {

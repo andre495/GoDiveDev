@@ -789,6 +789,65 @@ struct GoDiveSharedProjectionTests {
             )
         }
 
+        @Test func storageUploadChunking_usesEightMebibyteSlicesAlignedTo256Kibibytes() {
+            #expect(GoDiveStorageUploadChunking.chunkSizeBytes == Int64(8 * 1024 * 1024))
+            #expect(GoDiveStorageUploadChunking.alignmentBytes == Int64(256 * 1024))
+            #expect(GoDiveStorageUploadChunking.isAlignedChunkSize)
+        }
+
+        @Test func sharedMediaUploadItemProgress_countsFinishedItemsAndLabelsTheBanner() {
+            func row(thumb: String, content: String?) -> GoDiveSharedMediaPublishState.PublishedMediaRecord {
+                .init(
+                    mediaID: UUID().uuidString,
+                    kind: FriendSharedMediaKind.photo.rawValue,
+                    sourceFingerprint: "image|id|0|0",
+                    exportFingerprint: nil,
+                    thumbnailURL: thumb,
+                    contentURL: content,
+                    width: nil,
+                    height: nil,
+                    durationSeconds: nil,
+                    contentBytes: nil
+                )
+            }
+
+            let counts = GoDiveSharedMediaUploadItemProgress.counts(
+                items: [
+                    row(thumb: "thumb", content: "https://example.com/a.jpg"),
+                    row(thumb: "thumb", content: "https://example.com/b.jpg"),
+                    row(thumb: "thumb", content: nil),
+                    row(thumb: "thumb", content: "   "),
+                    row(thumb: "", content: "https://example.com/ignored.jpg"),
+                ],
+                plannedTotal: 8
+            )
+            #expect(counts.completed == 2)
+            #expect(counts.total == 8)
+            #expect(
+                ActivityFriendSharePresentation.statusUploadProgressLabel(
+                    completed: counts.completed,
+                    total: counts.total
+                ) == "Upload in progress: 2/8 complete"
+            )
+            #expect(
+                ActivityFriendSharePresentation.statusUploadFailedProgressLabel(
+                    completed: counts.completed,
+                    total: counts.total
+                ) == "Upload failed: 2/8 complete"
+            )
+            #expect(
+                ActivityFriendSharePresentation.statusUploadProgressLabel(completed: 0, total: 0)
+                    == ActivityFriendSharePresentation.statusUploadBannerLabel
+            )
+
+            let activityID = UUID()
+            defer { GoDiveSharedMediaUploadProgressStore.reset(activityID: activityID) }
+            GoDiveSharedMediaUploadProgressStore.setItemCounts(activityID: activityID, counts: counts)
+            #expect(GoDiveSharedMediaUploadProgressStore.itemCounts(for: activityID) == counts)
+            GoDiveSharedMediaUploadProgressStore.reset(activityID: activityID)
+            #expect(GoDiveSharedMediaUploadProgressStore.itemCounts(for: activityID) == nil)
+        }
+
         @Test func activityFriendShareStatusPresentation_checklist_missingDocumentIsInProgress() {
             let checklist = ActivityFriendShareStatusPresentation.shareStatusChecklist(
                 shouldPublish: true,

@@ -18,6 +18,35 @@ nonisolated enum GoDiveSharedMediaUploadProgress: Sendable {
     }
 }
 
+/// How many shared media items have a finished content upload, out of the items in this publish.
+nonisolated enum GoDiveSharedMediaUploadItemProgress: Sendable {
+    struct Counts: Equatable, Sendable {
+        var completed: Int
+        var total: Int
+    }
+
+    /// `completed` is items whose full photo or video URL is saved. `total` is at least the
+    /// thumbnailed rows, and at least `plannedTotal` when the publish already knows the set.
+    nonisolated static func counts(
+        items: [GoDiveSharedMediaPublishState.PublishedMediaRecord],
+        plannedTotal: Int = 0
+    ) -> Counts {
+        var recorded = 0
+        var completed = 0
+        for item in items {
+            let thumb = item.thumbnailURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !thumb.isEmpty else { continue }
+            recorded += 1
+            let content = (item.contentURL ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !content.isEmpty {
+                completed += 1
+            }
+        }
+        let total = max(plannedTotal, recorded)
+        return Counts(completed: min(completed, total), total: total)
+    }
+}
+
 /// In-memory byte progress for the activity currently publishing shared media.
 nonisolated enum GoDiveSharedMediaUploadProgressStore: Sendable {
     nonisolated static let didChangeNotification = Notification.Name(
@@ -32,8 +61,29 @@ nonisolated enum GoDiveSharedMediaUploadProgressStore: Sendable {
         box.lock.lock()
         box.slotsByActivity[activityID] = [:]
         box.lastPercent[activityID] = nil
+        box.itemCountsByActivity[activityID] = nil
         box.lock.unlock()
         post()
+    }
+
+    nonisolated static func setItemCounts(
+        activityID: UUID,
+        counts: GoDiveSharedMediaUploadItemProgress.Counts
+    ) {
+        let total = max(0, counts.total)
+        let completed = min(max(0, counts.completed), total)
+        let normalized = GoDiveSharedMediaUploadItemProgress.Counts(completed: completed, total: total)
+        box.lock.lock()
+        let changed = box.itemCountsByActivity[activityID] != normalized
+        box.itemCountsByActivity[activityID] = normalized
+        box.lock.unlock()
+        if changed { post() }
+    }
+
+    nonisolated static func itemCounts(for activityID: UUID) -> GoDiveSharedMediaUploadItemProgress.Counts? {
+        box.lock.lock()
+        defer { box.lock.unlock() }
+        return box.itemCountsByActivity[activityID]
     }
 
     nonisolated static func beginFile(activityID: UUID, key: String, totalBytes: Int64) {
@@ -111,6 +161,7 @@ nonisolated enum GoDiveSharedMediaUploadProgressStore: Sendable {
         let lock = NSLock()
         var slotsByActivity: [UUID: [String: GoDiveSharedMediaUploadProgress.Slot]] = [:]
         var lastPercent: [UUID: Int] = [:]
+        var itemCountsByActivity: [UUID: GoDiveSharedMediaUploadItemProgress.Counts] = [:]
 
         func percent(of fraction: Double?) -> Int? {
             guard let fraction else { return nil }

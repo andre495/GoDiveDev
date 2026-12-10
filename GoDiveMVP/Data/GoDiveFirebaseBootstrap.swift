@@ -66,9 +66,13 @@ enum GoDiveFirebaseBootstrap: Sendable {
     }
 
     nonisolated private static func configureOnMain(bundle: Bundle) {
-        if configuredSuccessfully { return }
+        if configuredSuccessfully {
+            GoDiveStorageUploadChunking.applyToDefaultStorage()
+            return
+        }
         if hasDefaultApp {
             configuredSuccessfully = true
+            GoDiveStorageUploadChunking.applyToDefaultStorage()
             log.notice("Firebase already configured")
             return
         }
@@ -95,6 +99,7 @@ enum GoDiveFirebaseBootstrap: Sendable {
         FirebaseApp.configure(options: options)
         configuredSuccessfully = FirebaseApp.app() != nil
         if configuredSuccessfully {
+            GoDiveStorageUploadChunking.applyToDefaultStorage()
             log.notice("Firebase configured (project/bundle redacted)")
             #if DEBUG
             configureEmulatorIfRequested()

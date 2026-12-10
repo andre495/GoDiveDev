@@ -1,6 +1,27 @@
 import FirebaseStorage
 import Foundation
 
+/// Breaks a Storage upload into resumable slices instead of one request for the whole file.
+///
+/// `GTMSessionUploadFetcher` sends the entire object as a single chunk unless
+/// `uploadChunkSizeBytes` is set, and Firebase requires that size to be a multiple of 256 KiB.
+/// Cloud Storage's resumable-upload guidance uses 8 MiB: a dropped connection retries that slice,
+/// and each finished slice reports progress so a quiet minute is a real stall.
+nonisolated enum GoDiveStorageUploadChunking: Sendable {
+    nonisolated static let alignmentBytes: Int64 = 256 * 1024
+    nonisolated static let chunkSizeBytes: Int64 = 8 * 1024 * 1024
+
+    nonisolated static var isAlignedChunkSize: Bool {
+        chunkSizeBytes >= alignmentBytes && chunkSizeBytes % alignmentBytes == 0
+    }
+
+    nonisolated static func applyToDefaultStorage() {
+        guard GoDiveFirebaseBootstrap.isConfigured else { return }
+        Storage.storage().uploadChunkSizeBytes = chunkSizeBytes
+    }
+}
+
+
 /// Cancels a Firebase Storage upload when transferred bytes stop increasing.
 ///
 /// Apple resets `URLRequest.timeoutInterval` (and `URLSessionConfiguration.timeoutIntervalForRequest`)

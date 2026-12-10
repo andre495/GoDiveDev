@@ -21,6 +21,16 @@ enum ActivityFriendSharePresentation: Sendable {
     static let statusSharingOffLabel = "Sharing Off"
     static let statusUploadBannerLabel = "Upload in progress…"
     static let statusUploadFailedBannerLabel = "Upload failed"
+
+    static func statusUploadProgressLabel(completed: Int, total: Int) -> String {
+        guard total > 0 else { return statusUploadBannerLabel }
+        return "Upload in progress: \(completed)/\(total) complete"
+    }
+
+    static func statusUploadFailedProgressLabel(completed: Int, total: Int) -> String {
+        guard total > 0 else { return statusUploadFailedBannerLabel }
+        return "Upload failed: \(completed)/\(total) complete"
+    }
     static let statusRetryUploadButton = "Retry"
     static let statusActivityRowTitle = "Activity"
     static let statusMediaRowTitle = "Media"

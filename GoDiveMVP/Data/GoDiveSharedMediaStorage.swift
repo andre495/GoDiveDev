@@ -72,7 +72,8 @@ enum GoDiveSharedMediaStorage: Sendable {
         tier: Tier,
         data: Data
     ) async -> String? {
-        if tier == .video {
+        // Full-size photos and videos go to a temp file first. Thumbnails stay in memory.
+        if tier == .photo || tier == .video {
             return await uploadTierFile(
                 ownerUID: ownerUID,
                 activityID: activityID,
