@@ -169,6 +169,10 @@ struct ActivityGroupMatchingTests {
         #expect(fields["shareNotes"] as? Bool == false)
         #expect(fields["maxDepthMeters"] as? Double == 18)
         #expect(ActivityShareInviteMapping.sharedFromLine(displayName: "Alex") == "Shared from Alex")
+        #expect(ActivityShareInviteMapping.buddyTagCaption(for: .pending) == "invited")
+        #expect(ActivityShareInviteMapping.buddyTagCaption(for: .accepted) == "shared")
+        #expect(ActivityShareInviteMapping.buddyTagCaption(for: .declined) == nil)
+        #expect(ActivityShareInviteMapping.buddyTagCaption(for: nil) == nil)
         #expect(!ActivityShareCommunityContribution.shouldContribute(sharedFromFirebaseUID: "sharer"))
         #expect(ActivityShareCommunityContribution.shouldContribute(sharedFromFirebaseUID: nil))
     }

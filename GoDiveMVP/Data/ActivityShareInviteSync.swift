@@ -120,6 +120,7 @@ enum ActivityShareInviteSync {
             .document(inviteID)
         let existing = try? await ref.getDocument()
         if existing?.exists == true {
+            NotificationCenter.default.post(name: .activityShareInvitesDidChange, object: nil)
             return
         }
         let invite = ActivityShareInviteMapping.InviteSnapshot(
@@ -134,6 +135,42 @@ enum ActivityShareInviteSync {
         var fields = ActivityShareInviteMapping.firestoreData(for: invite, includeCreatedAt: true)
         fields["createdAt"] = FieldValue.serverTimestamp()
         try await ref.setData(fields)
+        NotificationCenter.default.post(name: .activityShareInvitesDidChange, object: nil)
+    }
+
+    /// Invite status for buddies this diver shared an activity with. Keyed by recipient Firebase UID.
+    @MainActor
+    static func outgoingStatuses(
+        sourceActivityID: String,
+        recipientUIDs: [String]
+    ) async -> [String: ActivityShareInviteMapping.InviteStatus] {
+        GoDiveFirebaseBootstrap.configureIfNeeded()
+        guard GoDiveFirebaseBootstrap.isConfigured,
+              let sharerUID = Auth.auth().currentUser?.uid,
+              !sharerUID.isEmpty
+        else { return [:] }
+        let activityID = sourceActivityID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !activityID.isEmpty else { return [:] }
+        let inviteID = ActivityShareInviteMapping.inviteDocumentID(
+            sharerUID: sharerUID,
+            sourceActivityID: activityID
+        )
+        var result: [String: ActivityShareInviteMapping.InviteStatus] = [:]
+        let db = Firestore.firestore()
+        for raw in recipientUIDs {
+            let uid = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !uid.isEmpty, uid != sharerUID else { continue }
+            let snap = try? await db.collection("users")
+                .document(uid)
+                .collection(ActivityShareInviteMapping.subcollection)
+                .document(inviteID)
+                .getDocument()
+            guard let statusRaw = snap?.data()?["status"] as? String,
+                  let status = ActivityShareInviteMapping.InviteStatus(rawValue: statusRaw)
+            else { continue }
+            result[uid] = status
+        }
+        return result
     }
 
     @MainActor

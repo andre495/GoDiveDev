@@ -109,6 +109,15 @@ enum ActivityShareInviteMapping: Sendable {
         return "\(sharer)_\(activity)"
     }
 
+    /// Caption under a buddy you tagged with “did not record”: invited until they accept, then shared.
+    nonisolated static func buddyTagCaption(for status: InviteStatus?) -> String? {
+        switch status {
+        case .pending: "invited"
+        case .accepted: "shared"
+        case .declined, .revoked, nil: nil
+        }
+    }
+
     nonisolated static func notificationMessage(displayName: String, kind: FriendSharedActivityKind) -> String {
         let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         let who = name.isEmpty ? "A buddy" : name

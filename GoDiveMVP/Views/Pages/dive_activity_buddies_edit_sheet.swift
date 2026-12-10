@@ -17,6 +17,7 @@ struct DiveActivityBuddiesEditSheet: View {
     @State private var draftRosterOverrides: [UUID: DiveBuddy] = [:]
     @State private var searchQuery = ""
     @State private var showsUnrecordedShare = false
+    @State private var shareStatusByUID: [String: ActivityShareInviteMapping.InviteStatus] = [:]
     @FocusState private var isSearchFocused: Bool
 
     init(activity: DiveActivity) {
@@ -109,6 +110,12 @@ struct DiveActivityBuddiesEditSheet: View {
             )
         }
         .accessibilityIdentifier("DiveBuddiesEditSheet.Root")
+        .task(id: shareRecipientKey) {
+            await reloadShareStatuses()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .activityShareInvitesDidChange)) { _ in
+            Task { await reloadShareStatuses() }
+        }
         .sheet(isPresented: $showsUnrecordedShare) {
             ActivityShareUnrecordedBuddySheet(
                 title: ActivityShareInviteMapping.sharePromptTitleDive,
@@ -142,6 +149,11 @@ struct DiveActivityBuddiesEditSheet: View {
                 sharerDisplayName: accountSession.currentProfile?.displayName,
                 modelContext: modelContext
             )
+            tagUnrecordedShare(buddyUID: buddyUID)
+            await reloadShareStatuses()
+            if shareStatusByUID[buddyUID] == nil {
+                shareStatusByUID[buddyUID] = .pending
+            }
             return nil
         } catch {
             return ActivityShareInviteMapping.sendFailedMessage
@@ -164,7 +176,7 @@ struct DiveActivityBuddiesEditSheet: View {
                 TaggingSheetListRowContainer(showsDivider: index < filteredBuddies.count - 1) {
                     TaggingSheetSelectionRow(
                         title: buddy.displayName,
-                        subtitle: buddy.linkedFirebaseUID != nil ? "GoDive friend" : nil,
+                        subtitle: rosterSubtitle(for: buddy),
                         isSelected: isBuddyTaggedOnDive(buddy),
                         accessibilityValueSelected: "Tagged on this dive",
                         accessibilityValueUnselected: "Not on this dive",
@@ -182,6 +194,42 @@ struct DiveActivityBuddiesEditSheet: View {
                 }
             }
         }
+    }
+
+    private var shareRecipientKey: String {
+        ownedBuddies.compactMap { linkedUID($0.linkedFirebaseUID) }.sorted().joined(separator: "|")
+    }
+
+    private func linkedUID(_ raw: String?) -> String? {
+        let uid = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return uid.isEmpty ? nil : uid
+    }
+
+    private func rosterSubtitle(for buddy: DiveBuddy) -> String? {
+        if let uid = linkedUID(buddy.linkedFirebaseUID),
+           let caption = ActivityShareInviteMapping.buddyTagCaption(for: shareStatusByUID[uid]) {
+            return caption
+        }
+        return linkedUID(buddy.linkedFirebaseUID) == nil ? nil : "GoDive friend"
+    }
+
+    private func reloadShareStatuses() async {
+        let fetched = await ActivityShareInviteSync.outgoingStatuses(
+            sourceActivityID: activity.id.uuidString,
+            recipientUIDs: ownedBuddies.compactMap { linkedUID($0.linkedFirebaseUID) }
+        )
+        var next = shareStatusByUID
+        for (uid, status) in fetched {
+            next[uid] = status
+        }
+        shareStatusByUID = next
+    }
+
+    private func tagUnrecordedShare(buddyUID: String) {
+        guard let buddy = ownedBuddies.first(where: { linkedUID($0.linkedFirebaseUID) == buddyUID }) else { return }
+        draftTaggedBuddyIDs.insert(buddy.id)
+        DiveBuddyActivityAssociation.tagBuddy(buddy, on: activity, modelContext: modelContext)
+        try? modelContext.save()
     }
 
     private func reloadDraftTaggedBuddyIDs() {

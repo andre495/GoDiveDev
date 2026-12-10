@@ -6,7 +6,9 @@ struct SnorkelActivityBuddiesOverviewSection: View {
     @Bindable var activity: SnorkelActivity
 
     @Environment(AccountSession.self) private var accountSession
+    @Environment(\.scenePhase) private var scenePhase
     @State private var friendEdges: [GoDiveFriendGraphService.FriendEdge] = []
+    @State private var shareStatusByUID: [String: ActivityShareInviteMapping.InviteStatus] = [:]
 
     private var avatarLookup: BuddyFeedAvatarLookup {
         BuddyFeedAvatarLookup.make(
@@ -23,6 +25,16 @@ struct SnorkelActivityBuddiesOverviewSection: View {
             .accessibilityIdentifier("SnorkelOverview.BuddiesSection")
             .task {
                 friendEdges = (try? await GoDiveFriendGraphService.listFriendEdges()) ?? []
+            }
+            .task(id: linkedShareUIDKey) {
+                await reloadShareStatuses()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .activityShareInvitesDidChange)) { _ in
+                Task { await reloadShareStatuses() }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active else { return }
+                Task { await reloadShareStatuses() }
             }
     }
 
@@ -62,7 +74,8 @@ struct SnorkelActivityBuddiesOverviewSection: View {
             displayName: tag.displayName,
             profilePhoto: sources.localProfilePhoto,
             photoURL: sources.photoURL,
-            showsGoDiveUserPin: tag.buddy.map(DiveBuddyFriendLinkPresentation.isLinkedFriend) ?? false
+            showsGoDiveUserPin: tag.buddy.map(DiveBuddyFriendLinkPresentation.isLinkedFriend) ?? false,
+            statusCaption: shareStatusCaption(for: tag.buddy?.linkedFirebaseUID)
         )
 
         if DiveActivityBuddiesOverviewPresentation.shouldOpenBuddyDetail(
@@ -82,6 +95,36 @@ struct SnorkelActivityBuddiesOverviewSection: View {
             chip
                 .accessibilityIdentifier(buddyAccessibilityIdentifier(for: tag))
         }
+    }
+
+    private var linkedShareUIDKey: String {
+        activity.buddies
+            .compactMap { linkedUID($0.buddy?.linkedFirebaseUID) }
+            .sorted()
+            .joined(separator: "|")
+    }
+
+    private func linkedUID(_ raw: String?) -> String? {
+        let uid = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return uid.isEmpty ? nil : uid
+    }
+
+    private func shareStatusCaption(for rawUID: String?) -> String? {
+        guard let uid = linkedUID(rawUID) else { return nil }
+        return ActivityShareInviteMapping.buddyTagCaption(for: shareStatusByUID[uid])
+    }
+
+    private func reloadShareStatuses() async {
+        let uids = activity.buddies.compactMap { linkedUID($0.buddy?.linkedFirebaseUID) }
+        let fetched = await ActivityShareInviteSync.outgoingStatuses(
+            sourceActivityID: activity.id.uuidString,
+            recipientUIDs: uids
+        )
+        var next = shareStatusByUID
+        for (uid, status) in fetched {
+            next[uid] = status
+        }
+        shareStatusByUID = next
     }
 
     private func buddyAccessibilityIdentifier(for tag: SnorkelBuddyTag) -> String {
