@@ -819,6 +819,19 @@ enum GlobalSearchResultsDismissPresentation: Sendable {
     }
 }
 
+/// How the root **`TabView`** activates the system search field.
+enum GlobalSearchTabActivationPresentation: Sendable {
+    /// Selecting Search activates the field and keyboard.
+    ///
+    /// The default waits for a tap on the search field. This page hides the navigation bar, so that
+    /// field never appears and search cannot activate.
+    nonisolated static let activatesSearchWhenSearchTabIsSelected = true
+
+    /// Opening a result must not call **`dismissSearch()`**. With tab-selection activation, that
+    /// cancels search and returns to the previously selected tab.
+    nonisolated static let cancelsSearchInterfaceOnResultPush = false
+}
+
 /// Search stack presentation while pushing catalog detail pages from results.
 enum GlobalSearchPushedDestinationPresentation: Sendable {
     /// Keep **`.searchable`** attached for the life of the search tab.

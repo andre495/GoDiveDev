@@ -75,6 +75,18 @@ struct ContentView: View {
                 )
             }
         }
+        .searchable(
+            text: $searchQuery,
+            tokens: $searchContextTokens,
+            prompt: Text(GlobalSearchPresentation.searchPrompt)
+        ) { token in
+            Label(token.title, systemImage: token.systemImage)
+        }
+        .tabViewSearchActivation(
+            GlobalSearchTabActivationPresentation.activatesSearchWhenSearchTabIsSelected
+                ? .searchTabSelection
+                : .automatic
+        )
         .id(accountSession.currentProfile?.id)
         .accessibilityIdentifier("GoDive.RootTabs")
         .tint(AppTheme.Colors.tabSelected)

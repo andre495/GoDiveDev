@@ -967,6 +967,11 @@ struct GlobalSearchTests {
             ) == 0)
         }
 
+        @Test func globalSearchTabActivation_activatesSearchWhenTheSearchTabIsSelected() {
+            #expect(GlobalSearchTabActivationPresentation.activatesSearchWhenSearchTabIsSelected)
+            #expect(!GlobalSearchTabActivationPresentation.cancelsSearchInterfaceOnResultPush)
+        }
+
         @Test func globalSearchPushedDestinationPresentation_keepsSystemSearchFieldAttached() {
             // Detaching `.searchable` or minimizing it into the hidden nav bar drops the search-role field.
             #expect(GlobalSearchPushedDestinationPresentation.attachesStackSearch(path: []))

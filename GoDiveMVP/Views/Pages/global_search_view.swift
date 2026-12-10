@@ -2,7 +2,8 @@ import SwiftData
 import SwiftUI
 
 /// App-wide search results — opened from the native **`Tab(role: .search)`** morph tab.
-/// **`.searchable`** is on this tab’s **`NavigationStack`** content (required for the iOS 26 tab-bar field; do not attach it to **`TabView`**, bind **`isPresented`**, or add UIKit stack introspection on the root stack).
+/// **`.searchable`** and **`tabViewSearchActivation(.searchTabSelection)`** live on the root **`TabView`**.
+/// This page hides its navigation bar, so a search field attached here never activates.
 struct GlobalSearchView: View {
     @Environment(\.diveDisplayUnitSystem) private var diveDisplayUnitSystem
     @Environment(\.dismissSearch) private var dismissSearch
@@ -79,12 +80,6 @@ struct GlobalSearchView: View {
                     pushSearchDestination(.species(marineLifeUUID))
                 }
                 .coalescesNavigationStackPathDuplicates($path)
-                .globalSearchStackSearchable(
-                    isEnabled: GlobalSearchPushedDestinationPresentation.attachesStackSearch(path: path),
-                    query: $query,
-                    tokens: $activeContextTokens,
-                    prompt: stackSearchPrompt
-                )
         }
         .globalSearchStackInteractivePopWhenPushed(
             pathCount: path.count
@@ -210,10 +205,6 @@ struct GlobalSearchView: View {
 
     private var isSearchActive: Bool {
         GlobalSearchPresentation.isActive(query: query, contextTokens: activeContextTokens)
-    }
-
-    private var stackSearchPrompt: String {
-        GlobalSearchPresentation.searchPrompt
     }
 
     @ViewBuilder
@@ -403,7 +394,10 @@ struct GlobalSearchView: View {
     private func dismissSearchChromeForResultPush() {
         preserveResultsSessionBeforeDetailPush()
         cancelStackSearchRestore()
-        dismissSearch()
+        // Cancelling search here leaves the Search tab when activation is tied to tab selection.
+        if GlobalSearchTabActivationPresentation.cancelsSearchInterfaceOnResultPush {
+            dismissSearch()
+        }
         SoftwareKeyboardDismissal.dismissActiveKeyboardIfNeeded()
     }
 
@@ -2156,42 +2150,6 @@ private extension View {
             .navigationBarBackButtonHidden(true)
             .hidesBottomTabBarWhenPushed()
     }
-
-    /// System search field for **`Tab(role: .search)`**. Stays attached; do not bind **`isPresented`** or minimize into the hidden navigation bar.
-    @ViewBuilder
-    func globalSearchStackSearchable(
-        isEnabled: Bool,
-        query: Binding<String>,
-        tokens: Binding<[GlobalSearchPresentation.ContextToken]>,
-        prompt: String
-    ) -> some View {
-        if isEnabled {
-            searchable(
-                text: query,
-                tokens: tokens,
-                prompt: Text(prompt)
-            ) { token in
-                Label(token.title, systemImage: token.systemImage)
-            }
-            .modifier(GlobalSearchSystemSearchFieldModifier())
-        } else {
-            self
-        }
-    }
-}
-
-/// Search-role field stays in the tab bar. Minimizing it moves the control into the hidden navigation bar.
-private struct GlobalSearchSystemSearchFieldModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        if GlobalSearchPushedDestinationPresentation.minimizesSearchIntoToolbar {
-            content.searchToolbarBehavior(.minimize)
-        } else {
-            content
-        }
-    }
-}
-
-private extension View {
 
     /// Interactive pop on the stack while a detail is pushed (root must omit UIKit anchors for morph).
     @ViewBuilder
