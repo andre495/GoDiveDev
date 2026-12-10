@@ -35,6 +35,8 @@ struct TripDetailContentPager: View {
 
     @State private var selectedPage: TripDetailContentPage
     @State private var activitiesScope = TripActivitiesFeedScope.defaultScope
+    @State private var marineLifeScope = TripMarineLifeFeedScope.defaultScope
+    @State private var mediaScope = TripMediaFeedScope.defaultScope
 
     private var pages: [TripDetailContentPage] {
         TripDetailContentPagerPresentation.pages(hasStarted: hasStarted)
@@ -134,7 +136,54 @@ struct TripDetailContentPager: View {
             title: TripDetailContentPagerPresentation.pageSubtitle(for: page),
             accessibilityIdentifier:
                 TripDetailContentPagerPresentation.pageSubtitleAccessibilityIdentifier(for: page)
-        )
+        ) {
+            if let total = pageTotal(for: page) {
+                Text(verbatim: String(total))
+                    .font(.title3.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(AppTheme.Colors.accent)
+                    .lineLimit(1)
+                    .accessibilityLabel(
+                        TripDetailContentPagerPresentation.pageTotalAccessibilityLabel(
+                            for: page,
+                            count: total
+                        )
+                    )
+                    .accessibilityIdentifier(
+                        TripDetailContentPagerPresentation.pageTotalAccessibilityIdentifier(for: page)
+                    )
+            }
+        }
+    }
+
+    private func pageTotal(for page: TripDetailContentPage) -> Int? {
+        guard TripDetailContentPagerPresentation.showsPageTotal(for: page) else { return nil }
+        switch page {
+        case .tripActivities:
+            return TripActivitySharePresentation.visibleActivityCount(
+                scope: activitiesScope,
+                isSharedTrip: isSharedTrip,
+                ownDiveCount: linkedDiveRows.count,
+                ownSnorkelCount: ownSnorkelRows.count,
+                buddyActivityCount: buddyActivityRows.count
+            )
+        case .marineLife:
+            return TripDetailMarineLifePresentation.uniqueSpeciesCount(
+                own: marineLifeItems,
+                scope: marineLifeScope,
+                isSharedTrip: isSharedTrip,
+                buddySightings: TripDetailMarineLifePresentation.buddySightings(from: buddyActivityRows)
+            )
+        case .media:
+            return TripActivitySharePresentation.visibleMediaCount(
+                scope: mediaScope,
+                isSharedTrip: isSharedTrip,
+                ownMediaCount: mediaItems.count,
+                buddyRows: buddyActivityRows
+            )
+        case .plannedSites, .buddies, .stats:
+            return nil
+        }
     }
 
     @ViewBuilder
@@ -178,6 +227,7 @@ struct TripDetailContentPager: View {
                 isLoadingBuddyLife: isLoadingBuddyActivities,
                 ownerDisplayName: ownerDisplayName,
                 ownerProfilePhoto: ownerProfilePhoto,
+                scopeBinding: $marineLifeScope,
                 onOpenDive: onOpenDive
             )
         case .tripActivities:
@@ -212,7 +262,8 @@ struct TripDetailContentPager: View {
                 isLoadingBuddyMedia: isLoadingBuddyActivities,
                 ownerDisplayName: ownerDisplayName,
                 ownerProfilePhoto: ownerProfilePhoto,
-                onOpenBuddySharedActivity: onOpenBuddySharedActivity
+                onOpenBuddySharedActivity: onOpenBuddySharedActivity,
+                mediaScopeBinding: $mediaScope
             )
         }
     }

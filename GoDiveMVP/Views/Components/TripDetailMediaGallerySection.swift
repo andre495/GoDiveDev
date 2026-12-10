@@ -19,10 +19,15 @@ struct TripDetailMediaGallerySection: View {
     var ownerDisplayName: String = TripActivitySharePresentation.ownMediaSharerFallbackName
     var ownerProfilePhoto: Data? = nil
     var onOpenBuddySharedActivity: (LogbookBuddyFeedPresentation.Row) -> Void = { _ in }
+    var mediaScopeBinding: Binding<TripMediaFeedScope>? = nil
 
     @State private var internalSelectedMediaID: UUID?
-    @State private var mediaScope = TripMediaFeedScope.defaultScope
+    @State private var storedMediaScope = TripMediaFeedScope.defaultScope
     @State private var allMediaOwnSelection: LinkedMediaGridFullscreenSelection?
+
+    private var mediaScope: TripMediaFeedScope {
+        mediaScopeBinding?.wrappedValue ?? storedMediaScope
+    }
 
     private var activeSelectedMediaID: Binding<UUID?> {
         selectedMediaID ?? $internalSelectedMediaID
@@ -53,7 +58,7 @@ struct TripDetailMediaGallerySection: View {
                     selectedID: mediaScope.rawValue,
                     onSelect: { id in
                         if let next = TripMediaFeedScope(rawValue: id) {
-                            mediaScope = next
+                            setMediaScope(next)
                         }
                     }
                 )
@@ -120,6 +125,14 @@ struct TripDetailMediaGallerySection: View {
                     onOpenBuddySharedActivity(row)
                 }
             )
+        }
+    }
+
+    private func setMediaScope(_ next: TripMediaFeedScope) {
+        if let mediaScopeBinding {
+            mediaScopeBinding.wrappedValue = next
+        } else {
+            storedMediaScope = next
         }
     }
 

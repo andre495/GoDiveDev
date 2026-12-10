@@ -200,6 +200,41 @@ enum TripDetailMarineLifePresentation: Sendable {
             }
     }
 
+    nonisolated static func buddySightings(
+        from rows: [LogbookBuddyFeedPresentation.Row]
+    ) -> [BuddyMarineLifeSighting] {
+        rows.flatMap { row in
+            row.dive.sightings.map {
+                BuddyMarineLifeSighting(
+                    catalogUUID: $0.catalogUUID,
+                    commonName: $0.commonName,
+                    sharerID: row.friendUID,
+                    sharerDisplayName: row.friendDisplayName,
+                    sharerPhotoURL: row.friendPhotoURL
+                )
+            }
+        }
+    }
+
+    /// Unique species beside the Marine Life title. Me is species you tagged; All merges buddy species.
+    nonisolated static func uniqueSpeciesCount(
+        own: [TripDetailMarineLifeCarouselItem],
+        scope: TripMarineLifeFeedScope,
+        isSharedTrip: Bool,
+        buddySightings: [BuddyMarineLifeSighting]
+    ) -> Int {
+        guard isSharedTrip, scope == .all else { return own.count }
+        var keys = Set(own.map(\.marineLifeUUID))
+        for sighting in buddySightings {
+            let name = sighting.commonName.trimmingCharacters(in: .whitespacesAndNewlines)
+            let uuid = sighting.catalogUUID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let key = uuid.isEmpty ? "name:\(name.lowercased())" : uuid
+            guard key != "name:" else { continue }
+            keys.insert(key)
+        }
+        return keys.count
+    }
+
     struct BuddyMarineLifeSighting: Sendable, Equatable {
         var catalogUUID: String?
         var commonName: String

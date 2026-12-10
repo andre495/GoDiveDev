@@ -930,6 +930,49 @@ struct TripPlannerTests {
             )
         }
 
+        @Test func tripDetailContentPager_pageTotalsSitOnActivitiesMarineLifeAndMedia() {
+            #expect(TripDetailContentPagerPresentation.showsPageTotal(for: .tripActivities))
+            #expect(TripDetailContentPagerPresentation.showsPageTotal(for: .marineLife))
+            #expect(TripDetailContentPagerPresentation.showsPageTotal(for: .media))
+            #expect(!TripDetailContentPagerPresentation.showsPageTotal(for: .stats))
+            #expect(!TripDetailContentPagerPresentation.showsPageTotal(for: .buddies))
+            #expect(!TripDetailContentPagerPresentation.showsPageTotal(for: .plannedSites))
+            #expect(
+                TripDetailContentPagerPresentation.pageTotalAccessibilityIdentifier(for: .tripActivities)
+                    == "TripDetail.TripActivities.Total"
+            )
+            #expect(
+                TripDetailContentPagerPresentation.pageTotalAccessibilityIdentifier(for: .marineLife)
+                    == "TripDetail.MarineLife.Total"
+            )
+            #expect(
+                TripDetailContentPagerPresentation.pageTotalAccessibilityIdentifier(for: .media)
+                    == "TripDetail.Media.Total"
+            )
+            #expect(
+                TripDetailContentPagerPresentation.pageTotalAccessibilityLabel(for: .tripActivities, count: 1)
+                    == "1 activity"
+            )
+            #expect(
+                TripDetailContentPagerPresentation.pageTotalAccessibilityLabel(for: .tripActivities, count: 4)
+                    == "4 activities"
+            )
+            #expect(
+                TripDetailContentPagerPresentation.pageTotalAccessibilityLabel(for: .marineLife, count: 1)
+                    == "1 species"
+            )
+            #expect(
+                TripDetailContentPagerPresentation.pageTotalAccessibilityLabel(for: .marineLife, count: 3)
+                    == "3 species"
+            )
+            #expect(
+                TripDetailContentPagerPresentation.pageTotalAccessibilityLabel(for: .media, count: 1) == "1 item"
+            )
+            #expect(
+                TripDetailContentPagerPresentation.pageTotalAccessibilityLabel(for: .media, count: 2) == "2 items"
+            )
+        }
+
         @Test @MainActor func tripDetailContentPager_plannedTripPages() {
             #expect(TripDetailContentPagerPresentation.pageCount(hasStarted: false) == 2)
             #expect(
@@ -1887,6 +1930,52 @@ struct TripPlannerTests {
             #expect(combined.first { $0.marineLifeUUID == "fish-a" }?.sharers.map(\.id) == ["viewer"])
             #expect(combined.first { $0.marineLifeUUID == "fish-b" }?.sharers.map(\.id) == ["viewer", "alex"])
             #expect(combined.first { $0.marineLifeUUID == "fish-c" }?.sharers.map(\.id) == ["sam"])
+        }
+
+        @Test func tripDetailMarineLifePresentation_uniqueSpeciesCountFollowsMeAndAll() {
+            let own = TripDetailMarineLifePresentation.carouselItems(
+                from: [
+                    DiveTripMarineLifeSummary(marineLifeUUID: "fish-a", commonName: "Queen Angelfish", sightingCount: 2),
+                    DiveTripMarineLifeSummary(marineLifeUUID: "fish-b", commonName: "French Angelfish", sightingCount: 1),
+                ],
+                catalogByUUID: [:]
+            )
+            let buddySightings: [TripDetailMarineLifePresentation.BuddyMarineLifeSighting] = [
+                .init(catalogUUID: "fish-b", commonName: "French Angelfish"),
+                .init(catalogUUID: "fish-c", commonName: "Nassau Grouper"),
+                .init(catalogUUID: nil, commonName: "Reef Shark"),
+                .init(catalogUUID: "  ", commonName: "   "),
+            ]
+            #expect(
+                TripDetailMarineLifePresentation.uniqueSpeciesCount(
+                    own: own,
+                    scope: .me,
+                    isSharedTrip: true,
+                    buddySightings: buddySightings
+                ) == 2
+            )
+            #expect(
+                TripDetailMarineLifePresentation.uniqueSpeciesCount(
+                    own: own,
+                    scope: .all,
+                    isSharedTrip: false,
+                    buddySightings: buddySightings
+                ) == 2
+            )
+            let allCount = TripDetailMarineLifePresentation.uniqueSpeciesCount(
+                own: own,
+                scope: .all,
+                isSharedTrip: true,
+                buddySightings: buddySightings
+            )
+            #expect(allCount == 4)
+            #expect(
+                TripDetailMarineLifePresentation.combinedCarouselItems(
+                    own: own,
+                    buddySightings: buddySightings,
+                    catalogByUUID: [:]
+                ).count == allCount
+            )
         }
 
         @Test func tripDetailMarineLifePresentation_sightingCountLabel_formatsCounts() {

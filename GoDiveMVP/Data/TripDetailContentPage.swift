@@ -94,6 +94,46 @@ enum TripDetailContentPagerPresentation: Sendable {
         }
     }
 
+    /// Trip Activities, Marine Life, and Media show a right-aligned total beside the title.
+    nonisolated static func showsPageTotal(for page: TripDetailContentPage) -> Bool {
+        switch page {
+        case .tripActivities, .marineLife, .media:
+            true
+        case .plannedSites, .buddies, .stats:
+            false
+        }
+    }
+
+    nonisolated static func pageTotalAccessibilityIdentifier(for page: TripDetailContentPage) -> String {
+        switch page {
+        case .tripActivities:
+            "TripDetail.TripActivities.Total"
+        case .marineLife:
+            "TripDetail.MarineLife.Total"
+        case .media:
+            "TripDetail.Media.Total"
+        case .plannedSites, .buddies, .stats:
+            ""
+        }
+    }
+
+    /// VoiceOver label for the title total. Species stays the same in singular and plural.
+    nonisolated static func pageTotalAccessibilityLabel(
+        for page: TripDetailContentPage,
+        count: Int
+    ) -> String {
+        switch page {
+        case .tripActivities:
+            count == 1 ? "1 activity" : "\(count) activities"
+        case .marineLife:
+            count == 1 ? "1 species" : "\(count) species"
+        case .media:
+            count == 1 ? "1 item" : "\(count) items"
+        case .plannedSites, .buddies, .stats:
+            "\(count)"
+        }
+    }
+
     nonisolated static func pageSubtitleAccessibilityIdentifier(for page: TripDetailContentPage) -> String {
         switch page {
         case .plannedSites:

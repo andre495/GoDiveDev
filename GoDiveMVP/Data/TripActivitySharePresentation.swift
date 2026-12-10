@@ -238,6 +238,34 @@ enum TripActivitySharePresentation: Sendable {
         }
         return items
     }
+
+    /// Activities beside the Trip Activities title. Me is your dives and snorkels; All adds buddy activities.
+    nonisolated static func visibleActivityCount(
+        scope: TripActivitiesFeedScope,
+        isSharedTrip: Bool,
+        ownDiveCount: Int,
+        ownSnorkelCount: Int,
+        buddyActivityCount: Int
+    ) -> Int {
+        let own = max(ownDiveCount, 0) + max(ownSnorkelCount, 0)
+        guard isSharedTrip, scope == .all else { return own }
+        return own + max(buddyActivityCount, 0)
+    }
+
+    /// Media items beside the Media title. Me is your photos and videos; All adds buddy media.
+    nonisolated static func visibleMediaCount(
+        scope: TripMediaFeedScope,
+        isSharedTrip: Bool,
+        ownMediaCount: Int,
+        buddyRows: [LogbookBuddyFeedPresentation.Row]
+    ) -> Int {
+        let own = max(ownMediaCount, 0)
+        guard isSharedTrip, scope == .allMedia else { return own }
+        let buddy = buddyRows.reduce(0) { partial, row in
+            partial + FriendSharedMediaPresentation.displayItems(for: row.dive).count
+        }
+        return own + buddy
+    }
 }
 
 enum TripActivitiesFeedScope: String, CaseIterable, Identifiable, Sendable {

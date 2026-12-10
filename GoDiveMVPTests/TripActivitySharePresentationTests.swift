@@ -194,5 +194,59 @@ struct TripActivitySharePresentationTests {
         #expect(items[1].sharerPhotoURL == "https://example.com/a.jpg")
         #expect(items[1].buddyActivityID == "dive-1")
         #expect(items[1].id == "buddy-dive-1-photo-9")
+        #expect(
+            TripActivitySharePresentation.visibleMediaCount(
+                scope: .myMedia,
+                isSharedTrip: true,
+                ownMediaCount: 1,
+                buddyRows: [row]
+            ) == 1
+        )
+        #expect(
+            TripActivitySharePresentation.visibleMediaCount(
+                scope: .allMedia,
+                isSharedTrip: true,
+                ownMediaCount: 1,
+                buddyRows: [row]
+            ) == items.count
+        )
+        #expect(
+            TripActivitySharePresentation.visibleMediaCount(
+                scope: .allMedia,
+                isSharedTrip: false,
+                ownMediaCount: 1,
+                buddyRows: [row]
+            ) == 1
+        )
+    }
+
+    @Test func visibleActivityCountFollowsMeAndAll() {
+        #expect(
+            TripActivitySharePresentation.visibleActivityCount(
+                scope: .me,
+                isSharedTrip: true,
+                ownDiveCount: 2,
+                ownSnorkelCount: 1,
+                buddyActivityCount: 4
+            ) == 3
+        )
+        #expect(
+            TripActivitySharePresentation.visibleActivityCount(
+                scope: .all,
+                isSharedTrip: true,
+                ownDiveCount: 2,
+                ownSnorkelCount: 1,
+                buddyActivityCount: 4
+            ) == 7
+        )
+        #expect(
+            TripActivitySharePresentation.visibleActivityCount(
+                scope: .all,
+                isSharedTrip: false,
+                ownDiveCount: 2,
+                ownSnorkelCount: 1,
+                buddyActivityCount: 4
+            ) == 3
+        )
     }
 }

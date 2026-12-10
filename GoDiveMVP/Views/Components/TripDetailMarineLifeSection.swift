@@ -11,9 +11,14 @@ struct TripDetailMarineLifeSection: View {
     var isLoadingBuddyLife: Bool = false
     var ownerDisplayName: String = TripActivitySharePresentation.ownMediaSharerFallbackName
     var ownerProfilePhoto: Data? = nil
+    var scopeBinding: Binding<TripMarineLifeFeedScope>? = nil
     var onOpenDive: (UUID) -> Void
 
-    @State private var scope = TripMarineLifeFeedScope.defaultScope
+    @State private var storedScope = TripMarineLifeFeedScope.defaultScope
+
+    private var scope: TripMarineLifeFeedScope {
+        scopeBinding?.wrappedValue ?? storedScope
+    }
 
     private let columns = [
         GridItem(.flexible(), spacing: AppTheme.Spacing.md),
@@ -25,17 +30,7 @@ struct TripDetailMarineLifeSection: View {
         let catalogByUUID = Dictionary(
             uniqueKeysWithValues: marineLifeCatalog.map { ($0.uuid, $0.fieldGuideCatalogSnapshot) }
         )
-        let sightings = buddyActivityRows.flatMap { row in
-            row.dive.sightings.map {
-                TripDetailMarineLifePresentation.BuddyMarineLifeSighting(
-                    catalogUUID: $0.catalogUUID,
-                    commonName: $0.commonName,
-                    sharerID: row.friendUID,
-                    sharerDisplayName: row.friendDisplayName,
-                    sharerPhotoURL: row.friendPhotoURL
-                )
-            }
-        }
+        let sightings = TripDetailMarineLifePresentation.buddySightings(from: buddyActivityRows)
         return TripDetailMarineLifePresentation.combinedCarouselItems(
             own: items,
             buddySightings: sightings,
@@ -61,7 +56,7 @@ struct TripDetailMarineLifeSection: View {
                     selectedID: scope.rawValue,
                     onSelect: { id in
                         if let next = TripMarineLifeFeedScope(rawValue: id) {
-                            scope = next
+                            setScope(next)
                         }
                     }
                 )
@@ -113,6 +108,14 @@ struct TripDetailMarineLifeSection: View {
             }
         }
         .accessibilityIdentifier("TripDetail.MarineLife.Grid")
+    }
+
+    private func setScope(_ next: TripMarineLifeFeedScope) {
+        if let scopeBinding {
+            scopeBinding.wrappedValue = next
+        } else {
+            storedScope = next
+        }
     }
 
     private var viewerBadge: TripActivitySharePresentation.TripAllSharerBadge {
