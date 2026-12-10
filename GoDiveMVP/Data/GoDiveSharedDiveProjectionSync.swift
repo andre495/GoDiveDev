@@ -198,6 +198,7 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
             from: snapshot,
             options: shareOptions
         )
+        applyEmptySightingsDelete(to: &fields, hasSightings: !snapshot.sightings.isEmpty)
         applyOptOutFieldDeletes(to: &fields, options: shareOptions)
 
         let projectionRef = Firestore.firestore()
@@ -302,6 +303,7 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
             from: snapshot,
             options: shareOptions
         )
+        applyEmptySightingsDelete(to: &fields, hasSightings: !snapshot.sightings.isEmpty)
         applyOptOutFieldDeletes(to: &fields, options: shareOptions)
 
         let projectionRef = Firestore.firestore()
@@ -576,6 +578,7 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
             from: snapshot,
             options: options
         )
+        applyEmptySightingsDelete(to: &fields, hasSightings: !snapshot.sightings.isEmpty)
         applyOptOutFieldDeletes(to: &fields, options: options)
         ActivityGroupOptOutStore.applyFirestoreFlag(to: &fields, activityID: dive.id.uuidString)
         return fields
@@ -610,6 +613,7 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
             from: snapshot,
             options: options
         )
+        applyEmptySightingsDelete(to: &fields, hasSightings: !snapshot.sightings.isEmpty)
         applyOptOutFieldDeletes(to: &fields, options: options)
         ActivityGroupOptOutStore.applyFirestoreFlag(to: &fields, activityID: snorkel.id.uuidString)
         return fields
@@ -879,6 +883,16 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
             region.isEmpty ? nil : region,
             country.isEmpty ? nil : country
         )
+    }
+
+    /// Merge writes omit an empty `sightings` array, which would leave removed species on the shared doc.
+    nonisolated static func applyEmptySightingsDelete(
+        to fields: inout [String: Any],
+        hasSightings: Bool
+    ) {
+        if !hasSightings {
+            fields["sightings"] = FieldValue.delete()
+        }
     }
 
     nonisolated static func applyOptOutFieldDeletes(

@@ -77,9 +77,10 @@ enum GoDiveSharedDiveProjectionMapping: Sendable {
         commonNameByUUID: [String: String],
         scientificNameByUUID: [String: String] = [:]
     ) -> [SightingSnapshot] {
-        marineLifeUUIDs.compactMap { rawID in
+        var seen = Set<String>()
+        return marineLifeUUIDs.compactMap { rawID in
             let catalogID = rawID.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !catalogID.isEmpty else { return nil }
+            guard !catalogID.isEmpty, seen.insert(catalogID).inserted else { return nil }
             let common = resolvedSightingCommonName(
                 storedCommonName: catalogID,
                 catalogUUID: catalogID,

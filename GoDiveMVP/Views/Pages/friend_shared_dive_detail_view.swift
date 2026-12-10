@@ -379,7 +379,6 @@ struct FriendSharedDiveDetailView: View {
                                         didConsumeOpenCommentsOnAppear = true
                                     },
                                     onOpenFriendProfile: onOpenFriendProfile,
-                                    showsTaggedYou: showsTaggedYou,
                                     overviewSheetDetent: $overviewSheetDetent
                                 )
                             case .tank:
@@ -388,7 +387,6 @@ struct FriendSharedDiveDetailView: View {
                                     friendName: friendName,
                                     friendPhotoURL: friendPhotoURL,
                                     onOpenFriendProfile: onOpenFriendProfile,
-                                    showsTaggedYou: showsTaggedYou,
                                     overviewSheetDetent: $overviewSheetDetent
                                 )
                             case .camera:
@@ -878,7 +876,6 @@ struct FriendSharedDiveDetailView: View {
                                         didConsumeOpenCommentsOnAppear = true
                                     },
                                     onOpenFriendProfile: onOpenFriendProfile,
-                                    showsTaggedYou: showsTaggedYou,
                                     overviewSheetDetent: $overviewSheetDetent
                                 )
                             case .heartRate:

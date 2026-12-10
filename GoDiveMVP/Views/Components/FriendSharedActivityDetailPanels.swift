@@ -37,7 +37,6 @@ struct FriendSharedActivityMapPanelContent: View {
     var opensCommentsOnAppear: Bool = false
     var onOpenCommentsOnAppearConsumed: (() -> Void)? = nil
     var onOpenFriendProfile: (() -> Void)? = nil
-    let showsTaggedYou: Bool
     @Binding var overviewSheetDetent: DiveActivityOverviewDetent
 
     @Query private var ownedBuddies: [DiveBuddy]
@@ -64,7 +63,6 @@ struct FriendSharedActivityMapPanelContent: View {
         opensCommentsOnAppear: Bool = false,
         onOpenCommentsOnAppearConsumed: (() -> Void)? = nil,
         onOpenFriendProfile: (() -> Void)? = nil,
-        showsTaggedYou: Bool,
         overviewSheetDetent: Binding<DiveActivityOverviewDetent>,
         ownerProfileID: UUID? = AppLaunchSessionRestorePresentation.loadPersistedProfileID()
     ) {
@@ -75,7 +73,6 @@ struct FriendSharedActivityMapPanelContent: View {
         self.opensCommentsOnAppear = opensCommentsOnAppear
         self.onOpenCommentsOnAppearConsumed = onOpenCommentsOnAppearConsumed
         self.onOpenFriendProfile = onOpenFriendProfile
-        self.showsTaggedYou = showsTaggedYou
         _overviewSheetDetent = overviewSheetDetent
 
         let filterOwnerID = ownerProfileID ?? UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
@@ -120,7 +117,7 @@ struct FriendSharedActivityMapPanelContent: View {
                     FriendSharedActivityReadOnlySectionsView(
                         dive: dive,
                         friendName: friendName,
-                        showsTaggedYou: showsTaggedYou,
+                        showsTaggedYou: FriendSharedActivityDetailPresentation.mapShowsTaggedYouBanner,
                         showsSharedBySection: false,
                         showsBuddyAvatars: true,
                         localRosterBuddies: ownedBuddies,
@@ -218,7 +215,6 @@ struct FriendSharedActivityTankPanelContent: View {
     let friendName: String
     var friendPhotoURL: String? = nil
     var onOpenFriendProfile: (() -> Void)? = nil
-    let showsTaggedYou: Bool
     @Binding var overviewSheetDetent: DiveActivityOverviewDetent
 
     @Environment(\.diveDisplayUnitSystem) private var diveDisplayUnitSystem
@@ -239,9 +235,11 @@ struct FriendSharedActivityTankPanelContent: View {
             FriendSharedActivityReadOnlySectionsView(
                 dive: dive,
                 friendName: friendName,
-                showsTaggedYou: showsTaggedYou,
+                showsTaggedYou: FriendSharedActivityDetailPresentation.tankShowsTaggedYouBanner,
                 showsNotesSection: false,
+                showsSharedBySection: FriendSharedActivityDetailPresentation.tankShowsSharedBySection,
                 showsBuddiesSection: false,
+                showsMarineLifeSection: FriendSharedActivityDetailPresentation.tankShowsMarineLifeSection,
                 onOpenFriendProfile: onOpenFriendProfile
             )
         }
@@ -364,13 +362,16 @@ struct FriendSharedActivityReadOnlySectionsView: View {
     var showsTagsSection: Bool = true
     var showsSharedBySection: Bool = true
     var showsBuddiesSection: Bool = true
+    var showsMarineLifeSection: Bool = true
     var showsBuddyAvatars: Bool = false
     var localRosterBuddies: [DiveBuddy] = []
     var avatarLookup: BuddyFeedAvatarLookup = .empty
     var onOpenFriendProfile: (() -> Void)? = nil
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(AccountSession.self) private var accountSession
     @State private var commonNameByUUID: [String: String] = [:]
+    @State private var catalogByUUID: [String: MarineLife] = [:]
 
     private var displayDive: GoDiveSharedDiveProjectionMapping.FriendVisibleDive {
         GoDiveSharedDiveProjectionMapping.withResolvedSightingNames(
@@ -406,11 +407,30 @@ struct FriendSharedActivityReadOnlySectionsView: View {
             if showsBuddiesSection {
                 buddiesSection
             }
-            marineLifeSection
+            if showsMarineLifeSection {
+                marineLifeSection
+            }
             equipmentSection
         }
         .task(id: dive.id) {
             commonNameByUUID = MarineLifeSpeciesResolver.commonNameByUUID(modelContext: modelContext)
+            let catalog = await MarineLifeCatalogLoader.loadSortedCatalog(modelContext: modelContext)
+            guard !Task.isCancelled else { return }
+            catalogByUUID = Dictionary(uniqueKeysWithValues: catalog.map { ($0.uuid, $0) })
+        }
+    }
+
+    private var marineLifeCatalogMatches: [String: FriendSharedActivityDetailPresentation.MarineLifeCatalogMatch] {
+        catalogByUUID.mapValues { species in
+            FriendSharedActivityDetailPresentation.MarineLifeCatalogMatch(
+                uuid: species.uuid,
+                commonName: species.commonName,
+                featureModelResourceName: species.featureModelResourceName,
+                featureImageResourceName: species.featureImageResourceName,
+                featureImageURL: species.featureImageURL,
+                minSizeMeters: species.minSizeMeters,
+                maxSizeMeters: species.maxSizeMeters
+            )
         }
     }
 
@@ -507,17 +527,48 @@ struct FriendSharedActivityReadOnlySectionsView: View {
 
     @ViewBuilder
     private var marineLifeSection: some View {
-        let sightings = displayDive.sightings
-        if !sightings.isEmpty {
-            sectionCard(title: "Marine life") {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(Array(sightings.enumerated()), id: \.offset) { _, sighting in
-                        Text(sighting.commonName)
-                            .foregroundStyle(AppTheme.Colors.textPrimary)
+        let chips = FriendSharedActivityDetailPresentation.mapMarineLifeChips(
+            from: displayDive,
+            catalogByUUID: marineLifeCatalogMatches
+        )
+        if !chips.isEmpty {
+            sectionCard(title: DiveActivityMarineLifeOverviewPresentation.sectionTitle) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: AppTheme.Spacing.md) {
+                        ForEach(chips) { chip in
+                            marineLifeAvatar(for: chip)
+                        }
                     }
+                    .padding(.vertical, 2)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .horizontalChipRowTrailingScrollFade()
             }
+            .accessibilityIdentifier("FriendSharedDiveDetail.MarineLife")
+        }
+    }
+
+    @ViewBuilder
+    private func marineLifeAvatar(
+        for chip: DiveActivityMarineLifeOverviewPresentation.SpeciesChip
+    ) -> some View {
+        let chipView = DiveActivityMarineLifeAvatarChip(chip: chip)
+            .accessibilityIdentifier("FriendSharedDiveDetail.MarineLife.\(chip.marineLifeUUID)")
+        if let species = catalogByUUID[chip.marineLifeUUID] {
+            NavigationLink {
+                FieldGuideMarineLifeDetailView(
+                    species: species,
+                    ownerProfileID: accountSession.currentProfile?.id,
+                    onOpenDive: { _ in }
+                )
+                .hidesBottomTabBarWhenPushed()
+            } label: {
+                chipView
+            }
+            .buttonStyle(.plain)
+            .navigationLinkIndicatorVisibility(.hidden)
+            .accessibilityHint("Opens Field Guide")
+        } else {
+            chipView
         }
     }
 

@@ -117,6 +117,9 @@ struct GoDiveSharedProjectionTests {
             #expect(parsed.mediaItems.count == 1)
             #expect(parsed.mediaItems[0].thumbnailURL == "https://example.com/p.jpg")
             #expect(parsed.mediaPreviews.count == 1)
+            #expect(parsed.sightings.count == 1)
+            #expect(parsed.sightings[0].commonName == "Turtle")
+            #expect(parsed.sightings[0].catalogUUID == "t1")
             #expect(
                 GoDiveSharedDiveProjectionMapping.wasCurrentUserTagged(
                     dive: parsed,
@@ -243,6 +246,26 @@ struct GoDiveSharedProjectionTests {
             #expect(fields["featuredMediaId"] is FieldValue)
             #expect(fields["mediaPreviews"] is FieldValue)
             #expect(fields["featuredMediaPhotoId"] is FieldValue)
+        }
+
+        @Test func sharedDiveProjection_applyEmptySightingsDelete_clearsRemovedSpecies() {
+            var cleared: [String: Any] = [
+                "sightings": [["commonName": "Turtle"]],
+            ]
+            GoDiveSharedDiveProjectionSync.applyEmptySightingsDelete(
+                to: &cleared,
+                hasSightings: false
+            )
+            #expect(cleared["sightings"] is FieldValue)
+
+            var kept: [String: Any] = [
+                "sightings": [["commonName": "Turtle"]],
+            ]
+            GoDiveSharedDiveProjectionSync.applyEmptySightingsDelete(
+                to: &kept,
+                hasSightings: true
+            )
+            #expect((kept["sightings"] as? [[String: String]])?.first?["commonName"] == "Turtle")
         }
 
         @Test func sharedDiveProjection_decodedDepthChartSeries_includesPressureBaseline() throws {
@@ -2051,6 +2074,76 @@ struct GoDiveSharedProjectionTests {
                 )
                 #expect(stats.topSpecies?.commonName == "Caribbean Reef Shark")
             }
+
+        @Test func friendSharedMap_hidesTagBannersAndShowsUniqueMarineLifeChips() {
+            #expect(FriendSharedActivityDetailPresentation.mapShowsTaggedYouBanner == false)
+            #expect(FriendSharedActivityDetailPresentation.tankShowsSharedBySection == false)
+            #expect(FriendSharedActivityDetailPresentation.tankShowsTaggedYouBanner == false)
+            #expect(FriendSharedActivityDetailPresentation.tankShowsMarineLifeSection == false)
+
+            let duplicates = GoDiveSharedDiveProjectionMapping.sightingSnapshotsForShare(
+                marineLifeUUIDs: [
+                    "marine-life-green-turtle",
+                    "marine-life-green-turtle",
+                    " ",
+                    "marine-life-french-angelfish",
+                ],
+                commonNameByUUID: [
+                    "marine-life-green-turtle": "Green Turtle",
+                    "marine-life-french-angelfish": "French Angelfish",
+                ]
+            )
+            #expect(duplicates.map(\.catalogUUID) == [
+                "marine-life-green-turtle",
+                "marine-life-french-angelfish",
+            ])
+
+            let dive = GoDiveSharedDiveProjectionMapping.FriendVisibleDive(
+                id: "species",
+                startTime: Date(),
+                durationMinutes: 40,
+                maxDepthMeters: 18,
+                averageDepthMeters: nil,
+                diveNumber: 1,
+                siteName: "Reef",
+                locationName: nil,
+                entryLatitude: nil,
+                entryLongitude: nil,
+                notes: nil,
+                activityTagNames: [],
+                sightings: [
+                    .init(commonName: "Green Turtle", scientificName: nil, catalogUUID: "marine-life-green-turtle"),
+                    .init(commonName: "Green Turtle", scientificName: nil, catalogUUID: "marine-life-green-turtle"),
+                    .init(commonName: "Unknown Wrasse", scientificName: nil, catalogUUID: nil),
+                ],
+                taggedBuddies: [],
+                equipmentSummary: [],
+                mediaPreviews: [],
+                profileTrackBase64: nil,
+                gasType: nil,
+                oxygenMix: nil,
+                tankVolumeDescription: nil,
+                waterTempMinCelsius: nil,
+                bottomTimeSeconds: nil
+            )
+            let chips = FriendSharedActivityDetailPresentation.mapMarineLifeChips(
+                from: dive,
+                catalogByUUID: [
+                    "marine-life-green-turtle": .init(
+                        uuid: "marine-life-green-turtle",
+                        commonName: "Green Turtle",
+                        featureModelResourceName: "turtle",
+                        featureImageResourceName: "",
+                        featureImageURL: "",
+                        minSizeMeters: 0.8,
+                        maxSizeMeters: 1.2
+                    ),
+                ]
+            )
+            #expect(chips.map(\.commonName) == ["Green Turtle", "Unknown Wrasse"])
+            #expect(chips[0].avatarKind == .model3D(resourceName: "turtle"))
+            #expect(chips[1].avatarKind == .fishIcon)
+        }
             @Test func sharedDiveRepublish_doesNotWipeWhenSharingOnButFriendsUnavailable() {
                 #expect(
                     GoDiveSharedDiveProjectionSync.republishDecision(

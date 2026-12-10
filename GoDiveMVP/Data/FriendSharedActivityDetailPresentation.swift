@@ -16,6 +16,78 @@ enum FriendSharedActivityDetailPresentation: Sendable {
         .readOnlySections,
     ]
 
+    /// Map details omit the “you were tagged” banner. The header already names who shared the activity.
+    nonisolated static let mapShowsTaggedYouBanner = false
+
+    /// Tank details omit the sharer row, the tagged-you banner, and the species row (that lives on Map).
+    nonisolated static let tankShowsSharedBySection = false
+    nonisolated static let tankShowsTaggedYouBanner = false
+    nonisolated static let tankShowsMarineLifeSection = false
+
+    /// Catalog fields needed to draw a shared species the same way as the owner’s map tab.
+    struct MarineLifeCatalogMatch: Equatable, Sendable {
+        var uuid: String
+        var commonName: String
+        var featureModelResourceName: String
+        var featureImageResourceName: String
+        var featureImageURL: String
+        var minSizeMeters: Double
+        var maxSizeMeters: Double
+    }
+
+    /// Unique species for the shared Map tab. Catalog matches keep photos / models; unknown rows still show a name.
+    nonisolated static func mapMarineLifeChips(
+        from dive: GoDiveSharedDiveProjectionMapping.FriendVisibleDive,
+        catalogByUUID: [String: MarineLifeCatalogMatch] = [:]
+    ) -> [DiveActivityMarineLifeOverviewPresentation.SpeciesChip] {
+        let namesByUUID = catalogByUUID.mapValues(\.commonName)
+        var seen = Set<String>()
+        var chips: [DiveActivityMarineLifeOverviewPresentation.SpeciesChip] = []
+
+        for sighting in dive.sightings {
+            let catalogUUID = sighting.catalogUUID?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let resolvedName = GoDiveSharedDiveProjectionMapping.resolvedSightingCommonName(
+                storedCommonName: sighting.commonName,
+                catalogUUID: sighting.catalogUUID,
+                commonNameByUUID: namesByUUID
+            )
+            let key = catalogUUID.isEmpty ? resolvedName.lowercased() : catalogUUID
+            guard !key.isEmpty, seen.insert(key).inserted else { continue }
+
+            if !catalogUUID.isEmpty, let match = catalogByUUID[catalogUUID] {
+                let catalogName = match.commonName.trimmingCharacters(in: .whitespacesAndNewlines)
+                chips.append(
+                    DiveActivityMarineLifeOverviewPresentation.SpeciesChip(
+                        marineLifeUUID: match.uuid,
+                        commonName: catalogName.isEmpty ? resolvedName : catalogName,
+                        featureModelResourceName: match.featureModelResourceName,
+                        featureImageResourceName: match.featureImageResourceName,
+                        featureImageURL: match.featureImageURL,
+                        minSizeMeters: match.minSizeMeters,
+                        maxSizeMeters: match.maxSizeMeters
+                    )
+                )
+            } else {
+                chips.append(
+                    DiveActivityMarineLifeOverviewPresentation.SpeciesChip(
+                        marineLifeUUID: catalogUUID.isEmpty ? "friend-sighting-\(key)" : catalogUUID,
+                        commonName: resolvedName,
+                        featureModelResourceName: "",
+                        featureImageResourceName: "",
+                        featureImageURL: "",
+                        minSizeMeters: 0,
+                        maxSizeMeters: 0
+                    )
+                )
+            }
+        }
+
+        return chips.sorted {
+            $0.commonName.localizedCaseInsensitiveCompare($1.commonName) == .orderedAscending
+        }
+    }
+
     /// Friend edge for opening a profile from Buddy Feed / shared-activity chrome.
     nonisolated static func friendEdgeForProfileNavigation(
         friendUID: String?,
