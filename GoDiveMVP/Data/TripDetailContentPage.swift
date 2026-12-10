@@ -19,7 +19,7 @@ enum TripDetailContentPagerPresentation: Sendable {
     /// **`false`** before the trip start day — planned sites + buddies only.
     nonisolated static func pages(hasStarted: Bool) -> [TripDetailContentPage] {
         if hasStarted {
-            [.stats, .tripActivities, .marineLife, .buddies, .media]
+            [.stats, .tripActivities, .marineLife, .media, .buddies]
         } else {
             [.plannedSites, .buddies]
         }

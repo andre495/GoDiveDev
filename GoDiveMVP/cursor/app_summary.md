@@ -143,7 +143,7 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 | **Search** | Unified index: dives, snorkels, buddies, sites, species, trips, gear, certs, media grid |
 | **Profile** | Blue-sheet hero, stats + tagged photos pager, side menu (trips, certs, locker, buddies, settings) |
 | **Settings** | Units, tank default, renumber, auto-upload, sharing, notifications, crash reports, sign out / delete |
-| **Trips** | Planner list (upcoming / active / past); detail with map hero, stats, one Trip Activities page (Me / All; All is you plus buddies), marine life (Me / All on shared trips), buddies, media (Me / All on shared trips), and per-trip activity sharing (on until you opt out) |
+| **Trips** | Planner list (upcoming / active / past); detail with map hero, stats, Trip Activities, marine life, media, then buddies. Shared trips open Me / All on Me (book and people icons). Per-trip activity sharing stays on until you opt out. |
 | **Equipment / Certs** | Locker + service reminders; cert OCR from card photos |
 
 Fullscreen photo and video viewers (your log and a friend’s shared media) pinch-zoom while your fingers are down, including during playback, then snap back on release.

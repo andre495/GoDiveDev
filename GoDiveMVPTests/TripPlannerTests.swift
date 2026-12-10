@@ -816,7 +816,7 @@ struct TripPlannerTests {
             #expect(TripDetailContentPagerPresentation.pageCount(hasStarted: true) == 5)
             #expect(
                 TripDetailContentPagerPresentation.pages(hasStarted: true) == [
-                    .stats, .tripActivities, .marineLife, .buddies, .media,
+                    .stats, .tripActivities, .marineLife, .media, .buddies,
                 ]
             )
             #expect(TripDetailContentPagerPresentation.defaultPage(hasStarted: true) == .stats)

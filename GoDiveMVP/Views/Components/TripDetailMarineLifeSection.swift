@@ -11,7 +11,7 @@ struct TripDetailMarineLifeSection: View {
     var isLoadingBuddyLife: Bool = false
     var onOpenDive: (UUID) -> Void
 
-    @State private var scope: TripMarineLifeFeedScope = .all
+    @State private var scope = TripMarineLifeFeedScope.defaultScope
 
     private let columns = [
         GridItem(.flexible(), spacing: AppTheme.Spacing.md),

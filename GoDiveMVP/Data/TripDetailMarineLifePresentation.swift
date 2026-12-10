@@ -16,6 +16,9 @@ enum TripMarineLifeFeedScope: String, CaseIterable, Identifiable, Sendable {
     case me
     case all
 
+    /// Trip Me / All pages open on Me.
+    nonisolated static let defaultScope: Self = .me
+
     var id: String { rawValue }
 
     var segmentTitle: String {
@@ -27,8 +30,8 @@ enum TripMarineLifeFeedScope: String, CaseIterable, Identifiable, Sendable {
 
     var systemImage: String {
         switch self {
-        case .me: "leaf"
-        case .all: "leaf.fill"
+        case .me: "book.closed.fill"
+        case .all: "person.2.fill"
         }
     }
 

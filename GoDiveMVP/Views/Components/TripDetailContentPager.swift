@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Swipable trip detail pages — planned (sites + buddies) or active (stats → media).
+/// Swipable trip detail pages — planned (sites + buddies) or active (stats through buddies).
 struct TripDetailContentPager: View {
     let trip: DiveTrip
     let hasStarted: Bool
@@ -34,7 +34,7 @@ struct TripDetailContentPager: View {
     var ownerProfilePhoto: Data?
 
     @State private var selectedPage: TripDetailContentPage
-    @State private var activitiesScope: TripActivitiesFeedScope = .all
+    @State private var activitiesScope = TripActivitiesFeedScope.defaultScope
 
     private var pages: [TripDetailContentPage] {
         TripDetailContentPagerPresentation.pages(hasStarted: hasStarted)

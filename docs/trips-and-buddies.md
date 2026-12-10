@@ -64,10 +64,10 @@ Each trip opens a map-forward overview:
 === "After the trip starts"
 
     - Stats tiles  
-    - **Trip activities** — **Me** or **All** (default). **Me** is your linked dives and snorkels in the trip dates. **All** is those plus dives and snorkels buddies are sharing. When you and friends logged the same type within 10 minutes at the same site (a missing site can join one named site), those activities sit in one collapsed card: a line such as **You and Alex recorded a dive**, the earliest start, and the site. Expand the card for each person’s row; tap a row to open that activity. **Leave group** drops you off the card and keeps the activity in your log.  
-    - **Marine life** — on a shared trip, **Me** (species you tagged) or **All** (yours plus species buddies tagged). On a trip that was never shared, this is the species on your linked dives.  
-    - **Buddies** with dive counts  
-    - **Trip media** — on a shared trip, **Me** or **All** (yours plus buddies who are sharing, with their avatar on each item)  
+    - **Trip activities** — **Me** (default) or **All**. **Me** is your linked dives and snorkels in the trip dates. **All** is those plus dives and snorkels buddies are sharing. The toggle uses the same book and people icons as the activity log. When you and friends logged the same type within 10 minutes at the same site (a missing site can join one named site), those activities sit in one collapsed card: a line such as **You and Alex recorded a dive**, the earliest start, and the site. Expand the card for each person’s row; tap a row to open that activity. **Leave group** drops you off the card and keeps the activity in your log.  
+    - **Marine life** — on a shared trip, **Me** (default, species you tagged) or **All** (yours plus species buddies tagged). On a trip that was never shared, this is the species on your linked dives.  
+    - **Trip media** — on a shared trip, **Me** (default) or **All** (yours plus buddies who are sharing, with their avatar on each item)  
+    - **Buddies** with dive counts, after media  
 
 **Edit** opens trip settings for the person who created the trip. They can change the name, countries, dates, and buddies — same blue sheet as **New trip** (**Cancel** / **Done**; **Delete trip** at the bottom). On a shared trip, that same page includes **Share my activities** (on until you turn it off). While it is on, buddies on the trip can see your dives, snorkels, and media from these dates. Notes stay on your log. Someone who joined a shared trip, and did not create it, gets **Settings** instead of **Edit**, and only sees that toggle. A trip that was never shared does not show the toggle.
 

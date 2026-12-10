@@ -20,7 +20,7 @@ struct TripDetailMediaGallerySection: View {
     var onOpenBuddySharedActivity: (LogbookBuddyFeedPresentation.Row) -> Void = { _ in }
 
     @State private var internalSelectedMediaID: UUID?
-    @State private var mediaScope: TripMediaFeedScope = .myMedia
+    @State private var mediaScope = TripMediaFeedScope.defaultScope
     @State private var allMediaOwnSelection: LinkedMediaGridFullscreenSelection?
 
     private var activeSelectedMediaID: Binding<UUID?> {

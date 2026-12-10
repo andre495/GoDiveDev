@@ -225,6 +225,9 @@ enum TripActivitiesFeedScope: String, CaseIterable, Identifiable, Sendable {
     case me
     case all
 
+    /// Trip Me / All pages open on Me.
+    nonisolated static let defaultScope: Self = .me
+
     var id: String { rawValue }
 
     var segmentTitle: String {
@@ -237,7 +240,7 @@ enum TripActivitiesFeedScope: String, CaseIterable, Identifiable, Sendable {
     var systemImage: String {
         switch self {
         case .me: "book.closed.fill"
-        case .all: "list.bullet"
+        case .all: "person.2.fill"
         }
     }
 
@@ -247,6 +250,9 @@ enum TripActivitiesFeedScope: String, CaseIterable, Identifiable, Sendable {
 enum TripMediaFeedScope: String, CaseIterable, Identifiable, Sendable {
     case myMedia
     case allMedia
+
+    /// Trip Me / All pages open on Me.
+    nonisolated static let defaultScope: Self = .myMedia
 
     var id: String { rawValue }
 
@@ -259,8 +265,8 @@ enum TripMediaFeedScope: String, CaseIterable, Identifiable, Sendable {
 
     var systemImage: String {
         switch self {
-        case .myMedia: "photo"
-        case .allMedia: "photo.on.rectangle.angled"
+        case .myMedia: "book.closed.fill"
+        case .allMedia: "person.2.fill"
         }
     }
 

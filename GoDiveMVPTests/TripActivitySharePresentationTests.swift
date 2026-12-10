@@ -8,6 +8,15 @@ struct TripActivitySharePresentationTests {
         #expect(TripActivitiesFeedScope.allCases.map(\.segmentTitle) == ["Me", "All"])
         #expect(TripMediaFeedScope.allCases.map(\.segmentTitle) == ["Me", "All"])
         #expect(TripMarineLifeFeedScope.allCases.map(\.segmentTitle) == ["Me", "All"])
+        #expect(TripActivitiesFeedScope.me.systemImage == "book.closed.fill")
+        #expect(TripActivitiesFeedScope.all.systemImage == "person.2.fill")
+        #expect(TripMediaFeedScope.myMedia.systemImage == "book.closed.fill")
+        #expect(TripMediaFeedScope.allMedia.systemImage == "person.2.fill")
+        #expect(TripMarineLifeFeedScope.me.systemImage == "book.closed.fill")
+        #expect(TripMarineLifeFeedScope.all.systemImage == "person.2.fill")
+        #expect(TripActivitiesFeedScope.defaultScope == .me)
+        #expect(TripMediaFeedScope.defaultScope == .myMedia)
+        #expect(TripMarineLifeFeedScope.defaultScope == .me)
     }
 
     @Test func activityShareControlIsOnlyOnSharedTrips() {
