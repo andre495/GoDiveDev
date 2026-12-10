@@ -25,10 +25,16 @@ struct TripDetailContentPager: View {
     var initialSelectedMediaID: UUID?
     var onOpenDive: (UUID) -> Void
     var onOpenBuddySharedActivity: (LogbookBuddyFeedPresentation.Row) -> Void
+    var onOpenSnorkel: (UUID) -> Void
     var buddyActivityRows: [LogbookBuddyFeedPresentation.Row]
     var isLoadingBuddyActivities: Bool
+    var isSharedTrip: Bool
+    var ownSnorkelRows: [TripActivitySharePresentation.OwnSnorkelRow]
+    var ownerDisplayName: String
+    var ownerProfilePhoto: Data?
 
     @State private var selectedPage: TripDetailContentPage
+    @State private var activitiesScope: TripActivitiesFeedScope = .me
 
     private var pages: [TripDetailContentPage] {
         TripDetailContentPagerPresentation.pages(hasStarted: hasStarted)
@@ -58,8 +64,13 @@ struct TripDetailContentPager: View {
         initialSelectedMediaID: UUID? = nil,
         buddyActivityRows: [LogbookBuddyFeedPresentation.Row] = [],
         isLoadingBuddyActivities: Bool = false,
+        isSharedTrip: Bool = false,
+        ownSnorkelRows: [TripActivitySharePresentation.OwnSnorkelRow] = [],
+        ownerDisplayName: String = TripActivitySharePresentation.ownMediaSharerFallbackName,
+        ownerProfilePhoto: Data? = nil,
         onOpenDive: @escaping (UUID) -> Void,
-        onOpenBuddySharedActivity: @escaping (LogbookBuddyFeedPresentation.Row) -> Void = { _ in }
+        onOpenBuddySharedActivity: @escaping (LogbookBuddyFeedPresentation.Row) -> Void = { _ in },
+        onOpenSnorkel: @escaping (UUID) -> Void = { _ in }
     ) {
         self.trip = trip
         self.hasStarted = hasStarted
@@ -84,8 +95,13 @@ struct TripDetailContentPager: View {
         self.initialSelectedMediaID = initialSelectedMediaID
         self.buddyActivityRows = buddyActivityRows
         self.isLoadingBuddyActivities = isLoadingBuddyActivities
+        self.isSharedTrip = isSharedTrip
+        self.ownSnorkelRows = ownSnorkelRows
+        self.ownerDisplayName = ownerDisplayName
+        self.ownerProfilePhoto = ownerProfilePhoto
         self.onOpenDive = onOpenDive
         self.onOpenBuddySharedActivity = onOpenBuddySharedActivity
+        self.onOpenSnorkel = onOpenSnorkel
         let initialPage = TripDetailContentPagerPresentation.resolvedInitialPage(
             hasStarted: hasStarted,
             requested: initialContentPage
@@ -159,13 +175,16 @@ struct TripDetailContentPager: View {
                 ownerProfileID: ownerProfileID,
                 onOpenDive: onOpenDive
             )
-        case .activities:
-            linkedDivesSection
         case .tripActivities:
-            TripDetailBuddyActivitiesSection(
-                rows: buddyActivityRows,
-                isLoading: isLoadingBuddyActivities,
-                onOpenRow: onOpenBuddySharedActivity
+            TripDetailSharedActivitiesPage(
+                scope: $activitiesScope,
+                linkedDiveRows: linkedDiveRows,
+                ownSnorkelRows: ownSnorkelRows,
+                buddyRows: buddyActivityRows,
+                isLoadingBuddies: isLoadingBuddyActivities,
+                onOpenDive: onOpenDive,
+                onOpenSnorkel: onOpenSnorkel,
+                onOpenBuddy: onOpenBuddySharedActivity
             )
         case .media:
             TripDetailMediaGallerySection(
@@ -179,26 +198,14 @@ struct TripDetailContentPager: View {
                 selectedMediaID: $gallerySelectedMediaID,
                 initialSelectedMediaID: initialSelectedMediaID,
                 onToggleFeaturedTripMedia: onToggleFeaturedTripMedia,
-                onOpenDive: onOpenDive
+                onOpenDive: onOpenDive,
+                isSharedTrip: isSharedTrip,
+                buddyActivityRows: buddyActivityRows,
+                ownerDisplayName: ownerDisplayName,
+                ownerProfilePhoto: ownerProfilePhoto,
+                onOpenBuddySharedActivity: onOpenBuddySharedActivity
             )
         }
     }
 
-    @ViewBuilder
-    private var linkedDivesSection: some View {
-        if linkedDiveRows.isEmpty {
-            Text(DiveTripPresentation.linkedDivesEmptyMessage)
-                .font(.body)
-                .foregroundStyle(AppTheme.Colors.secondaryText)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("TripDetail.LinkedDives.Empty")
-        } else {
-            LinkedDiveLogbookListRows(
-                rows: linkedDiveRows,
-                listAccessibilityIdentifier: "TripDetail.LinkedDives.List",
-                onOpenDive: onOpenDive
-            )
-            .accessibilityIdentifier("TripDetail.LinkedDives")
-        }
-    }
 }

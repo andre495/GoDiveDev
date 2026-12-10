@@ -263,13 +263,13 @@ struct LinkedMediaGridSection: View {
     }
 }
 
-private struct LinkedMediaGridFullscreenSelection: Identifiable {
+struct LinkedMediaGridFullscreenSelection: Identifiable {
     let id: UUID
     var tagOverviewMode: DiveActivityMediaLargeDetentMode? = nil
 }
 
 /// Avoids mounting **`fullScreenCover`** when the parent already owns fullscreen presentation.
-private struct LinkedMediaGridFullscreenCoverGate: ViewModifier {
+struct LinkedMediaGridFullscreenCoverGate: ViewModifier {
     let isEnabled: Bool
     @Binding var selection: LinkedMediaGridFullscreenSelection?
     let mediaItems: [DiveMediaPhoto]

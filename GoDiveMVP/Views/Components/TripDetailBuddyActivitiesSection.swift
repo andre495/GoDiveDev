@@ -4,6 +4,7 @@ import SwiftUI
 struct TripDetailBuddyActivitiesSection: View {
     let rows: [LogbookBuddyFeedPresentation.Row]
     let isLoading: Bool
+    var emptyMessage: String = TripDetailBuddyActivitiesPresentation.emptyMessage
     let onOpenRow: (LogbookBuddyFeedPresentation.Row) -> Void
 
     var body: some View {
@@ -18,7 +19,7 @@ struct TripDetailBuddyActivitiesSection: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("TripDetail.BuddyActivities.Loading")
             } else if rows.isEmpty {
-                Text(TripDetailBuddyActivitiesPresentation.emptyMessage)
+                Text(emptyMessage)
                     .font(.body)
                     .foregroundStyle(AppTheme.Colors.secondaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)

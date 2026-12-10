@@ -75,6 +75,10 @@ final class DiveTrip {
     var tripShareAcceptedFriendUIDsData: Data?
     /// Last applied owner-sync fingerprint (invitee copies) to skip no-op patches.
     var tripShareSyncedFingerprint: String?
+    /// Per-trip opt-out. On by default: this member’s dives, snorkels, and media show on the shared trip.
+    var sharesActivitiesWithTripBuddies: Bool = true
+    /// True after this device has written trip-activity docs for this trip (used to clear them on opt-out).
+    var didPublishTripActivities: Bool = false
 
     /// Friend UIDs this owner has invited to the trip (sender-side tracking).
     @Transient
@@ -112,6 +116,8 @@ final class DiveTrip {
         sharedWithFriendUIDs: [String] = [],
         tripShareAcceptedFriendUIDs: [String] = [],
         tripShareSyncedFingerprint: String? = nil,
+        sharesActivitiesWithTripBuddies: Bool = true,
+        didPublishTripActivities: Bool = false,
         createdAt: Date = .now,
         updatedAt: Date = .now
     ) {
@@ -130,6 +136,8 @@ final class DiveTrip {
         self.sharedWithFriendUIDs = sharedWithFriendUIDs
         self.tripShareAcceptedFriendUIDs = tripShareAcceptedFriendUIDs
         self.tripShareSyncedFingerprint = tripShareSyncedFingerprint
+        self.sharesActivitiesWithTripBuddies = sharesActivitiesWithTripBuddies
+        self.didPublishTripActivities = didPublishTripActivities
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }

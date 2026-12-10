@@ -813,18 +813,14 @@ struct TripPlannerTests {
         }
 
         @Test @MainActor func tripDetailContentPager_activeTripPages() {
-            #expect(TripDetailContentPagerPresentation.pageCount(hasStarted: true) == 6)
+            #expect(TripDetailContentPagerPresentation.pageCount(hasStarted: true) == 5)
             #expect(
                 TripDetailContentPagerPresentation.pages(hasStarted: true) == [
-                    .stats, .activities, .tripActivities, .marineLife, .buddies, .media,
+                    .stats, .tripActivities, .marineLife, .buddies, .media,
                 ]
             )
             #expect(TripDetailContentPagerPresentation.defaultPage(hasStarted: true) == .stats)
             #expect(TripDetailContentPagerPresentation.accessibilityIdentifier(for: .stats) == "TripDetail.ContentPager.Stats")
-            #expect(
-                TripDetailContentPagerPresentation.accessibilityIdentifier(for: .activities)
-                    == "TripDetail.ContentPager.MyActivities"
-            )
             #expect(
                 TripDetailContentPagerPresentation.accessibilityIdentifier(for: .tripActivities)
                     == "TripDetail.ContentPager.TripActivities"
@@ -836,14 +832,12 @@ struct TripPlannerTests {
             #expect(TripDetailContentPagerPresentation.usesStaticPagerLayout(for: .stats))
             #expect(!TripDetailContentPagerPresentation.usesStaticPagerLayout(for: .media))
             #expect(!TripDetailContentPagerPresentation.usesStaticPagerLayout(for: .marineLife))
-            #expect(!TripDetailContentPagerPresentation.usesStaticPagerLayout(for: .activities))
             #expect(!TripDetailContentPagerPresentation.usesStaticPagerLayout(for: .tripActivities))
             #expect(!TripDetailContentPagerPresentation.usesStaticPagerLayout(for: .plannedSites))
             #expect(!TripDetailContentPagerPresentation.usesStaticPagerLayout(for: .buddies))
             #expect(TripDetailContentPagerPresentation.staticPagerContentAlignment(for: .stats) == .top)
             #expect(TripDetailContentPagerPresentation.staticPagerContentAlignment(for: .media) == .top)
             #expect(TripDetailContentPagerPresentation.pageSubtitle(for: .stats) == "Trip Stats")
-            #expect(TripDetailContentPagerPresentation.pageSubtitle(for: .activities) == "My Activities")
             #expect(TripDetailContentPagerPresentation.pageSubtitle(for: .tripActivities) == "Trip Activities")
             #expect(TripDetailContentPagerPresentation.pageSubtitle(for: .marineLife) == "Marine Life")
             #expect(TripDetailContentPagerPresentation.pageSubtitle(for: .buddies) == "Dive Buddies")
@@ -854,10 +848,6 @@ struct TripPlannerTests {
             #expect(
                 TripDetailContentPagerPresentation.pageSubtitleAccessibilityIdentifier(for: .stats)
                     == "TripDetail.Stats.Subtitle"
-            )
-            #expect(
-                TripDetailContentPagerPresentation.pageSubtitleAccessibilityIdentifier(for: .activities)
-                    == "TripDetail.MyActivities.Subtitle"
             )
             #expect(
                 TripDetailContentPagerPresentation.pageSubtitleAccessibilityIdentifier(for: .tripActivities)

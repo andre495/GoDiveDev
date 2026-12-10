@@ -20,6 +20,7 @@ struct TripDetailView: View {
         ]
     )
     private var diveActivities: [DiveActivity]
+    @Query(sort: \SnorkelActivity.startTime, order: .reverse) private var snorkelActivities: [SnorkelActivity]
     @Query(sort: \DiveBuddy.displayName) private var rosterBuddies: [DiveBuddy]
 
     @State private var navigationTarget: TripDetailNavigationTarget?
@@ -29,6 +30,7 @@ struct TripDetailView: View {
     @State private var heroTripMediaID: UUID?
     @State private var gallerySelectedMediaID: UUID?
     @State private var showsEditSheet = false
+    @State private var showsTripSettings = false
     @State private var showsShareSheet = false
     @State private var shareImageURL: URL?
     @State private var isPreparingShare = false
@@ -73,6 +75,10 @@ struct TripDetailView: View {
                 SortDescriptor(\.id, order: .forward),
             ]
         )
+        _snorkelActivities = Query(
+            filter: #Predicate<SnorkelActivity> { $0.ownerProfileID == ownerID },
+            sort: [SortDescriptor(\.startTime, order: .reverse)]
+        )
         _rosterBuddies = Query(
             filter: #Predicate<DiveBuddy> { $0.ownerProfileID == ownerID },
             sort: [SortDescriptor(\.displayName)]
@@ -91,6 +97,44 @@ struct TripDetailView: View {
     private var linkedDiveActivities: [DiveActivity] {
         guard let trip else { return [] }
         return DiveTripPresentation.linkedDiveActivities(for: trip)
+    }
+
+    private var isSharedTrip: Bool {
+        guard let trip else { return false }
+        return TripActivitySharePresentation.isSharedTrip(
+            isAcceptedInvitee: DiveTripShareLineagePresentation.isAcceptedInvite(trip),
+            sharedWithFriendCount: trip.sharedWithFriendUIDs.count
+        )
+    }
+
+    private var ownSnorkelRows: [TripActivitySharePresentation.OwnSnorkelRow] {
+        guard let trip, accountSession.currentProfile != nil else { return [] }
+        let siteNames = Dictionary(
+            uniqueKeysWithValues: snorkelActivities.map { snorkel in
+                (snorkel.id, snorkel.siteName ?? "")
+            }
+        )
+        return TripActivitySharePresentation.ownSnorkelRows(
+            from: snorkelActivities.map { .init(id: $0.id, start: $0.startTime) },
+            siteNameByID: siteNames,
+            tripStart: trip.startDate,
+            tripEnd: trip.endDate
+        )
+    }
+
+    private var tripActivityShareToken: String {
+        guard let trip else { return tripID.uuidString }
+        let diveIDs = linkedDiveActivities.map(\.id.uuidString).sorted().joined(separator: ",")
+        let snorkelIDs = ownSnorkelRows.map(\.id.uuidString).sorted().joined(separator: ",")
+        return [
+            trip.id.uuidString,
+            isSharedTrip ? "1" : "0",
+            trip.sharesActivitiesWithTripBuddies ? "1" : "0",
+            trip.sharedWithFriendUIDs.sorted().joined(separator: ","),
+            trip.tripShareStatusRaw ?? "",
+            diveIDs,
+            snorkelIDs,
+        ].joined(separator: "|")
     }
 
     private var ownedTrips: [DiveTrip] {
@@ -175,8 +219,22 @@ struct TripDetailView: View {
         .task(id: tripID) {
             await loadBuddyActivitiesIfNeeded()
         }
+        .task(id: tripActivityShareToken) {
+            guard let trip else { return }
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            await GoDiveTripActivityShareSync.syncOwnedContribution(
+                for: trip,
+                modelContext: modelContext
+            )
+        }
         .task(id: tripID) {
             await reconcileOutgoingTripShareAcceptancesIfNeeded()
+        }
+        .sheet(isPresented: $showsTripSettings) {
+            if let trip {
+                TripSettingsSheet(trip: trip)
+            }
         }
         .sheet(isPresented: $showsEditSheet) {
             if let trip {
@@ -413,6 +471,8 @@ struct TripDetailView: View {
                 BlueSheetDetailTopChrome(
                     safeTop: safeTop,
                     topInset: topInset,
+                    onSettings: { showsTripSettings = true },
+                    settingsAccessibilityIdentifier: "TripDetail.Settings",
                     onEdit: { showsEditSheet = true },
                     editAccessibilityIdentifier: "TripDetail.Edit",
                     editAccessibilityLabel: TripPlannerPresentation.editTripToolbarAccessibilityLabel
@@ -569,8 +629,14 @@ struct TripDetailView: View {
             initialSelectedMediaID: initialSelectedMediaID,
             buddyActivityRows: buddyActivityRows,
             isLoadingBuddyActivities: isLoadingBuddyActivities,
+            isSharedTrip: isSharedTrip,
+            ownSnorkelRows: ownSnorkelRows,
+            ownerDisplayName: accountSession.currentProfile?.displayName
+                ?? TripActivitySharePresentation.ownMediaSharerFallbackName,
+            ownerProfilePhoto: accountSession.currentProfile?.profilePhoto,
             onOpenDive: { pushTripNavigation(.linkedDive($0)) },
-            onOpenBuddySharedActivity: { pushTripNavigation(.buddySharedActivity($0)) }
+            onOpenBuddySharedActivity: { pushTripNavigation(.buddySharedActivity($0)) },
+            onOpenSnorkel: { pushTripNavigation(.linkedSnorkel($0)) }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
@@ -588,7 +654,15 @@ struct TripDetailView: View {
         isLoadingBuddyActivities = true
         defer { isLoadingBuddyActivities = false }
         await Task.yield()
-        let rows = await TripDetailBuddyActivitiesFetch.loadRows(for: trip)
+        let rows = await {
+            if TripActivitySharePresentation.isSharedTrip(
+                isAcceptedInvitee: DiveTripShareLineagePresentation.isAcceptedInvite(trip),
+                sharedWithFriendCount: trip.sharedWithFriendUIDs.count
+            ) {
+                return await TripDetailBuddyActivitiesFetch.loadSharedTripRows(for: trip)
+            }
+            return await TripDetailBuddyActivitiesFetch.loadRows(for: trip)
+        }()
         guard !Task.isCancelled else { return }
         buddyActivityRows = rows
         didLoadBuddyActivitiesForTripID = trip.id
@@ -688,6 +762,16 @@ struct TripDetailView: View {
     @ViewBuilder
     private func tripNavigationDestination(for target: TripDetailNavigationTarget) -> some View {
         switch target {
+        case .linkedSnorkel(let snorkelID):
+            if let snorkel = snorkelActivities.first(where: { $0.id == snorkelID }) {
+                ViewSingleSnorkelActivity(activity: snorkel)
+            } else {
+                ActivityMissingDestinationPopView {
+                    if case .linkedSnorkel(let id) = navigationTarget, id == snorkelID {
+                        navigationTarget = nil
+                    }
+                }
+            }
         case .linkedDive(let diveID):
             if let activity = linkedDiveActivities.first(where: { $0.id == diveID }) {
                 ViewSingleActivity(activity: activity)

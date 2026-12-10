@@ -544,6 +544,73 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
         )
     }
 
+    /// Trip-scoped projection: media included, notes omitted. Does not write `sharedDives` or send a push.
+    @MainActor
+    static func tripActivityShareFields(
+        from dive: DiveActivity,
+        ownerUID: String,
+        modelContext: ModelContext
+    ) async -> [String: Any] {
+        let options = TripActivitySharePresentation.shareOptions()
+        for photo in dive.mediaPhotos {
+            DiveMediaLibraryIdentifierRepair.resolveLocalIdentifierIfNeeded(
+                for: photo,
+                modelContext: modelContext
+            )
+        }
+        let mediaItems = await GoDiveSharedMediaUpload.uploadMediaItems(
+            activityID: dive.id,
+            on: dive,
+            ownerUID: ownerUID,
+            selectedMediaIDs: options.selectedMediaIDs,
+            restrictsToExplicitSelection: options.restrictsMediaToExplicitSelection
+        )
+        let snapshot = await makeSnapshot(
+            from: dive,
+            mediaItems: mediaItems,
+            modelContext: modelContext
+        )
+        var fields = GoDiveSharedDiveProjectionMapping.projectionFields(
+            from: snapshot,
+            options: options
+        )
+        applyOptOutFieldDeletes(to: &fields, options: options)
+        return fields
+    }
+
+    @MainActor
+    static func tripActivityShareFields(
+        from snorkel: SnorkelActivity,
+        ownerUID: String,
+        modelContext: ModelContext
+    ) async -> [String: Any] {
+        let options = TripActivitySharePresentation.shareOptions()
+        for photo in snorkel.mediaPhotos {
+            SnorkelMediaLibraryIdentifierRepair.resolveLocalIdentifierIfNeeded(
+                for: photo,
+                modelContext: modelContext
+            )
+        }
+        let mediaItems = await GoDiveSharedMediaUpload.uploadMediaItems(
+            activityID: snorkel.id,
+            on: snorkel,
+            ownerUID: ownerUID,
+            selectedMediaIDs: options.selectedMediaIDs,
+            restrictsToExplicitSelection: options.restrictsMediaToExplicitSelection
+        )
+        let snapshot = await makeSnorkelSnapshot(
+            from: snorkel,
+            mediaItems: mediaItems,
+            modelContext: modelContext
+        )
+        var fields = GoDiveSharedDiveProjectionMapping.projectionFields(
+            from: snapshot,
+            options: options
+        )
+        applyOptOutFieldDeletes(to: &fields, options: options)
+        return fields
+    }
+
     @MainActor
     private static func makeSnapshot(
         from dive: DiveActivity,

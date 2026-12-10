@@ -136,6 +136,21 @@ service cloud.firestore {
         allow create, update, delete: if signedIn() && request.auth.uid == userId;
       }
 
+      // Per-trip activity projections — owner writes; active friends read.
+      // shareActivities defaults on; opt-out deletes activity docs and sets the flag false.
+      // Notes are not written. Media URLs are included while sharing is on.
+      match /tripActivityShares/{tripId} {
+        allow read: if signedIn()
+          && (request.auth.uid == userId || areFriends(request.auth.uid, userId));
+        allow create, update, delete: if signedIn() && request.auth.uid == userId;
+
+        match /activities/{activityId} {
+          allow read: if signedIn()
+            && (request.auth.uid == userId || areFriends(request.auth.uid, userId));
+          allow create, update, delete: if signedIn() && request.auth.uid == userId;
+        }
+      }
+
       // Incoming trip-share invites — recipient inbox; sharer creates when friends.
       match /tripShareInvites/{inviteId} {
         allow read: if signedIn()

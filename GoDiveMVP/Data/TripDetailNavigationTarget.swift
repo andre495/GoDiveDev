@@ -3,6 +3,7 @@ import Foundation
 /// Programmatic pushes from **`TripDetailView`** (stat tile, media gallery). Map pins use **`openCatalogDiveSiteDetail`**.
 enum TripDetailNavigationTarget: Hashable {
     case linkedDive(UUID)
+    case linkedSnorkel(UUID)
     case diveMedia(diveID: UUID, mediaID: UUID)
     case buddySharedActivity(LogbookBuddyFeedPresentation.Row)
 

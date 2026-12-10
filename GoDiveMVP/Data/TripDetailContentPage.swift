@@ -7,9 +7,7 @@ enum TripDetailContentPage: Hashable, Sendable, Identifiable {
     case buddies
     case stats
     case marineLife
-    /// Owner’s linked logbook activities for this trip.
-    case activities
-    /// GoDive buddies’ shared activities that fall inside the trip dates.
+    /// This trip’s activities — Me, or buddies who are sharing.
     case tripActivities
     case media
 
@@ -21,7 +19,7 @@ enum TripDetailContentPagerPresentation: Sendable {
     /// **`false`** before the trip start day — planned sites + buddies only.
     nonisolated static func pages(hasStarted: Bool) -> [TripDetailContentPage] {
         if hasStarted {
-            [.stats, .activities, .tripActivities, .marineLife, .buddies, .media]
+            [.stats, .tripActivities, .marineLife, .buddies, .media]
         } else {
             [.plannedSites, .buddies]
         }
@@ -52,7 +50,6 @@ enum TripDetailContentPagerPresentation: Sendable {
         case .buddies: "TripDetail.ContentPager.Buddies"
         case .stats: "TripDetail.ContentPager.Stats"
         case .marineLife: "TripDetail.ContentPager.MarineLife"
-        case .activities: "TripDetail.ContentPager.MyActivities"
         case .tripActivities: "TripDetail.ContentPager.TripActivities"
         case .media: "TripDetail.ContentPager.Media"
         }
@@ -63,7 +60,7 @@ enum TripDetailContentPagerPresentation: Sendable {
         switch page {
         case .stats:
             true
-        case .plannedSites, .buddies, .marineLife, .activities, .tripActivities, .media:
+        case .plannedSites, .buddies, .marineLife, .tripActivities, .media:
             false
         }
     }
@@ -74,7 +71,7 @@ enum TripDetailContentPagerPresentation: Sendable {
         case .stats:
             // Top-align so the in-page title sits with the tiles (same chrome as other blue sheets).
             return .top
-        case .media, .plannedSites, .buddies, .marineLife, .activities, .tripActivities:
+        case .media, .plannedSites, .buddies, .marineLife, .tripActivities:
             return .top
         }
     }
@@ -90,8 +87,6 @@ enum TripDetailContentPagerPresentation: Sendable {
             return "Trip Stats"
         case .marineLife:
             return "Marine Life"
-        case .activities:
-            return "My Activities"
         case .tripActivities:
             return "Trip Activities"
         case .media:
@@ -109,8 +104,6 @@ enum TripDetailContentPagerPresentation: Sendable {
             return "TripDetail.Stats.Subtitle"
         case .marineLife:
             return "TripDetail.MarineLife.Subtitle"
-        case .activities:
-            return "TripDetail.MyActivities.Subtitle"
         case .tripActivities:
             return "TripDetail.TripActivities.Subtitle"
         case .media:

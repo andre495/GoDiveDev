@@ -64,13 +64,14 @@ Each trip opens a map-forward overview:
 === "After the trip starts"
 
     - Stats tiles  
-    - **My activities** — your linked dives/snorkels for this trip  
-    - **Trip activities** — shared dives/snorkels from GoDive buddies on this trip whose dates fall inside the trip window (tap to open the shared activity)  
+    - **Trip activities** — **Me** (your linked dives and snorkels in the trip dates) or **Buddies** (dives and snorkels GoDive buddies on this trip are sharing). Tap a buddy activity to open it.  
     - **Marine life** spotted on linked dives  
     - **Buddies** with dive counts  
-    - **Trip media** gallery  
+    - **Trip media** — **My media**, or **All media** (yours plus buddies who are sharing, with their avatar on each item)  
 
-Use **Edit** (⋯ menu) to change the trip name, countries, dates, and buddies — same blue sheet as **New trip** (**Cancel** / **Done**; **Delete trip** at the bottom). **Share** exports a share card image with map, buddies, and species highlights (separate from sharing a trip copy with a GoDive friend).
+The gear opens **Trip settings**. **Share my activities** is on for this trip until you turn it off. While it is on, buddies on the trip can see your dives, snorkels, and media from these dates. Notes stay on your log. Each trip has its own setting.
+
+Use **Edit** to change the trip name, countries, dates, and buddies — same blue sheet as **New trip** (**Cancel** / **Done**; **Delete trip** at the bottom). **Share** exports a share card image with map, buddies, and species highlights (separate from sharing a trip copy with a GoDive friend).
 
 ### Linking dives to trips
 

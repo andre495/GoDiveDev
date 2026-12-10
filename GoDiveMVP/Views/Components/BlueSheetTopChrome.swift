@@ -124,6 +124,8 @@ struct BlueSheetDetailTopChrome: View {
     /// When **`false`**, trailing **Edit** is omitted (e.g. OpenDiveMap / read-only detail).
     var showsEditAction: Bool = true
     var isEditEnabled: Bool = true
+    var onSettings: (() -> Void)? = nil
+    var settingsAccessibilityIdentifier: String = "Detail.Settings"
     let onEdit: () -> Void
     var editAccessibilityIdentifier: String
     var editAccessibilityLabel: String?
@@ -144,14 +146,29 @@ struct BlueSheetDetailTopChrome: View {
                 statusBarSafeAreaTop: safeTop,
                 statusBarUsesListChromeFeather: BlueSheetTopChromePresentation.DetailTopFade.usesListStatusBarScrim
             ) {
-                if showsEditAction {
-                    BlueSheetDetailEditAction(
-                        isEnabled: isEditEnabled,
-                        action: onEdit,
-                        accessibilityIdentifier: editAccessibilityIdentifier,
-                        accessibilityLabel: editAccessibilityLabel,
-                        style: editActionStyle
-                    )
+                if onSettings != nil || showsEditAction {
+                    HStack(spacing: AppTheme.Spacing.sm) {
+                        if let onSettings {
+                            Button(action: onSettings) {
+                                Image(systemName: "gearshape")
+                                    .appToolbarIconButtonLabel()
+                            }
+                            .appStandaloneIconButtonStyle()
+                            .appHeaderChromeIconForeground()
+                            .accessibilityLabel(TripActivitySharePresentation.settingsTitle)
+                            .accessibilityIdentifier(settingsAccessibilityIdentifier)
+                        }
+                        if showsEditAction {
+                            BlueSheetDetailEditAction(
+                                isEnabled: isEditEnabled,
+                                action: onEdit,
+                                accessibilityIdentifier: editAccessibilityIdentifier,
+                                accessibilityLabel: editAccessibilityLabel,
+                                style: editActionStyle
+                            )
+                        }
+                    }
+                    .appLiquidGlassChromeContainer()
                 }
             }
             .frame(maxWidth: .infinity, alignment: .top)

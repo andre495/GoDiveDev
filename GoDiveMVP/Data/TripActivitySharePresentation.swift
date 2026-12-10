@@ -1,0 +1,265 @@
+import CoreGraphics
+import Foundation
+
+/// Per-trip activity sharing (default on) and the trip-page Me / Buddies and media mixes.
+enum TripActivitySharePresentation: Sendable {
+    nonisolated static let settingsTitle = "Trip Settings"
+    nonisolated static let shareActivitiesTitle = "Share my activities"
+    nonisolated static let shareActivitiesInfo =
+        "On by default for this trip. GoDive buddies on the trip can see your dives and snorkels from these dates, including photos and videos. Turn this off to keep them off this trip. Notes stay on your log."
+    nonisolated static let settingsFooter =
+        "This choice is only for this trip. Other trips keep their own setting."
+    nonisolated static let buddiesEmptyMessage =
+        "No shared buddy activities on this trip yet. When GoDive buddies leave activity sharing on, their dives and snorkels show up here."
+    nonisolated static let myMediaSegmentTitle = "My Media"
+    nonisolated static let allMediaSegmentTitle = "All Media"
+    nonisolated static let mediaAvatarDiameter: CGFloat = 28
+    nonisolated static let ownMediaSharerFallbackName = "You"
+
+    /// Accepted invite, or the owner has shared this trip with at least one GoDive friend.
+    nonisolated static func isSharedTrip(
+        isAcceptedInvitee: Bool,
+        sharedWithFriendCount: Int
+    ) -> Bool {
+        isAcceptedInvitee || sharedWithFriendCount > 0
+    }
+
+    /// Firestore key shared by every member’s copy of the trip.
+    nonisolated static func canonicalTripID(
+        localTripID: UUID,
+        sharedTripSourceID: String?
+    ) -> String {
+        let source = sharedTripSourceID?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !source.isEmpty { return source }
+        return localTripID.uuidString
+    }
+
+    nonisolated static func shouldPublish(
+        isSharedTrip: Bool,
+        sharesActivities: Bool
+    ) -> Bool {
+        isSharedTrip && sharesActivities
+    }
+
+    /// Write or delete remote docs when this trip is shared, or when a previous publish must be cleared.
+    nonisolated static func shouldSyncRemote(
+        isSharedTrip: Bool,
+        didPublishTripActivities: Bool
+    ) -> Bool {
+        isSharedTrip || didPublishTripActivities
+    }
+
+    struct MemberSet: Equatable, Sendable {
+        var plannedBuddyUIDs: [String]
+        var sharedFromFirebaseUID: String?
+        var sharedWithFriendUIDs: [String]
+        var acceptedFriendUIDs: [String]
+        var currentUID: String?
+    }
+
+    /// Other GoDive members of this trip, in first-seen order, excluding the signed-in user.
+    nonisolated static func memberUIDs(from members: MemberSet) -> [String] {
+        var uids: [String] = []
+        var seen = Set<String>()
+        let current = members.currentUID?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+        func append(_ raw: String?) {
+            let uid = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !uid.isEmpty else { return }
+            if !current.isEmpty, uid == current { return }
+            if seen.insert(uid).inserted {
+                uids.append(uid)
+            }
+        }
+
+        for uid in members.plannedBuddyUIDs { append(uid) }
+        append(members.sharedFromFirebaseUID)
+        for uid in members.sharedWithFriendUIDs { append(uid) }
+        for uid in members.acceptedFriendUIDs { append(uid) }
+        return uids
+    }
+
+    nonisolated static func visibleMemberUIDs(
+        memberUIDs: [String],
+        optedOutUIDs: Set<String>
+    ) -> [String] {
+        memberUIDs.filter { !optedOutUIDs.contains($0) }
+    }
+
+    struct DatedActivity: Equatable, Sendable {
+        var id: UUID
+        var start: Date
+    }
+
+    nonisolated static func idsInTripWindow(
+        _ activities: [DatedActivity],
+        tripStart: Date,
+        tripEnd: Date,
+        calendar: Calendar = .current
+    ) -> [UUID] {
+        activities.compactMap { activity in
+            DiveTripDateRange.contains(
+                activity.start,
+                start: tripStart,
+                end: tripEnd,
+                calendar: calendar
+            ) ? activity.id : nil
+        }
+    }
+
+    /// Trip-share projections include media and omit notes.
+    nonisolated static func shareOptions() -> GoDiveSharedDiveProjectionMapping.ShareOptions {
+        GoDiveSharedDiveProjectionMapping.ShareOptions(
+            includeNotes: false,
+            notesText: nil,
+            includeMedia: true,
+            selectedMediaIDs: [],
+            restrictsMediaToExplicitSelection: false
+        )
+    }
+
+    struct OwnSnorkelRow: Identifiable, Equatable, Sendable {
+        var id: UUID
+        var siteName: String?
+        var startTime: Date
+    }
+
+    nonisolated static func ownSnorkelRows(
+        from activities: [DatedActivity],
+        siteNameByID: [UUID: String],
+        tripStart: Date,
+        tripEnd: Date,
+        calendar: Calendar = .current
+    ) -> [OwnSnorkelRow] {
+        idsInTripWindow(activities, tripStart: tripStart, tripEnd: tripEnd, calendar: calendar)
+            .map { id in
+                let start = activities.first(where: { $0.id == id })?.start ?? tripStart
+                return OwnSnorkelRow(
+                    id: id,
+                    siteName: siteNameByID[id],
+                    startTime: start
+                )
+            }
+            .sorted { lhs, rhs in
+                if lhs.startTime != rhs.startTime { return lhs.startTime > rhs.startTime }
+                return lhs.id.uuidString < rhs.id.uuidString
+            }
+    }
+
+    nonisolated static func ownSnorkelSubtitle(siteName: String?, startTime: Date) -> String {
+        var parts: [String] = []
+        if let site = siteName?.trimmingCharacters(in: .whitespacesAndNewlines), !site.isEmpty {
+            parts.append(site)
+        }
+        parts.append(
+            startTime.formatted(.dateTime.month(.abbreviated).day().year())
+        )
+        return parts.joined(separator: " · ")
+    }
+
+    struct MediaGridItem: Identifiable, Equatable, Sendable {
+        var id: String
+        var isOwnMedia: Bool
+        var ownMediaID: UUID?
+        var buddyFriendUID: String?
+        var buddyActivityID: String?
+        var thumbnailURL: String?
+        var contentURL: String?
+        var isVideo: Bool
+        var sharerDisplayName: String
+        var sharerPhotoURL: String?
+    }
+
+    nonisolated static func allMediaItems(
+        ownMediaIDs: [UUID],
+        ownDisplayName: String,
+        buddyRows: [LogbookBuddyFeedPresentation.Row]
+    ) -> [MediaGridItem] {
+        let ownName = {
+            let trimmed = ownDisplayName.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? ownMediaSharerFallbackName : trimmed
+        }()
+        var items: [MediaGridItem] = ownMediaIDs.map { id in
+            MediaGridItem(
+                id: "own-\(id.uuidString)",
+                isOwnMedia: true,
+                ownMediaID: id,
+                buddyFriendUID: nil,
+                buddyActivityID: nil,
+                thumbnailURL: nil,
+                contentURL: nil,
+                isVideo: false,
+                sharerDisplayName: ownName,
+                sharerPhotoURL: nil
+            )
+        }
+        for row in buddyRows {
+            let media = FriendSharedMediaPresentation.displayItems(for: row.dive)
+            for item in media {
+                items.append(
+                    MediaGridItem(
+                        id: "\(row.friendUID)-\(row.dive.id)-\(item.mediaID)",
+                        isOwnMedia: false,
+                        ownMediaID: nil,
+                        buddyFriendUID: row.friendUID,
+                        buddyActivityID: row.dive.id,
+                        thumbnailURL: item.thumbnailURL,
+                        contentURL: item.contentURL,
+                        isVideo: item.kind == .video,
+                        sharerDisplayName: row.friendDisplayName,
+                        sharerPhotoURL: row.friendPhotoURL
+                    )
+                )
+            }
+        }
+        return items
+    }
+}
+
+enum TripActivitiesFeedScope: String, CaseIterable, Identifiable, Sendable {
+    case me
+    case buddies
+
+    var id: String { rawValue }
+
+    var segmentTitle: String {
+        switch self {
+        case .me: "Me"
+        case .buddies: "Buddies"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .me: "book.closed.fill"
+        case .buddies: "person.2.fill"
+        }
+    }
+
+    var accessibilityLabel: String { segmentTitle }
+}
+
+enum TripMediaFeedScope: String, CaseIterable, Identifiable, Sendable {
+    case myMedia
+    case allMedia
+
+    var id: String { rawValue }
+
+    var segmentTitle: String {
+        switch self {
+        case .myMedia: TripActivitySharePresentation.myMediaSegmentTitle
+        case .allMedia: TripActivitySharePresentation.allMediaSegmentTitle
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .myMedia: "photo"
+        case .allMedia: "photo.on.rectangle.angled"
+        }
+    }
+
+    var accessibilityLabel: String { segmentTitle }
+}

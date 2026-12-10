@@ -78,6 +78,8 @@ Add or extend rules as later OWASP phases land (import caps, crash scrubbing, et
 | `users/{uid}/sharedDives/{diveId}/likes/{likerUid}` | Owner, liker, or **active friend** | Liker create/delete own doc only (validated `displayName` + `createdAt`); no update |
 | `users/{uid}/sharedDives/{diveId}/comments/{commentId}` | Owner or **active friend** | Owner or friend create (validated `authorUid` + `displayName` + `text` + `createdAt` + optional `mentionedUids` ≤10); author delete only; no update |
 | `users/{uid}/sharedTrips/{tripId}` | Owner or **active friend** | Owner only (canonical shared trip details for invitees) |
+| `users/{uid}/tripActivityShares/{tripId}` | Owner or **active friend** | Owner only (`shareActivities` flag; default on, per-trip opt-out) |
+| `users/{uid}/tripActivityShares/{tripId}/activities/{activityId}` | Owner or **active friend** | Owner only (structured dive/snorkel projection for that shared trip, including media URLs; notes omitted) |
 | `users/{uid}/tripShareInvites/{inviteId}` | Recipient, or sharer (`sharerUid`) | Sharer create (`pending` + friendship); recipient update `pending`→`accepted`/`declined` or `accepted`→`declined` (leave); sharer update →`revoked`; recipient or sharer delete |
 | `users/{uid}/ontologySightingContributions/{sightingUUID}` | Owner only | Owner only (Settings opt-in community graph) |
 | `users/{uid}/ontologySiteReportContributions/{activityUUID}` | Owner only | Owner only (Settings opt-in; 1:1 SiteReport per activity) |
@@ -92,6 +94,8 @@ Add or extend rules as later OWASP phases land (import caps, crash scrubbing, et
 **Private only:** `appleUserIdentifier` (and future sensitive account linkage).
 
 **Friend-visible dive projections** may include structured dive fields (site, depths, times, conditions, tags, sightings, capped depth track, etc.). **Notes** and **media preview URLs** are included only when the owner opts in (Settings). FIT/UDDF source files and full Photos library bytes must not appear in Firestore.
+
+**Shared-trip activity projections** (`tripActivityShares`) are separate from the buddy feed. Each member publishes the dives and snorkels on that trip, including media URLs, unless they turn off **Share my activities** on that trip (default on). Notes are not included. Only active friends can read them; the trip page shows them to members of that trip.
 
 **Community sighting / SiteReport staging / public mirror:** private SiteReport staging (1:1 with activity) may include anonymized site/depth/conditions/date/activityKind plus opaque `contributionId`. Sighting staging may include species + opaque `siteReportId` linking to that report. Public `communitySightings` / `communitySiteReports` must **not** include Firebase UID, CloudKit profile ID, media, notes, or GPS. Contribution requires the Settings toggle (**default on**; user can opt out) and Firebase Auth; soft-fail otherwise.
 
