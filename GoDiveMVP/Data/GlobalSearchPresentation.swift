@@ -821,10 +821,18 @@ enum GlobalSearchResultsDismissPresentation: Sendable {
 
 /// Search stack presentation while pushing catalog detail pages from results.
 enum GlobalSearchPushedDestinationPresentation: Sendable {
-    /// **`.searchable`** stays on the stack only at the root — pushed detail pages hide it.
+    /// Keep **`.searchable`** attached for the life of the search tab.
+    ///
+    /// Removing it, binding **`isPresented`**, or minimizing the field into the navigation toolbar
+    /// drops the system search-role field — this tab hides that toolbar, so the bar never opens.
+    /// Pushed pages hide the field with the tab bar instead.
     nonisolated static func attachesStackSearch(path: [GlobalSearchPresentation.Destination]) -> Bool {
-        path.isEmpty
+        _ = path
+        return true
     }
+
+    /// **`false`**: **`searchToolbarBehavior(.minimize)`** puts the field in the hidden navigation bar.
+    nonisolated static let minimizesSearchIntoToolbar = false
 
     /// Clear navigation-layer search chrome when opening a result (any push dismisses the field).
     nonisolated static func shouldDismissNavigationSearchOnPathChange(

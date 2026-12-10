@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 
 /// App-wide search results — opened from the native **`Tab(role: .search)`** morph tab.
-/// **`.searchable`** is on this tab’s **`NavigationStack`** (required for iOS 26 tab-bar morph; do not attach to **`TabView`** or add UIKit stack introspection on the root stack).
+/// **`.searchable`** is on this tab’s **`NavigationStack`** content (required for the iOS 26 tab-bar field; do not attach it to **`TabView`**, bind **`isPresented`**, or add UIKit stack introspection on the root stack).
 struct GlobalSearchView: View {
     @Environment(\.diveDisplayUnitSystem) private var diveDisplayUnitSystem
     @Environment(\.dismissSearch) private var dismissSearch
@@ -28,7 +28,6 @@ struct GlobalSearchView: View {
     @State private var isResultsPanelVisible = false
     @State private var resultsDismissDragOffset: CGFloat = 0
     @State private var isResultsDismissDragActive = false
-    @State private var isStackSearchPresented = true
     @State private var stackSearchRestoreTask: Task<Void, Never>?
     @State private var searchIndexMountTask: Task<Void, Never>?
     @State private var idleBubbleResumeTask: Task<Void, Never>?
@@ -55,38 +54,38 @@ struct GlobalSearchView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            GeometryReader { proxy in
-                searchStackContent(containerWidth: proxy.size.width)
-                    .frame(width: proxy.size.width, height: proxy.size.height)
-                    .ignoresSafeArea(edges: .bottom)
-                    .onAppear {
-                        resultsContainerWidth = proxy.size.width
+            searchStackContent(containerWidth: resultsContainerWidth)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background {
+                    GeometryReader { proxy in
+                        Color.clear
+                            .onAppear { resultsContainerWidth = proxy.size.width }
+                            .onChange(of: proxy.size.width) { _, width in
+                                resultsContainerWidth = width
+                            }
                     }
-                    .onChange(of: proxy.size.width) { _, width in
-                        resultsContainerWidth = width
-                    }
-            }
-            .toolbar(.hidden, for: .navigationBar)
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .navigationDestination(for: GlobalSearchPresentation.Destination.self) { destination in
-                GlobalSearchSearchDestinationScreen(
-                    destination: destination,
-                    ownerProfileID: ownerProfileID,
-                    onOpenDive: { pushSearchDestination(.dive($0)) }
+                }
+                .toolbar(.hidden, for: .navigationBar)
+                .toolbarBackground(.hidden, for: .navigationBar)
+                .containerBackground(.clear, for: .navigation)
+                .navigationDestination(for: GlobalSearchPresentation.Destination.self) { destination in
+                    GlobalSearchSearchDestinationScreen(
+                        destination: destination,
+                        ownerProfileID: ownerProfileID,
+                        onOpenDive: { pushSearchDestination(.dive($0)) }
+                    )
+                }
+                .environment(\.openCatalogMarineLifeDetail) { marineLifeUUID in
+                    pushSearchDestination(.species(marineLifeUUID))
+                }
+                .coalescesNavigationStackPathDuplicates($path)
+                .globalSearchStackSearchable(
+                    isEnabled: GlobalSearchPushedDestinationPresentation.attachesStackSearch(path: path),
+                    query: $query,
+                    tokens: $activeContextTokens,
+                    prompt: stackSearchPrompt
                 )
-            }
-            .environment(\.openCatalogMarineLifeDetail) { marineLifeUUID in
-                pushSearchDestination(.species(marineLifeUUID))
-            }
-            .coalescesNavigationStackPathDuplicates($path)
         }
-        .globalSearchStackSearchable(
-            isEnabled: GlobalSearchPushedDestinationPresentation.attachesStackSearch(path: path),
-            query: $query,
-            tokens: $activeContextTokens,
-            isPresented: $isStackSearchPresented,
-            prompt: stackSearchPrompt
-        )
         .globalSearchStackInteractivePopWhenPushed(
             pathCount: path.count
         )
@@ -273,6 +272,7 @@ struct GlobalSearchView: View {
                 diagnosticsLabel: "Search"
             )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
 
             GlobalSearchContextTokensView(
                 isKeyboardVisible: isKeyboardVisible,
@@ -403,7 +403,6 @@ struct GlobalSearchView: View {
     private func dismissSearchChromeForResultPush() {
         preserveResultsSessionBeforeDetailPush()
         cancelStackSearchRestore()
-        isStackSearchPresented = false
         dismissSearch()
         SoftwareKeyboardDismissal.dismissActiveKeyboardIfNeeded()
     }
@@ -443,11 +442,8 @@ struct GlobalSearchView: View {
         stackSearchRestoreTask = nil
     }
 
-    /// Re-present tab-bar search after popping from a result. Bindings are restored early (results
-    /// stay populated through the transition), but the morphed field is only presented **after** the
-    /// pop transition and the returning tab bar settle — a mid-transition present is swallowed by the
-    /// toolbar machinery and the bar stays hidden. Programmatic presentation can focus the field, so
-    /// the keyboard is resigned once presentation settles (field open, not focused).
+    /// Put the query back after a result pop. **`dismissSearch()`** can clear it during the transition.
+    /// The system search field stays attached; resign the keyboard so the field is open and not focused.
     private func restoreStackSearchPresentationIfNeeded() {
         cancelStackSearchRestore()
         stackSearchRestoreTask = Task { @MainActor in
@@ -459,11 +455,9 @@ struct GlobalSearchView: View {
                 nanoseconds: GlobalSearchPresentation.stackSearchRestoreAfterPopDelayNanoseconds
             )
             guard !Task.isCancelled, path.isEmpty else { return }
-            // `.searchable` reattachment can stomp the query/tokens after the early restore — re-apply
-            // before presenting.
+            // A push calls **`dismissSearch()`**, which can clear the query after the early restore.
             restorePreservedResultsSessionBindingsIfNeeded()
             guard isSearchActive else { return }
-            isStackSearchPresented = true
             try? await Task.sleep(
                 nanoseconds: GlobalSearchPresentation.stackSearchRestoreKeyboardDismissDelayNanoseconds
             )
@@ -512,13 +506,6 @@ struct GlobalSearchView: View {
     private func restoreIdleStackSearchPresentation() {
         SoftwareKeyboardDismissal.dismissActiveKeyboardIfNeeded()
         cancelStackSearchRestore()
-        isStackSearchPresented = true
-        stackSearchRestoreTask = Task { @MainActor in
-            await Task.yield()
-            try? await Task.sleep(nanoseconds: GlobalSearchPresentation.stackSearchRestoreDelayNanoseconds)
-            guard !Task.isCancelled, path.isEmpty else { return }
-            isStackSearchPresented = true
-        }
     }
 
     private func mountSearchIndexImmediatelyIfNeeded() {
@@ -2170,29 +2157,41 @@ private extension View {
             .hidesBottomTabBarWhenPushed()
     }
 
-    /// Attach stack search only at root — keeps tab-bar morph while avoiding navigation search inset on pushed details.
+    /// System search field for **`Tab(role: .search)`**. Stays attached; do not bind **`isPresented`** or minimize into the hidden navigation bar.
     @ViewBuilder
     func globalSearchStackSearchable(
         isEnabled: Bool,
         query: Binding<String>,
         tokens: Binding<[GlobalSearchPresentation.ContextToken]>,
-        isPresented: Binding<Bool>,
         prompt: String
     ) -> some View {
         if isEnabled {
             searchable(
                 text: query,
                 tokens: tokens,
-                isPresented: isPresented,
                 prompt: Text(prompt)
             ) { token in
                 Label(token.title, systemImage: token.systemImage)
             }
-            .searchToolbarBehavior(.minimize)
+            .modifier(GlobalSearchSystemSearchFieldModifier())
         } else {
             self
         }
     }
+}
+
+/// Search-role field stays in the tab bar. Minimizing it moves the control into the hidden navigation bar.
+private struct GlobalSearchSystemSearchFieldModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        if GlobalSearchPushedDestinationPresentation.minimizesSearchIntoToolbar {
+            content.searchToolbarBehavior(.minimize)
+        } else {
+            content
+        }
+    }
+}
+
+private extension View {
 
     /// Interactive pop on the stack while a detail is pushed (root must omit UIKit anchors for morph).
     @ViewBuilder

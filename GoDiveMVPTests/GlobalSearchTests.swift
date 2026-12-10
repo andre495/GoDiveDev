@@ -967,14 +967,16 @@ struct GlobalSearchTests {
             ) == 0)
         }
 
-        @Test func globalSearchPushedDestinationPresentation_attachesStackSearchOnlyAtRoot() {
+        @Test func globalSearchPushedDestinationPresentation_keepsSystemSearchFieldAttached() {
+            // Detaching `.searchable` or minimizing it into the hidden nav bar drops the search-role field.
             #expect(GlobalSearchPushedDestinationPresentation.attachesStackSearch(path: []))
-            #expect(!GlobalSearchPushedDestinationPresentation.attachesStackSearch(path: [.dive(UUID())]))
+            #expect(GlobalSearchPushedDestinationPresentation.attachesStackSearch(path: [.dive(UUID())]))
             #expect(
-                !GlobalSearchPushedDestinationPresentation.attachesStackSearch(
+                GlobalSearchPushedDestinationPresentation.attachesStackSearch(
                     path: [.trip(UUID()), .dive(UUID())]
                 )
             )
+            #expect(!GlobalSearchPushedDestinationPresentation.minimizesSearchIntoToolbar)
         }
 
         @Test func globalSearchPresentation_isMediaScopeOnlyForLoneMediaToken() {
