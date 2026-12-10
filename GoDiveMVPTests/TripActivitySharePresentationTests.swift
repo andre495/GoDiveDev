@@ -4,6 +4,17 @@ import Testing
 
 struct TripActivitySharePresentationTests {
 
+    @Test func tripPagesUseMeAndAllSegments() {
+        #expect(TripActivitiesFeedScope.allCases.map(\.segmentTitle) == ["Me", "All"])
+        #expect(TripMediaFeedScope.allCases.map(\.segmentTitle) == ["Me", "All"])
+        #expect(TripMarineLifeFeedScope.allCases.map(\.segmentTitle) == ["Me", "All"])
+    }
+
+    @Test func activityShareControlIsOnlyOnSharedTrips() {
+        #expect(TripActivitySharePresentation.showsActivityShareControl(isSharedTrip: true))
+        #expect(!TripActivitySharePresentation.showsActivityShareControl(isSharedTrip: false))
+    }
+
     @Test func sharedTripWhenAcceptedOrOwnerHasInvitedFriends() {
         #expect(
             TripActivitySharePresentation.isSharedTrip(

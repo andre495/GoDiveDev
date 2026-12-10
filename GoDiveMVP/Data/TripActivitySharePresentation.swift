@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// Per-trip activity sharing (default on) and the trip-page Me / Buddies and media mixes.
+/// Per-trip activity sharing (default on) and the trip-page Me / All mixes.
 enum TripActivitySharePresentation: Sendable {
     nonisolated static let settingsTitle = "Trip Settings"
     nonisolated static let shareActivitiesTitle = "Share my activities"
@@ -9,12 +9,15 @@ enum TripActivitySharePresentation: Sendable {
         "On by default for this trip. GoDive buddies on the trip can see your dives and snorkels from these dates, including photos and videos. Turn this off to keep them off this trip. Notes stay on your log."
     nonisolated static let settingsFooter =
         "This choice is only for this trip. Other trips keep their own setting."
-    nonisolated static let buddiesEmptyMessage =
-        "No shared buddy activities on this trip yet. When GoDive buddies leave activity sharing on, their dives and snorkels show up here."
-    nonisolated static let myMediaSegmentTitle = "My Media"
-    nonisolated static let allMediaSegmentTitle = "All Media"
+    nonisolated static let myMediaSegmentTitle = "Me"
+    nonisolated static let allMediaSegmentTitle = "All"
     nonisolated static let mediaAvatarDiameter: CGFloat = 28
     nonisolated static let ownMediaSharerFallbackName = "You"
+
+    /// Activity sharing belongs on shared trips only.
+    nonisolated static func showsActivityShareControl(isSharedTrip: Bool) -> Bool {
+        isSharedTrip
+    }
 
     /// Accepted invite, or the owner has shared this trip with at least one GoDive friend.
     nonisolated static func isSharedTrip(
@@ -219,25 +222,22 @@ enum TripActivitySharePresentation: Sendable {
 }
 
 enum TripActivitiesFeedScope: String, CaseIterable, Identifiable, Sendable {
-    case all
     case me
-    case buddies
+    case all
 
     var id: String { rawValue }
 
     var segmentTitle: String {
         switch self {
-        case .all: "All"
         case .me: "Me"
-        case .buddies: "Buddies"
+        case .all: "All"
         }
     }
 
     var systemImage: String {
         switch self {
-        case .all: "list.bullet"
         case .me: "book.closed.fill"
-        case .buddies: "person.2.fill"
+        case .all: "list.bullet"
         }
     }
 

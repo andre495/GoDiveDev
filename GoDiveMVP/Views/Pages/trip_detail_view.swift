@@ -30,7 +30,6 @@ struct TripDetailView: View {
     @State private var heroTripMediaID: UUID?
     @State private var gallerySelectedMediaID: UUID?
     @State private var showsEditSheet = false
-    @State private var showsTripSettings = false
     @State private var showsShareSheet = false
     @State private var shareImageURL: URL?
     @State private var isPreparingShare = false
@@ -230,11 +229,6 @@ struct TripDetailView: View {
         }
         .task(id: tripID) {
             await reconcileOutgoingTripShareAcceptancesIfNeeded()
-        }
-        .sheet(isPresented: $showsTripSettings) {
-            if let trip {
-                TripSettingsSheet(trip: trip)
-            }
         }
         .sheet(isPresented: $showsEditSheet) {
             if let trip {
@@ -471,15 +465,31 @@ struct TripDetailView: View {
                 BlueSheetDetailTopChrome(
                     safeTop: safeTop,
                     topInset: topInset,
-                    onSettings: { showsTripSettings = true },
-                    settingsAccessibilityIdentifier: "TripDetail.Settings",
+                    showsEditAction: showsTripSettingsEntry(trip),
                     onEdit: { showsEditSheet = true },
+                    editTitle: tripSettingsEntryTitle(trip),
                     editAccessibilityIdentifier: "TripDetail.Edit",
-                    editAccessibilityLabel: TripPlannerPresentation.editTripToolbarAccessibilityLabel
+                    editAccessibilityLabel: tripSettingsEntryTitle(trip)
                 )
             }
         )
         .accessibilityIdentifier("TripDetail.Content")
+    }
+
+    private func showsTripSettingsEntry(_ trip: DiveTrip) -> Bool {
+        DiveTripShareLineagePresentation.canEditSharedDetails(trip)
+            || TripActivitySharePresentation.showsActivityShareControl(
+                isSharedTrip: TripActivitySharePresentation.isSharedTrip(
+                    isAcceptedInvitee: DiveTripShareLineagePresentation.isAcceptedInvite(trip),
+                    sharedWithFriendCount: trip.sharedWithFriendUIDs.count
+                )
+            )
+    }
+
+    private func tripSettingsEntryTitle(_ trip: DiveTrip) -> String {
+        DiveTripShareLineagePresentation.canEditSharedDetails(trip)
+            ? "Edit"
+            : "Settings"
     }
 
     private func sharerDisplayName(for trip: DiveTrip) -> String? {

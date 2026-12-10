@@ -64,14 +64,14 @@ Each trip opens a map-forward overview:
 === "After the trip starts"
 
     - Stats tiles  
-    - **Trip activities** — **All** (default), **Me**, or **Buddies**. **All** lists your linked dives and snorkels together with buddies who are sharing. When you and friends logged the same type within 10 minutes at the same site (a missing site can join one named site), those activities sit in one collapsed card: a line such as **You and Alex recorded a dive**, the earliest start, and the site. Expand the card for each person’s row; tap a row to open that activity. **Leave group** drops you off the card and keeps the activity in your log. **Me** is your linked dives and snorkels in the trip dates. **Buddies** is dives and snorkels GoDive buddies on this trip are sharing. Tap a buddy activity to open it.  
-    - **Marine life** spotted on linked dives  
+    - **Trip activities** — **Me** or **All** (default). **Me** is your linked dives and snorkels in the trip dates. **All** is those plus dives and snorkels buddies are sharing. When you and friends logged the same type within 10 minutes at the same site (a missing site can join one named site), those activities sit in one collapsed card: a line such as **You and Alex recorded a dive**, the earliest start, and the site. Expand the card for each person’s row; tap a row to open that activity. **Leave group** drops you off the card and keeps the activity in your log.  
+    - **Marine life** — on a shared trip, **Me** (species you tagged) or **All** (yours plus species buddies tagged). On a trip that was never shared, this is the species on your linked dives.  
     - **Buddies** with dive counts  
-    - **Trip media** — **My media**, or **All media** (yours plus buddies who are sharing, with their avatar on each item)  
+    - **Trip media** — on a shared trip, **Me** or **All** (yours plus buddies who are sharing, with their avatar on each item)  
 
-The gear opens **Trip settings**. **Share my activities** is on for this trip until you turn it off. While it is on, buddies on the trip can see your dives, snorkels, and media from these dates. Notes stay on your log. Each trip has its own setting.
+**Edit** opens trip settings for the person who created the trip. They can change the name, countries, dates, and buddies — same blue sheet as **New trip** (**Cancel** / **Done**; **Delete trip** at the bottom). On a shared trip, that same page includes **Share my activities** (on until you turn it off). While it is on, buddies on the trip can see your dives, snorkels, and media from these dates. Notes stay on your log. Someone who joined a shared trip, and did not create it, gets **Settings** instead of **Edit**, and only sees that toggle. A trip that was never shared does not show the toggle.
 
-Use **Edit** to change the trip name, countries, dates, and buddies — same blue sheet as **New trip** (**Cancel** / **Done**; **Delete trip** at the bottom). **Share** exports a share card image with map, buddies, and species highlights (separate from sharing a trip copy with a GoDive friend).
+**Share** exports a share card image with map, buddies, and species highlights (separate from sharing a trip copy with a GoDive friend).
 
 ### Linking dives to trips
 

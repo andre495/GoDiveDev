@@ -1792,6 +1792,17 @@ struct TripPlannerTests {
             #expect(items[1].categoryID == "fishes")
             #expect(items[1].sightingCountLabel == "1 sighting")
             #expect(items[1].hasCatalogEntry)
+            let combined = TripDetailMarineLifePresentation.combinedCarouselItems(
+                own: items,
+                buddySightings: [
+                    .init(catalogUUID: "fish-b", commonName: "French Angelfish"),
+                    .init(catalogUUID: "fish-c", commonName: "Nassau Grouper"),
+                ],
+                catalogByUUID: ["fish-b": french]
+            )
+            #expect(combined.map(\.marineLifeUUID) == ["fish-a", "fish-b", "fish-c"])
+            #expect(combined.first { $0.marineLifeUUID == "fish-b" }?.sightingCount == 2)
+            #expect(combined.first { $0.marineLifeUUID == "fish-a" }?.sightingCount == 3)
         }
 
         @Test func tripDetailMarineLifePresentation_sightingCountLabel_formatsCounts() {

@@ -103,6 +103,7 @@ struct BlueSheetDetailEditAction: View {
     var isEnabled: Bool = true
     let action: () -> Void
     let accessibilityIdentifier: String
+    var title: String = "Edit"
     var accessibilityLabel: String?
     var style: AppEditToolbarButtonStyle = .textLabel
 
@@ -110,6 +111,7 @@ struct BlueSheetDetailEditAction: View {
         AppEditToolbarButton(
             action: action,
             accessibilityIdentifier: accessibilityIdentifier,
+            title: title,
             accessibilityLabel: accessibilityLabel,
             style: style
         )
@@ -124,9 +126,8 @@ struct BlueSheetDetailTopChrome: View {
     /// When **`false`**, trailing **Edit** is omitted (e.g. OpenDiveMap / read-only detail).
     var showsEditAction: Bool = true
     var isEditEnabled: Bool = true
-    var onSettings: (() -> Void)? = nil
-    var settingsAccessibilityIdentifier: String = "Detail.Settings"
     let onEdit: () -> Void
+    var editTitle: String = "Edit"
     var editAccessibilityIdentifier: String
     var editAccessibilityLabel: String?
     var editActionStyle: AppEditToolbarButtonStyle = .textLabel
@@ -146,29 +147,15 @@ struct BlueSheetDetailTopChrome: View {
                 statusBarSafeAreaTop: safeTop,
                 statusBarUsesListChromeFeather: BlueSheetTopChromePresentation.DetailTopFade.usesListStatusBarScrim
             ) {
-                if onSettings != nil || showsEditAction {
-                    HStack(spacing: AppTheme.Spacing.sm) {
-                        if let onSettings {
-                            Button(action: onSettings) {
-                                Image(systemName: "gearshape")
-                                    .appToolbarIconButtonLabel()
-                            }
-                            .appStandaloneIconButtonStyle()
-                            .appHeaderChromeIconForeground()
-                            .accessibilityLabel(TripActivitySharePresentation.settingsTitle)
-                            .accessibilityIdentifier(settingsAccessibilityIdentifier)
-                        }
-                        if showsEditAction {
-                            BlueSheetDetailEditAction(
-                                isEnabled: isEditEnabled,
-                                action: onEdit,
-                                accessibilityIdentifier: editAccessibilityIdentifier,
-                                accessibilityLabel: editAccessibilityLabel,
-                                style: editActionStyle
-                            )
-                        }
-                    }
-                    .appLiquidGlassChromeContainer()
+                if showsEditAction {
+                    BlueSheetDetailEditAction(
+                        isEnabled: isEditEnabled,
+                        action: onEdit,
+                        accessibilityIdentifier: editAccessibilityIdentifier,
+                        title: editTitle,
+                        accessibilityLabel: editAccessibilityLabel,
+                        style: editActionStyle
+                    )
                 }
             }
             .frame(maxWidth: .infinity, alignment: .top)

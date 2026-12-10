@@ -173,6 +173,9 @@ struct TripDetailContentPager: View {
                 marineLifeCatalog: marineLifeCatalog,
                 unitSystem: unitSystem,
                 ownerProfileID: ownerProfileID,
+                isSharedTrip: isSharedTrip,
+                buddyActivityRows: buddyActivityRows,
+                isLoadingBuddyLife: isLoadingBuddyActivities,
                 onOpenDive: onOpenDive
             )
         case .tripActivities:

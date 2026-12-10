@@ -68,6 +68,7 @@ struct TripEditSheetView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if canEditSharedDetails {
                 TripPlannerFormContent(
                     form: $form,
                     selectedBuddyIDs: $selectedBuddyIDs,
@@ -86,7 +87,22 @@ struct TripEditSheetView: View {
                         showsBuddyPicker = true
                     }
                 )
+                }
 
+                if showsActivityShareControl {
+                    Section {
+                        SettingsToggleRow(
+                            title: TripActivitySharePresentation.shareActivitiesTitle,
+                            infoMessage: TripActivitySharePresentation.shareActivitiesInfo,
+                            isOn: shareActivitiesBinding
+                        )
+                        .accessibilityIdentifier("TripSettings.ShareActivities")
+                    } footer: {
+                        Text(TripActivitySharePresentation.settingsFooter)
+                    }
+                }
+
+                if canEditSharedDetails {
                 Section {
                     Button("Delete trip", role: .destructive) {
                         showsDeleteConfirmation = true
@@ -96,7 +112,10 @@ struct TripEditSheetView: View {
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("TripEditSheet.Delete")
                 }
+                }
             }
+            .navigationTitle(sheetTitle)
+            .navigationBarTitleDisplayMode(.inline)
             .scrollContentBackground(.hidden)
             .listStyle(.plain)
             .toolbar {
@@ -108,9 +127,9 @@ struct TripEditSheetView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     AppGlassProminentDoneButton(
-                        action: saveChanges,
+                        action: { canEditSharedDetails ? saveChanges() : dismiss() },
                         accessibilityIdentifier: TripPlannerPresentation.editTripDoneAccessibilityIdentifier,
-                        isEnabled: canSaveTrip && canEditSharedDetails
+                        isEnabled: canEditSharedDetails ? canSaveTrip : true
                     )
                 }
             }
@@ -173,6 +192,32 @@ struct TripEditSheetView: View {
 
     private var canEditSharedDetails: Bool {
         DiveTripShareLineagePresentation.canEditSharedDetails(trip)
+    }
+
+    private var showsActivityShareControl: Bool {
+        TripActivitySharePresentation.showsActivityShareControl(
+            isSharedTrip: TripActivitySharePresentation.isSharedTrip(
+                isAcceptedInvitee: DiveTripShareLineagePresentation.isAcceptedInvite(trip),
+                sharedWithFriendCount: trip.sharedWithFriendUIDs.count
+            )
+        )
+    }
+
+    private var sheetTitle: String {
+        canEditSharedDetails
+            ? TripPlannerPresentation.editTripSheetTitle
+            : TripActivitySharePresentation.settingsTitle
+    }
+
+    private var shareActivitiesBinding: Binding<Bool> {
+        Binding(
+            get: { trip.sharesActivitiesWithTripBuddies },
+            set: { newValue in
+                trip.sharesActivitiesWithTripBuddies = newValue
+                trip.updatedAt = .now
+                try? modelContext.save()
+            }
+        )
     }
 
     private var saveErrorBinding: Binding<Bool> {

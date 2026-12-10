@@ -6,32 +6,91 @@ struct TripDetailMarineLifeSection: View {
     let marineLifeCatalog: [MarineLife]
     let unitSystem: DiveDisplayUnitSystem
     let ownerProfileID: UUID?
+    var isSharedTrip: Bool = false
+    var buddyActivityRows: [LogbookBuddyFeedPresentation.Row] = []
+    var isLoadingBuddyLife: Bool = false
     var onOpenDive: (UUID) -> Void
+
+    @State private var scope: TripMarineLifeFeedScope = .all
 
     private let columns = [
         GridItem(.flexible(), spacing: AppTheme.Spacing.md),
         GridItem(.flexible(), spacing: AppTheme.Spacing.md),
     ]
 
-    var body: some View {
-        Group {
-            if items.isEmpty {
-                Text(DiveTripPresentation.tripMarineLifeEmptyMessage)
-                    .font(.body)
-                    .foregroundStyle(AppTheme.Colors.secondaryText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("TripDetail.MarineLife.Empty")
-            } else {
-                LazyVGrid(columns: columns, spacing: AppTheme.Spacing.md) {
-                    ForEach(items) { item in
-                        mosaicCard(for: item)
-                    }
-                }
-                .accessibilityIdentifier("TripDetail.MarineLife.Grid")
+    private var displayedItems: [TripDetailMarineLifeCarouselItem] {
+        guard isSharedTrip, scope == .all else { return items }
+        let catalogByUUID = Dictionary(
+            uniqueKeysWithValues: marineLifeCatalog.map { ($0.uuid, $0.fieldGuideCatalogSnapshot) }
+        )
+        let sightings = buddyActivityRows.flatMap { row in
+            row.dive.sightings.map {
+                TripDetailMarineLifePresentation.BuddyMarineLifeSighting(
+                    catalogUUID: $0.catalogUUID,
+                    commonName: $0.commonName
+                )
             }
+        }
+        return TripDetailMarineLifePresentation.combinedCarouselItems(
+            own: items,
+            buddySightings: sightings,
+            catalogByUUID: catalogByUUID
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
+            if isSharedTrip {
+                TripDetailSegmentToggle(
+                    accessibilityLabel: "Trip marine life",
+                    accessibilityIdentifier: "TripDetail.MarineLife.Scope",
+                    segments: TripMarineLifeFeedScope.allCases.map { scope in
+                        .init(
+                            id: scope.rawValue,
+                            title: scope.segmentTitle,
+                            systemImage: scope.systemImage,
+                            accessibilityIdentifier: "TripDetail.MarineLife.Scope.\(scope.rawValue)"
+                        )
+                    },
+                    selectedID: scope.rawValue,
+                    onSelect: { id in
+                        if let next = TripMarineLifeFeedScope(rawValue: id) {
+                            scope = next
+                        }
+                    }
+                )
+            }
+            lifeGrid
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityIdentifier("TripDetail.MarineLifeSection")
+    }
+
+    @ViewBuilder
+    private var lifeGrid: some View {
+        let shown = displayedItems
+        if isSharedTrip, scope == .all, isLoadingBuddyLife, shown.isEmpty {
+            HStack(spacing: AppTheme.Spacing.sm) {
+                GoDiveRotateLoadingIndicator()
+                Text(TripDetailBuddyActivitiesPresentation.loadingMessage)
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.Colors.secondaryText)
+            }
+            .accessibilityIdentifier("TripDetail.MarineLife.All.Loading")
+        } else if shown.isEmpty {
+            Text(DiveTripPresentation.tripMarineLifeEmptyMessage)
+                .font(.body)
+                .foregroundStyle(AppTheme.Colors.secondaryText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("TripDetail.MarineLife.Empty")
+        } else {
+            LazyVGrid(columns: columns, spacing: AppTheme.Spacing.md) {
+                ForEach(shown) { item in
+                    mosaicCard(for: item)
+                }
+            }
+            .accessibilityIdentifier("TripDetail.MarineLife.Grid")
+        }
     }
 
     @ViewBuilder

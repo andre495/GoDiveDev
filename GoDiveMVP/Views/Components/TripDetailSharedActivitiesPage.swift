@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shared-trip activities: Me (your linked dives and in-window snorkels) and Buddies.
+/// Trip activities: Me, or All (you plus buddies who are sharing).
 struct TripDetailSharedActivitiesPage: View {
     @Binding var scope: TripActivitiesFeedScope
     let linkedDiveRows: [DiveLogbookRowDisplayData]
@@ -39,13 +39,6 @@ struct TripDetailSharedActivitiesPage: View {
                 allContent
             case .me:
                 meContent
-            case .buddies:
-                TripDetailBuddyActivitiesSection(
-                    rows: buddyRows,
-                    isLoading: isLoadingBuddies,
-                    emptyMessage: TripActivitySharePresentation.buddiesEmptyMessage,
-                    onOpenRow: onOpenBuddy
-                )
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

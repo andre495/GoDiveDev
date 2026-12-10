@@ -31,6 +31,7 @@ struct TripDetailSegmentToggle: View {
             in: .rect(cornerRadius: LogbookFeedScopeTogglePresentation.shellCornerRadius)
         )
         .fixedSize(horizontal: true, vertical: false)
+        .frame(maxWidth: .infinity, alignment: .center)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityIdentifier(accessibilityIdentifier)
