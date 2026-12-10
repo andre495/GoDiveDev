@@ -36,7 +36,7 @@ struct TripPlannerListRowDisplayData: Equatable, Sendable {
     let inviteBadgeTitle: String?
     var buddyAvatars: [TripPlannerListBuddyAvatar] = []
     var buddyOthersLabel: String? = nil
-    /// One stable pick from the trip, then up to three more. Empty hides the carousel.
+    /// Pages in the card carousel. Empty hides it. One page shows at a time.
     var carouselMediaPhotoIDs: [UUID] = []
 
     var secondaryDetailLine: String {
@@ -267,7 +267,12 @@ enum TripPlannerPresentation: Sendable {
         )
     }
 
-    /// First id is a stable pick from the trip. Up to three more follow. Empty when the trip has no media.
+    /// Page dots when the card can swipe to another photo.
+    nonisolated static func showsCarouselPageControl(mediaCount: Int) -> Bool {
+        mediaCount > 1
+    }
+
+    /// First id is a stable pick from the trip. Up to three more follow, one page at a time. Empty when the trip has no media.
     nonisolated static func carouselMediaPhotoIDs(tripID: UUID, mediaIDs: [UUID]) -> [UUID] {
         guard !mediaIDs.isEmpty else { return [] }
         let ranked = mediaIDs.enumerated().sorted { lhs, rhs in

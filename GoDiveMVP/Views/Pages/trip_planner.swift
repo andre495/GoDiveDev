@@ -172,38 +172,20 @@ struct TripPlannerView: View {
         }
     }
 
-    @ViewBuilder
     private func tripListRow(trip: DiveTrip, rowData: TripPlannerListRowDisplayData) -> some View {
-        let rowLabel = TripPlannerListRow(
+        TripPlannerListRow(
+            tripID: trip.id,
             data: rowData,
+            onOpenTrip: openTripDetail.map { open in
+                { open(trip.id) }
+            },
             onTapMediaPreview: { mediaID in
                 openTripMedia(tripID: trip.id, mediaID: mediaID)
             }
         )
-
-        if let openTripDetail {
-            Button {
-                openTripDetail(trip.id)
-            } label: {
-                rowLabel
-            }
-            .buttonStyle(.plain)
-            .navigationLinkIndicatorVisibility(.hidden)
-            .listRowInsets(tripCardRowInsets)
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
-        } else {
-            NavigationLink {
-                TripDetailView(tripID: trip.id)
-            } label: {
-                rowLabel
-            }
-            .buttonStyle(.plain)
-            .navigationLinkIndicatorVisibility(.hidden)
-            .listRowInsets(tripCardRowInsets)
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
-        }
+        .listRowInsets(tripCardRowInsets)
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
     }
 
     private var tripCardRowInsets: EdgeInsets {

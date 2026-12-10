@@ -15,6 +15,8 @@ struct LogbookRowMediaPreviewView: View {
     var placeholderStyle: PlaceholderStyle = .surfaceMuted
     /// When **`true`**, use **`extent`** as-is (search compact rows); logbook rows still enforce **`logbookRowMediaPreviewMinExtent`**.
     var allowsCompactExtent: Bool = false
+    /// Fills the parent instead of a square **`extent`**. Parent supplies the frame.
+    var fillsContainer: Bool = false
 
     @Environment(\.modelContext) private var modelContext
     @State private var diveMedia: DiveMediaPhoto?
@@ -34,16 +36,16 @@ struct LogbookRowMediaPreviewView: View {
             if let diveMedia {
                 DiveActivityMediaThumbnailView(
                     media: diveMedia,
-                    size: resolvedExtent,
-                    cornerRadius: DiveActivityMediaPresentation.logbookRowMediaPreviewCornerRadius,
+                    size: thumbnailSize,
+                    cornerRadius: thumbnailCornerRadius,
                     showsPlayBadge: true,
                     prefersStoredPreviewOnly: true
                 )
             } else if let snorkelMedia {
                 SnorkelActivityMediaThumbnailView(
                     media: snorkelMedia,
-                    size: resolvedExtent,
-                    cornerRadius: DiveActivityMediaPresentation.logbookRowMediaPreviewCornerRadius,
+                    size: thumbnailSize,
+                    cornerRadius: thumbnailCornerRadius,
                     showsPlayBadge: true,
                     prefersStoredPreviewOnly: true
                 )
@@ -51,11 +53,27 @@ struct LogbookRowMediaPreviewView: View {
                 logbookRowMediaPlaceholder
             }
         }
-        .frame(width: resolvedExtent, height: resolvedExtent, alignment: .trailing)
+        .frame(
+            width: fillsContainer ? nil : resolvedExtent,
+            height: fillsContainer ? nil : resolvedExtent,
+            alignment: .trailing
+        )
+        .frame(
+            maxWidth: fillsContainer ? .infinity : nil,
+            maxHeight: fillsContainer ? .infinity : nil
+        )
         .accessibilityLabel(accessibilityPreviewLabel)
         .task(id: loadTaskID) {
             await loadMedia()
         }
+    }
+
+    private var thumbnailSize: CGFloat {
+        fillsContainer ? 0 : resolvedExtent
+    }
+
+    private var thumbnailCornerRadius: CGFloat {
+        fillsContainer ? 0 : DiveActivityMediaPresentation.logbookRowMediaPreviewCornerRadius
     }
 
     private var loadTaskID: String {

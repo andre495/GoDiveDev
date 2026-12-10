@@ -287,6 +287,8 @@ struct TripPlannerTests {
             #expect(TripPlannerPresentation.buddyOthersLabel(additionalCount: 0) == nil)
             #expect(TripPlannerPresentation.buddyOthersLabel(additionalCount: 1) == "+1 other")
             #expect(TripPlannerPresentation.buddyOthersLabel(additionalCount: 3) == "+3 others")
+            #expect(TripPlannerPresentation.showsCarouselPageControl(mediaCount: 1) == false)
+            #expect(TripPlannerPresentation.showsCarouselPageControl(mediaCount: 4) == true)
             let tripID = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!
             let mediaIDs = (0..<6).map { _ in UUID() }
             let carousel = TripPlannerPresentation.carouselMediaPhotoIDs(tripID: tripID, mediaIDs: mediaIDs)

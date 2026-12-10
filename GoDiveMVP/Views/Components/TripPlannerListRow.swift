@@ -1,19 +1,67 @@
 import SwiftUI
 
-/// Trip list card — name and dates, countries, buddy avatars, your dive count, and media when the trip has any.
+/// Trip list card — name and dates, countries, buddy avatars, your dive count, and one photo at a time.
 struct TripPlannerListRow: View, Equatable {
+    let tripID: UUID
     let data: TripPlannerListRowDisplayData
-    /// Opens trip overview on the **media** pager (does not trigger the row **`NavigationLink`**).
+    /// Opens the trip. When nil, the summary uses a **`NavigationLink`**.
+    var onOpenTrip: (() -> Void)?
+    /// Opens trip overview on the **media** pager (does not trigger the row navigation).
     var onTapMediaPreview: ((UUID) -> Void)?
 
     static func == (lhs: TripPlannerListRow, rhs: TripPlannerListRow) -> Bool {
-        lhs.data == rhs.data
+        lhs.tripID == rhs.tripID && lhs.data == rhs.data
     }
 
-    private var leadMediaExtent: CGFloat { 120 }
-    private var extraMediaExtent: CGFloat { 88 }
+    private var carouselHeight: CGFloat { 168 }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
+            summaryControl
+
+            if !data.carouselMediaPhotoIDs.isEmpty {
+                TripPlannerListMediaCarousel(
+                    photoIDs: data.carouselMediaPhotoIDs,
+                    height: carouselHeight,
+                    onTap: onTapMediaPreview
+                )
+            }
+        }
+        .padding(AppTheme.Spacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(AppListTileCardChrome.fill)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(AppListTileCardChrome.stroke, lineWidth: AppListTileCardChrome.strokeWidth)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var summaryControl: some View {
+        Group {
+            if let onOpenTrip {
+                Button(action: onOpenTrip) {
+                    summary
+                }
+                .buttonStyle(.plain)
+            } else {
+                NavigationLink {
+                    TripDetailView(tripID: tripID)
+                } label: {
+                    summary
+                }
+                .buttonStyle(.plain)
+                .navigationLinkIndicatorVisibility(.hidden)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(TripPlannerPresentation.listRowAccessibilityLabel(for: data))
+    }
+
+    private var summary: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
             HStack(alignment: .firstTextBaseline, spacing: AppTheme.Spacing.sm) {
                 HStack(spacing: AppTheme.Spacing.sm) {
@@ -83,45 +131,98 @@ struct TripPlannerListRow: View, Equatable {
                     .foregroundStyle(AppTheme.Colors.accent)
                     .lineLimit(1)
             }
+        }
+    }
+}
 
-            if !data.carouselMediaPhotoIDs.isEmpty {
-                HStack(spacing: AppTheme.Spacing.sm) {
-                    ForEach(Array(data.carouselMediaPhotoIDs.enumerated()), id: \.element) { index, photoID in
-                        mediaPreview(
-                            photoID: photoID,
-                            extent: index == 0 ? leadMediaExtent : extraMediaExtent
-                        )
+/// One full-width photo. Swipe sideways for the next. The scroll view sits in an overlay so its pages cannot widen the card.
+private struct TripPlannerListMediaCarousel: View {
+    let photoIDs: [UUID]
+    let height: CGFloat
+    var onTap: ((UUID) -> Void)?
+
+    @State private var visiblePhotoID: UUID?
+
+    private var currentIndex: Int {
+        guard let visiblePhotoID, let index = photoIDs.firstIndex(of: visiblePhotoID) else { return 0 }
+        return index
+    }
+
+    var body: some View {
+        VStack(spacing: AppTheme.Spacing.sm) {
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: height)
+                .overlay {
+                    GeometryReader { geometry in
+                        pager(width: geometry.size.width, height: geometry.size.height)
                     }
-                    Spacer(minLength: 0)
                 }
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            if TripPlannerPresentation.showsCarouselPageControl(mediaCount: photoIDs.count) {
+                HStack(spacing: 6) {
+                    ForEach(photoIDs.indices, id: \.self) { index in
+                        Circle()
+                            .fill(
+                                index == currentIndex
+                                    ? AppTheme.Colors.accent
+                                    : AppTheme.Colors.tabUnselected.opacity(0.35)
+                            )
+                            .frame(width: 6, height: 6)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
             }
         }
-        .padding(AppTheme.Spacing.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(AppTheme.Colors.surfaceElevated)
+        .accessibilityElement(children: .contain)
+        .onAppear {
+            if visiblePhotoID == nil {
+                visiblePhotoID = photoIDs.first
+            }
         }
-        .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(AppTheme.Colors.tabUnselected.opacity(0.12), lineWidth: 1)
+        .onChange(of: photoIDs) { _, ids in
+            if let visiblePhotoID, ids.contains(visiblePhotoID) { return }
+            visiblePhotoID = ids.first
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(TripPlannerPresentation.listRowAccessibilityLabel(for: data))
+    }
+
+    private func pager(width: CGFloat, height: CGFloat) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 0) {
+                ForEach(photoIDs, id: \.self) { photoID in
+                    mediaPage(photoID: photoID)
+                        .frame(width: width, height: height)
+                        .clipped()
+                        .id(photoID)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .scrollPosition(id: $visiblePhotoID)
+        .frame(width: width, height: height)
+        .clipped()
     }
 
     @ViewBuilder
-    private func mediaPreview(photoID: UUID, extent: CGFloat) -> some View {
+    private func mediaPage(photoID: UUID) -> some View {
         let preview = LogbookRowMediaPreviewView(
             photoID: photoID,
-            extent: extent,
-            allowsCompactExtent: true
+            extent: height,
+            allowsCompactExtent: true,
+            fillsContainer: true
         )
-        if let onTapMediaPreview {
+        if let onTap {
             Button {
-                onTapMediaPreview(photoID)
+                onTap(photoID)
             } label: {
                 preview
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Open trip media")
