@@ -1795,14 +1795,23 @@ struct TripPlannerTests {
             let combined = TripDetailMarineLifePresentation.combinedCarouselItems(
                 own: items,
                 buddySightings: [
-                    .init(catalogUUID: "fish-b", commonName: "French Angelfish"),
-                    .init(catalogUUID: "fish-c", commonName: "Nassau Grouper"),
+                    .init(catalogUUID: "fish-b", commonName: "French Angelfish", sharerID: "alex", sharerDisplayName: "Alex"),
+                    .init(catalogUUID: "fish-c", commonName: "Nassau Grouper", sharerID: "sam", sharerDisplayName: "Sam"),
                 ],
-                catalogByUUID: ["fish-b": french]
+                catalogByUUID: ["fish-b": french],
+                ownSharer: TripActivitySharePresentation.TripAllSharerBadge(
+                    id: "viewer",
+                    displayName: "You",
+                    photoURL: nil,
+                    isViewer: true
+                )
             )
             #expect(combined.map(\.marineLifeUUID) == ["fish-a", "fish-b", "fish-c"])
             #expect(combined.first { $0.marineLifeUUID == "fish-b" }?.sightingCount == 2)
             #expect(combined.first { $0.marineLifeUUID == "fish-a" }?.sightingCount == 3)
+            #expect(combined.first { $0.marineLifeUUID == "fish-a" }?.sharers.map(\.id) == ["viewer"])
+            #expect(combined.first { $0.marineLifeUUID == "fish-b" }?.sharers.map(\.id) == ["viewer", "alex"])
+            #expect(combined.first { $0.marineLifeUUID == "fish-c" }?.sharers.map(\.id) == ["sam"])
         }
 
         @Test func tripDetailMarineLifePresentation_sightingCountLabel_formatsCounts() {

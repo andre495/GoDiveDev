@@ -8,6 +8,8 @@ struct TripDetailSharedActivitiesPage: View {
     let buddyRows: [LogbookBuddyFeedPresentation.Row]
     let isLoadingBuddies: Bool
     var isSharedTrip: Bool = false
+    var ownerDisplayName: String = TripActivitySharePresentation.ownMediaSharerFallbackName
+    var ownerProfilePhoto: Data? = nil
     let onOpenDive: (UUID) -> Void
     let onOpenSnorkel: (UUID) -> Void
     let onOpenBuddy: (LogbookBuddyFeedPresentation.Row) -> Void
@@ -50,6 +52,16 @@ struct TripDetailSharedActivitiesPage: View {
         Dictionary(uniqueKeysWithValues: buddyRows.map { ($0.id, $0) })
     }
 
+    private var viewerBadge: TripActivitySharePresentation.TripAllSharerBadge {
+        let trimmed = ownerDisplayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return TripActivitySharePresentation.TripAllSharerBadge(
+            id: "viewer",
+            displayName: trimmed.isEmpty ? TripActivitySharePresentation.ownMediaSharerFallbackName : trimmed,
+            photoURL: nil,
+            isViewer: true
+        )
+    }
+
     private var allEntries: [ActivityGroupMatching.FeedEntry] {
         let _ = groupOptOutRevision
         let viewerDives = linkedDiveRows.map {
@@ -70,13 +82,69 @@ struct TripDetailSharedActivitiesPage: View {
                 locationName: nil
             )
         }
-        return ActivityGroupMatching.feed(
+        let grouped = ActivityGroupMatching.feed(
             participants: ActivityGroupMatching.participants(
                 buddyRows: buddyRows,
                 viewerActivities: viewerDives + viewerSnorkels,
                 optedOutIDs: ActivityGroupOptOutStore.ids()
             )
         )
+        let viewerIDsInGroups = Set(
+            grouped.flatMap { entry -> [String] in
+                guard case .group(let group) = entry else { return [] }
+                return group.participants.filter(\.isViewer).map(\.id)
+            }
+        )
+        var timed: [(Date, String, ActivityGroupMatching.FeedEntry)] = grouped.map { entry in
+            switch entry {
+            case .group(let group):
+                return (group.earliestStart, entry.id, entry)
+            case .single(let id):
+                return (buddyRowsByID[id]?.dive.startTime ?? .distantPast, entry.id, entry)
+            }
+        }
+        for row in linkedDiveRows {
+            let id = ActivityGroupMatching.viewerDiveID(row.id)
+            guard !viewerIDsInGroups.contains(id) else { continue }
+            timed.append((row.startTime, id, .single(id)))
+        }
+        for row in ownSnorkelRows {
+            let id = ActivityGroupMatching.viewerSnorkelID(row.id)
+            guard !viewerIDsInGroups.contains(id) else { continue }
+            timed.append((row.startTime, id, .single(id)))
+        }
+        timed.sort { lhs, rhs in
+            if lhs.0 != rhs.0 { return lhs.0 > rhs.0 }
+            return lhs.1 < rhs.1
+        }
+        return timed.map(\.2)
+    }
+
+    private func cornerSharers(for group: ActivityGroupMatching.Group) -> [TripActivitySharePresentation.TripAllSharerBadge] {
+        var badges: [TripActivitySharePresentation.TripAllSharerBadge] = []
+        var seen = Set<String>()
+        let ordered = group.participants.sorted { lhs, rhs in
+            if lhs.isViewer != rhs.isViewer { return lhs.isViewer }
+            return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
+        }
+        for participant in ordered {
+            let id = participant.isViewer ? viewerBadge.id : participant.ownerKey
+            guard seen.insert(id).inserted else { continue }
+            if participant.isViewer {
+                badges.append(viewerBadge)
+            } else {
+                let photo = buddyRows.first { $0.friendUID == participant.ownerKey }?.friendPhotoURL
+                badges.append(
+                    TripActivitySharePresentation.TripAllSharerBadge(
+                        id: id,
+                        displayName: participant.displayName,
+                        photoURL: photo,
+                        isViewer: false
+                    )
+                )
+            }
+        }
+        return badges
     }
 
     @ViewBuilder
@@ -92,7 +160,7 @@ struct TripDetailSharedActivitiesPage: View {
         } else if buddyRows.isEmpty {
             VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
                 if !linkedDiveRows.isEmpty || !ownSnorkelRows.isEmpty {
-                    meContent
+                    ownAllRows
                 }
                 if !isLoadingBuddies {
                     TripBuddyContributionPlaceholder(
@@ -115,16 +183,20 @@ struct TripDetailSharedActivitiesPage: View {
     private func allEntry(_ entry: ActivityGroupMatching.FeedEntry) -> some View {
         switch entry {
         case .group(let group):
-            ActivityGroupCardView(group: group, onOpen: openGroupedParticipant) {
-                leave(group)
-            }
+            ActivityGroupCardView(
+                group: group,
+                onOpen: openGroupedParticipant,
+                onLeave: { leave(group) },
+                cornerSharers: cornerSharers(for: group),
+                viewerProfilePhoto: ownerProfilePhoto
+            )
         case .single(let id):
             if let diveID = ActivityGroupMatching.parseViewerDiveID(id),
                let row = linkedDiveRows.first(where: { $0.id == diveID }) {
                 Button {
                     onOpenDive(diveID)
                 } label: {
-                    LogbookActivityRow(data: row)
+                    ownDiveAllRow(row)
                 }
                 .buttonStyle(.plain)
             } else if let snorkelID = ActivityGroupMatching.parseViewerSnorkelID(id),
@@ -132,14 +204,14 @@ struct TripDetailSharedActivitiesPage: View {
                 Button {
                     onOpenSnorkel(snorkelID)
                 } label: {
-                    ownSnorkelRow(row)
+                    ownSnorkelRow(row, showsCornerAvatar: true)
                 }
                 .buttonStyle(.plain)
             } else if let row = buddyRowsByID[id] {
                 Button {
                     onOpenBuddy(row)
                 } label: {
-                    TripDetailBuddyActivityRow(row: row)
+                    TripDetailBuddyActivityRow(row: row, usesCornerAvatar: true)
                 }
                 .buttonStyle(.plain)
             }
@@ -200,7 +272,42 @@ struct TripDetailSharedActivitiesPage: View {
         }
     }
 
-    private func ownSnorkelRow(_ row: TripActivitySharePresentation.OwnSnorkelRow) -> some View {
+    private var ownAllRows: some View {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
+            ForEach(linkedDiveRows) { row in
+                Button {
+                    onOpenDive(row.id)
+                } label: {
+                    ownDiveAllRow(row)
+                }
+                .buttonStyle(.plain)
+            }
+            ForEach(ownSnorkelRows) { row in
+                Button {
+                    onOpenSnorkel(row.id)
+                } label: {
+                    ownSnorkelRow(row, showsCornerAvatar: true)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func ownDiveAllRow(_ row: DiveLogbookRowDisplayData) -> some View {
+        LogbookActivityRow(data: row, reservesCornerAvatar: true)
+            .overlay(alignment: .topLeading) {
+                TripAllSharerAvatars(
+                    badges: [viewerBadge],
+                    viewerProfilePhoto: ownerProfilePhoto
+                )
+                .padding(6)
+            }
+    }
+
+    private func ownSnorkelRow(
+        _ row: TripActivitySharePresentation.OwnSnorkelRow,
+        showsCornerAvatar: Bool = false
+    ) -> some View {
         HStack(alignment: .center, spacing: AppTheme.Spacing.md) {
             Image(systemName: LogbookActivityRowPresentation.snorkelLeadingSymbolName)
                 .font(.body.weight(.semibold))
@@ -222,6 +329,7 @@ struct TripDetailSharedActivitiesPage: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.top, showsCornerAvatar ? TripActivitySharePresentation.mediaAvatarDiameter + 4 : 0)
         .padding(LogbookActivityRowLayout.cardPadding)
         .background {
             RoundedRectangle(cornerRadius: LogbookActivityRowLayout.cardCornerRadius, style: .continuous)
@@ -230,6 +338,15 @@ struct TripDetailSharedActivitiesPage: View {
         .overlay {
             RoundedRectangle(cornerRadius: LogbookActivityRowLayout.cardCornerRadius, style: .continuous)
                 .stroke(AppTheme.Colors.tabUnselected.opacity(0.12), lineWidth: 1)
+        }
+        .overlay(alignment: .topLeading) {
+            if showsCornerAvatar {
+                TripAllSharerAvatars(
+                    badges: [viewerBadge],
+                    viewerProfilePhoto: ownerProfilePhoto
+                )
+                .padding(6)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(TripActivitySharePresentation.ownSnorkelSubtitle(

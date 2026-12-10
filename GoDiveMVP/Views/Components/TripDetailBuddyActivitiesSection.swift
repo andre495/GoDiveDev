@@ -46,6 +46,8 @@ struct TripDetailBuddyActivitiesSection: View {
 
 struct TripDetailBuddyActivityRow: View {
     let row: LogbookBuddyFeedPresentation.Row
+    /// All trip lists put the buddy avatar in the top-left corner instead of the leading slot.
+    var usesCornerAvatar: Bool = false
 
     private var kindSymbol: String {
         row.dive.resolvedActivityKind == .snorkel
@@ -55,11 +57,19 @@ struct TripDetailBuddyActivityRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: AppTheme.Spacing.md) {
-            FriendSharedMapOwnerAvatarView(
-                displayName: row.friendDisplayName,
-                photoURL: row.friendPhotoURL,
-                diameter: 40
-            )
+            if usesCornerAvatar {
+                Image(systemName: kindSymbol)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(AppTheme.Colors.accent)
+                    .frame(width: 40, height: 40)
+                    .accessibilityHidden(true)
+            } else {
+                FriendSharedMapOwnerAvatarView(
+                    displayName: row.friendDisplayName,
+                    photoURL: row.friendPhotoURL,
+                    diameter: 40
+                )
+            }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.friendDisplayName)
@@ -73,11 +83,14 @@ struct TripDetailBuddyActivityRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Image(systemName: kindSymbol)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(AppTheme.Colors.accent)
-                .accessibilityHidden(true)
+            if !usesCornerAvatar {
+                Image(systemName: kindSymbol)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(AppTheme.Colors.accent)
+                    .accessibilityHidden(true)
+            }
         }
+        .padding(.top, usesCornerAvatar ? TripActivitySharePresentation.mediaAvatarDiameter + 4 : 0)
         .padding(LogbookActivityRowLayout.cardPadding)
         .background {
             RoundedRectangle(cornerRadius: LogbookActivityRowLayout.cardCornerRadius, style: .continuous)
@@ -86,6 +99,21 @@ struct TripDetailBuddyActivityRow: View {
         .overlay {
             RoundedRectangle(cornerRadius: LogbookActivityRowLayout.cardCornerRadius, style: .continuous)
                 .stroke(AppTheme.Colors.tabUnselected.opacity(0.12), lineWidth: 1)
+        }
+        .overlay(alignment: .topLeading) {
+            if usesCornerAvatar {
+                TripAllSharerAvatars(
+                    badges: [
+                        TripActivitySharePresentation.TripAllSharerBadge(
+                            id: row.friendUID,
+                            displayName: row.friendDisplayName,
+                            photoURL: row.friendPhotoURL,
+                            isViewer: false
+                        )
+                    ]
+                )
+                .padding(6)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(

@@ -9,6 +9,8 @@ struct TripDetailMarineLifeCarouselItem: Equatable, Identifiable, Sendable {
     let sightingCount: Int
     let sightingCountLabel: String
     let hasCatalogEntry: Bool
+    /// People who tagged this species. Empty on Me; filled for All.
+    var sharers: [TripActivitySharePresentation.TripAllSharerBadge] = []
 }
 
 /// Me (species you tagged) or All (yours plus buddies on a shared trip).
@@ -94,7 +96,8 @@ enum TripDetailMarineLifePresentation: Sendable {
     nonisolated static func combinedCarouselItems(
         own: [TripDetailMarineLifeCarouselItem],
         buddySightings: [BuddyMarineLifeSighting],
-        catalogByUUID: [String: MarineLifeCatalogSnapshot]
+        catalogByUUID: [String: MarineLifeCatalogSnapshot],
+        ownSharer: TripActivitySharePresentation.TripAllSharerBadge? = nil
     ) -> [TripDetailMarineLifeCarouselItem] {
         struct Bucket {
             var uuid: String
@@ -103,6 +106,14 @@ enum TripDetailMarineLifePresentation: Sendable {
             var snapshot: MarineLifeCatalogSnapshot?
             var categoryID: String
             var hasCatalog: Bool
+            var sharers: [TripActivitySharePresentation.TripAllSharerBadge]
+        }
+
+        func sharers(adding badge: TripActivitySharePresentation.TripAllSharerBadge?, to current: [TripActivitySharePresentation.TripAllSharerBadge]) -> [TripActivitySharePresentation.TripAllSharerBadge] {
+            guard let badge else { return current }
+            let id = badge.id.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !id.isEmpty, !current.contains(where: { $0.id == id }) else { return current }
+            return current + [badge]
         }
 
         var buckets: [String: Bucket] = [:]
@@ -113,7 +124,8 @@ enum TripDetailMarineLifePresentation: Sendable {
                 count: item.sightingCount,
                 snapshot: item.catalogSnapshot,
                 categoryID: item.categoryID,
-                hasCatalog: item.hasCatalogEntry
+                hasCatalog: item.hasCatalogEntry,
+                sharers: sharers(adding: ownSharer, to: item.sharers)
             )
         }
 
@@ -122,8 +134,15 @@ enum TripDetailMarineLifePresentation: Sendable {
             let uuid = sighting.catalogUUID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let key = uuid.isEmpty ? "name:\(name.lowercased())" : uuid
             guard key != "name:" else { continue }
+            let badge = TripActivitySharePresentation.TripAllSharerBadge(
+                id: sighting.sharerID,
+                displayName: sighting.sharerDisplayName,
+                photoURL: sighting.sharerPhotoURL,
+                isViewer: false
+            )
             if var existing = buckets[key] {
                 existing.count += 1
+                existing.sharers = sharers(adding: badge, to: existing.sharers)
                 buckets[key] = existing
                 continue
             }
@@ -134,7 +153,8 @@ enum TripDetailMarineLifePresentation: Sendable {
                     count: 1,
                     snapshot: catalog,
                     categoryID: FieldGuideTaxonomy.resolvedCategoryID(for: catalog),
-                    hasCatalog: true
+                    hasCatalog: true,
+                    sharers: sharers(adding: badge, to: [])
                 )
             } else {
                 let display = name.isEmpty ? "Marine life" : name
@@ -144,7 +164,8 @@ enum TripDetailMarineLifePresentation: Sendable {
                     count: 1,
                     snapshot: nil,
                     categoryID: "fishes",
-                    hasCatalog: false
+                    hasCatalog: false,
+                    sharers: sharers(adding: badge, to: [])
                 )
             }
         }
@@ -168,7 +189,8 @@ enum TripDetailMarineLifePresentation: Sendable {
                     categoryID: bucket.categoryID,
                     sightingCount: bucket.count,
                     sightingCountLabel: sightingCountLabel(count: bucket.count),
-                    hasCatalogEntry: bucket.hasCatalog
+                    hasCatalogEntry: bucket.hasCatalog,
+                    sharers: bucket.sharers
                 )
             }
             .sorted {
@@ -181,6 +203,9 @@ enum TripDetailMarineLifePresentation: Sendable {
     struct BuddyMarineLifeSighting: Sendable, Equatable {
         var catalogUUID: String?
         var commonName: String
+        var sharerID: String = ""
+        var sharerDisplayName: String = ""
+        var sharerPhotoURL: String? = nil
     }
 
     nonisolated static func sightingCountLabel(count: Int) -> String {

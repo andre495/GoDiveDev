@@ -176,6 +176,8 @@ struct TripDetailContentPager: View {
                 isSharedTrip: isSharedTrip,
                 buddyActivityRows: buddyActivityRows,
                 isLoadingBuddyLife: isLoadingBuddyActivities,
+                ownerDisplayName: ownerDisplayName,
+                ownerProfilePhoto: ownerProfilePhoto,
                 onOpenDive: onOpenDive
             )
         case .tripActivities:
@@ -186,6 +188,8 @@ struct TripDetailContentPager: View {
                 buddyRows: buddyActivityRows,
                 isLoadingBuddies: isLoadingBuddyActivities,
                 isSharedTrip: isSharedTrip,
+                ownerDisplayName: ownerDisplayName,
+                ownerProfilePhoto: ownerProfilePhoto,
                 onOpenDive: onOpenDive,
                 onOpenSnorkel: onOpenSnorkel,
                 onOpenBuddy: onOpenBuddySharedActivity

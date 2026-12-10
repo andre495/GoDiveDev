@@ -173,6 +173,14 @@ enum TripActivitySharePresentation: Sendable {
         return parts.joined(separator: " · ")
     }
 
+    /// Person shown on an All card: you, or a buddy who shared the activity.
+    struct TripAllSharerBadge: Equatable, Identifiable, Sendable {
+        var id: String
+        var displayName: String
+        var photoURL: String?
+        var isViewer: Bool
+    }
+
     struct MediaGridItem: Identifiable, Equatable, Sendable {
         var id: String
         var isOwnMedia: Bool

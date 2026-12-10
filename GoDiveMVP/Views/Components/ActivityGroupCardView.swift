@@ -5,11 +5,19 @@ struct ActivityGroupCardView: View {
     let group: ActivityGroupMatching.Group
     var onOpen: (ActivityGroupMatching.Participant) -> Void
     var onLeave: () -> Void
+    var cornerSharers: [TripActivitySharePresentation.TripAllSharerBadge] = []
+    var viewerProfilePhoto: Data? = nil
 
     @State private var isExpanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
+            if !cornerSharers.isEmpty {
+                TripAllSharerAvatars(
+                    badges: cornerSharers,
+                    viewerProfilePhoto: viewerProfilePhoto
+                )
+            }
             Button {
                 isExpanded.toggle()
             } label: {

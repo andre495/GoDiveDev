@@ -13,6 +13,8 @@ struct LogbookActivityRow: View, Equatable {
     let data: DiveLogbookRowDisplayData
     /// When set, tapping the trailing media thumbnail runs this (open dive Media tab) instead of the row link.
     var onTapMediaPreview: (() -> Void)?
+    /// Leaves room in the top-left corner for a sharer avatar overlaid by the parent.
+    var reservesCornerAvatar: Bool = false
 
     @State private var textColumnHeight: CGFloat = 0
 
@@ -58,6 +60,7 @@ struct LogbookActivityRow: View, Equatable {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, reservesCornerAvatar ? TripActivitySharePresentation.mediaAvatarDiameter + 4 : 0)
 
             if let previewMediaPhotoID = data.previewMediaPhotoID {
                 Spacer(minLength: LogbookActivityRowLayout.previewGap)

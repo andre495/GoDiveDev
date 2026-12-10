@@ -9,6 +9,8 @@ struct TripDetailMarineLifeSection: View {
     var isSharedTrip: Bool = false
     var buddyActivityRows: [LogbookBuddyFeedPresentation.Row] = []
     var isLoadingBuddyLife: Bool = false
+    var ownerDisplayName: String = TripActivitySharePresentation.ownMediaSharerFallbackName
+    var ownerProfilePhoto: Data? = nil
     var onOpenDive: (UUID) -> Void
 
     @State private var scope = TripMarineLifeFeedScope.defaultScope
@@ -27,14 +29,18 @@ struct TripDetailMarineLifeSection: View {
             row.dive.sightings.map {
                 TripDetailMarineLifePresentation.BuddyMarineLifeSighting(
                     catalogUUID: $0.catalogUUID,
-                    commonName: $0.commonName
+                    commonName: $0.commonName,
+                    sharerID: row.friendUID,
+                    sharerDisplayName: row.friendDisplayName,
+                    sharerPhotoURL: row.friendPhotoURL
                 )
             }
         }
         return TripDetailMarineLifePresentation.combinedCarouselItems(
             own: items,
             buddySightings: sightings,
-            catalogByUUID: catalogByUUID
+            catalogByUUID: catalogByUUID,
+            ownSharer: viewerBadge
         )
     }
 
@@ -109,6 +115,23 @@ struct TripDetailMarineLifeSection: View {
         .accessibilityIdentifier("TripDetail.MarineLife.Grid")
     }
 
+    private var viewerBadge: TripActivitySharePresentation.TripAllSharerBadge {
+        let trimmed = ownerDisplayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return TripActivitySharePresentation.TripAllSharerBadge(
+            id: "viewer",
+            displayName: trimmed.isEmpty ? TripActivitySharePresentation.ownMediaSharerFallbackName : trimmed,
+            photoURL: nil,
+            isViewer: true
+        )
+    }
+
+    private func sharerBadges(
+        for item: TripDetailMarineLifeCarouselItem
+    ) -> [TripActivitySharePresentation.TripAllSharerBadge] {
+        guard isSharedTrip, scope == .all else { return [] }
+        return item.sharers.isEmpty ? [viewerBadge] : item.sharers
+    }
+
     @ViewBuilder
     private func mosaicCard(for item: TripDetailMarineLifeCarouselItem) -> some View {
         let card = FieldGuideSpeciesMosaicCard(
@@ -118,6 +141,16 @@ struct TripDetailMarineLifeSection: View {
             supplementaryLine: item.sightingCountLabel
         )
         .equatable()
+        .overlay(alignment: .topLeading) {
+            let badges = sharerBadges(for: item)
+            if !badges.isEmpty {
+                TripAllSharerAvatars(
+                    badges: badges,
+                    viewerProfilePhoto: ownerProfilePhoto
+                )
+                .padding(6)
+            }
+        }
 
         if item.hasCatalogEntry,
            let species = marineLifeCatalog.first(where: { $0.uuid == item.marineLifeUUID }) {

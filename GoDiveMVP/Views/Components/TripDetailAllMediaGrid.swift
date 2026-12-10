@@ -82,14 +82,38 @@ struct TripDetailAllMediaGrid: View {
                 )
             )
             .overlay(alignment: .topLeading) {
-                FriendSharedMapOwnerAvatarView(
-                    displayName: item.sharerDisplayName,
-                    photoURL: item.isOwnMedia ? nil : item.sharerPhotoURL,
-                    diameter: TripActivitySharePresentation.mediaAvatarDiameter,
-                    localProfilePhoto: item.isOwnMedia ? ownerProfilePhoto : nil
+                TripAllSharerAvatars(
+                    badges: [
+                        TripActivitySharePresentation.TripAllSharerBadge(
+                            id: item.isOwnMedia ? "viewer" : (item.buddyFriendUID ?? item.id),
+                            displayName: item.sharerDisplayName,
+                            photoURL: item.sharerPhotoURL,
+                            isViewer: item.isOwnMedia
+                        )
+                    ],
+                    viewerProfilePhoto: ownerProfilePhoto
                 )
                 .padding(6)
-                .accessibilityHidden(true)
             }
+    }
+}
+
+/// GoDive avatars for the people behind an All item, sitting in the top-left corner.
+struct TripAllSharerAvatars: View {
+    let badges: [TripActivitySharePresentation.TripAllSharerBadge]
+    var viewerProfilePhoto: Data? = nil
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(badges) { badge in
+                FriendSharedMapOwnerAvatarView(
+                    displayName: badge.displayName,
+                    photoURL: badge.isViewer ? nil : badge.photoURL,
+                    diameter: TripActivitySharePresentation.mediaAvatarDiameter,
+                    localProfilePhoto: badge.isViewer ? viewerProfilePhoto : nil
+                )
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
