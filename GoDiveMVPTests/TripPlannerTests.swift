@@ -230,6 +230,8 @@ struct TripPlannerTests {
                     )
             )
             #expect(upcoming.linkedDiveCountLabel == nil)
+            #expect(upcoming.listCardDiveCountLabel == "0 dives")
+            #expect(upcoming.carouselMediaPhotoIDs.isEmpty)
             #expect(upcoming.inviteBadgeTitle == nil)
 
             let active = TripPlannerPresentation.listRowDisplayData(for: trip, phase: .active)
@@ -282,6 +284,21 @@ struct TripPlannerTests {
         @Test func tripPlannerPresentation_linkedDiveCountLabel_pluralizes() {
             #expect(TripPlannerPresentation.linkedDiveCountLabel(count: 1) == "1 dive")
             #expect(TripPlannerPresentation.linkedDiveCountLabel(count: 4) == "4 dives")
+            #expect(TripPlannerPresentation.buddyOthersLabel(additionalCount: 0) == nil)
+            #expect(TripPlannerPresentation.buddyOthersLabel(additionalCount: 1) == "+1 other")
+            #expect(TripPlannerPresentation.buddyOthersLabel(additionalCount: 3) == "+3 others")
+            let tripID = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!
+            let mediaIDs = (0..<6).map { _ in UUID() }
+            let carousel = TripPlannerPresentation.carouselMediaPhotoIDs(tripID: tripID, mediaIDs: mediaIDs)
+            #expect(carousel.count == 4)
+            #expect(Set(carousel).count == 4)
+            #expect(Set(carousel).isSubset(of: Set(mediaIDs)))
+            #expect(
+                TripPlannerPresentation.carouselMediaPhotoIDs(tripID: tripID, mediaIDs: mediaIDs) == carousel
+            )
+            #expect(TripPlannerPresentation.carouselMediaPhotoIDs(tripID: tripID, mediaIDs: []).isEmpty)
+            let only = UUID()
+            #expect(TripPlannerPresentation.carouselMediaPhotoIDs(tripID: tripID, mediaIDs: [only]) == [only])
         }
 
         @Test func tripPlannerPresentation_listRowSecondaryDetail_joinsDatesAndCountries() {

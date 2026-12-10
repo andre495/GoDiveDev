@@ -18,6 +18,8 @@ Trips group into:
 - **Active** — started but not ended  
 - **Past** — ended  
 
+Each trip card shows the name and dates, countries, up to three buddy avatars (then **+N others**), and your dive count. When the trip has photos, a strip shows one photo plus up to three more. A trip with no photos leaves that strip off.
+
 An **upcoming** trip also surfaces as a **Trip on the horizon** banner at the top of Logbook.
 
 ### Create a trip

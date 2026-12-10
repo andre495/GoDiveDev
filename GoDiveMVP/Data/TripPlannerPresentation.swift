@@ -16,15 +16,28 @@ struct TripPlannerListSection: Identifiable {
     var id: TripPlannerListPhase { phase }
 }
 
-/// One row on **`TripPlannerView`** — compact title + secondary detail (logbook-style).
+struct TripPlannerListBuddyAvatar: Equatable, Sendable, Identifiable {
+    let id: UUID
+    let displayName: String
+    let profilePhoto: Data?
+    let showsGoDiveUserPin: Bool
+}
+
+/// One row on **`TripPlannerView`** — title, dates, countries, buddies, dive count, and optional media.
 struct TripPlannerListRowDisplayData: Equatable, Sendable {
     let title: String
     let dateRangeLine: String
     let countriesLine: String?
     let linkedDiveCountLabel: String?
+    /// Dive count for the signed-in user, shown on the Trips list card for every phase.
+    var listCardDiveCountLabel: String = ""
     let previewMediaPhotoID: UUID?
     /// Pending trip-share invite badge (invitee copies only).
     let inviteBadgeTitle: String?
+    var buddyAvatars: [TripPlannerListBuddyAvatar] = []
+    var buddyOthersLabel: String? = nil
+    /// One stable pick from the trip, then up to three more. Empty hides the carousel.
+    var carouselMediaPhotoIDs: [UUID] = []
 
     var secondaryDetailLine: String {
         TripPlannerPresentation.listRowSecondaryDetail(
@@ -222,24 +235,79 @@ enum TripPlannerPresentation: Sendable {
         return dateRange
     }
 
+    nonisolated static let maxVisibleBuddyAvatars = 3
+    nonisolated static let carouselExtraMediaCount = 3
+
     nonisolated static func listRowDisplayData(
         for trip: DiveTrip,
         phase: TripPlannerListPhase,
-        previewMediaPhotoID: UUID? = nil
+        previewMediaPhotoID: UUID? = nil,
+        linkedDiveCount: Int? = nil,
+        buddyAvatars: [TripPlannerListBuddyAvatar] = [],
+        buddyOthersLabel: String? = nil,
+        carouselMediaPhotoIDs: [UUID] = []
     ) -> TripPlannerListRowDisplayData {
         let dateRange = DiveTripPresentation.formattedDateRange(start: trip.startDate, end: trip.endDate)
+        let diveCount = linkedDiveCount ?? trip.activityLinks.count
         return TripPlannerListRowDisplayData(
             title: trip.displayTitle,
             dateRangeLine: dateRange,
             countriesLine: formattedCountries(from: trip.countries),
             linkedDiveCountLabel: showsLinkedDiveCount(for: phase)
-                ? linkedDiveCountLabel(count: trip.activityLinks.count)
+                ? linkedDiveCountLabel(count: diveCount)
                 : nil,
+            listCardDiveCountLabel: linkedDiveCountLabel(count: diveCount),
             previewMediaPhotoID: showsLinkedDiveCount(for: phase) ? previewMediaPhotoID : nil,
             inviteBadgeTitle: DiveTripShareLineagePresentation.isPendingInvite(trip)
                 ? DiveTripShareInvitePresentation.pendingListBadgeTitle
-                : nil
+                : nil,
+            buddyAvatars: Array(buddyAvatars.prefix(maxVisibleBuddyAvatars)),
+            buddyOthersLabel: buddyOthersLabel,
+            carouselMediaPhotoIDs: carouselMediaPhotoIDs
         )
+    }
+
+    /// First id is a stable pick from the trip. Up to three more follow. Empty when the trip has no media.
+    nonisolated static func carouselMediaPhotoIDs(tripID: UUID, mediaIDs: [UUID]) -> [UUID] {
+        guard !mediaIDs.isEmpty else { return [] }
+        let ranked = mediaIDs.enumerated().sorted { lhs, rhs in
+            let left = carouselRank(tripID: tripID, mediaID: lhs.element)
+            let right = carouselRank(tripID: tripID, mediaID: rhs.element)
+            if left != right { return left < right }
+            return lhs.offset < rhs.offset
+        }
+        return Array(ranked.prefix(1 + carouselExtraMediaCount).map(\.element))
+    }
+
+    nonisolated static func buddyAvatarStrip(
+        buddies: [TripPlannerListBuddyAvatar]
+    ) -> (visible: [TripPlannerListBuddyAvatar], othersLabel: String?) {
+        (
+            visible: Array(buddies.prefix(maxVisibleBuddyAvatars)),
+            othersLabel: buddyOthersLabel(additionalCount: max(0, buddies.count - maxVisibleBuddyAvatars))
+        )
+    }
+
+    nonisolated static func buddyOthersLabel(additionalCount: Int) -> String? {
+        switch additionalCount {
+        case ..<1:
+            nil
+        case 1:
+            "+1 other"
+        default:
+            "+\(additionalCount) others"
+        }
+    }
+
+    private nonisolated static func carouselRank(tripID: UUID, mediaID: UUID) -> UInt64 {
+        var hash: UInt64 = 14_695_981_039_346_656_037
+        for byte in tripID.uuidString.utf8 {
+            hash = (hash ^ UInt64(byte)) &* 1_099_511_628_211
+        }
+        for byte in mediaID.uuidString.utf8 {
+            hash = (hash ^ UInt64(byte)) &* 1_099_511_628_211
+        }
+        return hash
     }
 
     @MainActor
@@ -255,6 +323,14 @@ enum TripPlannerPresentation: Sendable {
         var parts = [row.title]
         if let linkedDiveCountLabel = row.linkedDiveCountLabel {
             parts.append(linkedDiveCountLabel)
+        } else if !row.listCardDiveCountLabel.isEmpty {
+            parts.append(row.listCardDiveCountLabel)
+        }
+        if !row.buddyAvatars.isEmpty {
+            parts.append("\(row.buddyAvatars.count) buddies")
+        }
+        if let buddyOthersLabel = row.buddyOthersLabel {
+            parts.append(buddyOthersLabel)
         }
         parts.append(
             listRowSecondaryDetail(

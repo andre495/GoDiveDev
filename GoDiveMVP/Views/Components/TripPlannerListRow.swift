@@ -1,25 +1,26 @@
 import SwiftUI
 
-/// Compact trip list tile — logbook-style text + optional trailing media preview.
+/// Trip list card — name and dates, countries, buddy avatars, your dive count, and media when the trip has any.
 struct TripPlannerListRow: View, Equatable {
     let data: TripPlannerListRowDisplayData
     /// Opens trip overview on the **media** pager (does not trigger the row **`NavigationLink`**).
-    var onTapMediaPreview: (() -> Void)?
-
-    @State private var textColumnHeight: CGFloat = 0
+    var onTapMediaPreview: ((UUID) -> Void)?
 
     static func == (lhs: TripPlannerListRow, rhs: TripPlannerListRow) -> Bool {
         lhs.data == rhs.data
     }
 
+    private var leadMediaExtent: CGFloat { 120 }
+    private var extraMediaExtent: CGFloat { 88 }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: LogbookActivityRowLayout.contentSpacing) {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
+            HStack(alignment: .firstTextBaseline, spacing: AppTheme.Spacing.sm) {
                 HStack(spacing: AppTheme.Spacing.sm) {
                     Text(data.title)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.title3.weight(.semibold))
                         .foregroundStyle(AppTheme.Colors.textPrimary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                         .minimumScaleFactor(0.85)
 
                     if let inviteBadgeTitle = data.inviteBadgeTitle {
@@ -35,64 +36,91 @@ struct TripPlannerListRow: View, Equatable {
                             .accessibilityIdentifier("TripPlanner.InviteBadge")
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                if let linkedDiveCountLabel = data.linkedDiveCountLabel {
-                    Text(linkedDiveCountLabel)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(AppTheme.Colors.accent)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                Text(data.dateRangeLine)
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.Colors.secondaryText)
+                    .multilineTextAlignment(.trailing)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+            }
+
+            if let countriesLine = data.countriesLine, !countriesLine.isEmpty {
+                Text(countriesLine)
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.Colors.secondaryText)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            HStack(alignment: .center, spacing: AppTheme.Spacing.sm) {
+                if !data.buddyAvatars.isEmpty {
+                    HStack(spacing: -6) {
+                        ForEach(data.buddyAvatars) { buddy in
+                            ProfileAvatarView(
+                                profilePhoto: buddy.profilePhoto,
+                                diameter: 32,
+                                iconFont: .caption.weight(.semibold),
+                                placeholderInitials: DiveBuddyPresentation.initials(from: buddy.displayName)
+                            )
+                            .goDiveUserAvatarPin(shows: buddy.showsGoDiveUserPin, avatarDiameter: 32)
+                            .accessibilityLabel(buddy.displayName)
+                        }
+                    }
+                    if let buddyOthersLabel = data.buddyOthersLabel {
+                        Text(buddyOthersLabel)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AppTheme.Colors.secondaryText)
+                            .lineLimit(1)
+                    }
                 }
 
-                secondaryDetailLine
+                Spacer(minLength: AppTheme.Spacing.sm)
+
+                Text(data.listCardDiveCountLabel)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.Colors.accent)
+                    .lineLimit(1)
             }
-            .background {
-                GeometryReader { proxy in
-                    Color.clear.preference(
-                        key: TripPlannerRowTextColumnHeightKey.self,
-                        value: proxy.size.height
-                    )
+
+            if !data.carouselMediaPhotoIDs.isEmpty {
+                HStack(spacing: AppTheme.Spacing.sm) {
+                    ForEach(Array(data.carouselMediaPhotoIDs.enumerated()), id: \.element) { index, photoID in
+                        mediaPreview(
+                            photoID: photoID,
+                            extent: index == 0 ? leadMediaExtent : extraMediaExtent
+                        )
+                    }
+                    Spacer(minLength: 0)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            if let previewMediaPhotoID = data.previewMediaPhotoID {
-                Spacer(minLength: LogbookActivityRowLayout.previewGap)
-
-                mediaPreview(photoID: previewMediaPhotoID)
-            }
         }
-        .onPreferenceChange(TripPlannerRowTextColumnHeightKey.self) { height in
-            textColumnHeight = height
-        }
-        .padding(LogbookActivityRowLayout.cardPadding)
+        .padding(AppTheme.Spacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: LogbookActivityRowLayout.cardCornerRadius)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(AppTheme.Colors.surfaceElevated)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: LogbookActivityRowLayout.cardCornerRadius)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(AppTheme.Colors.tabUnselected.opacity(0.12), lineWidth: 1)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(TripPlannerPresentation.listRowAccessibilityLabel(for: data))
     }
 
-    private var secondaryDetailLine: some View {
-        Text(data.dateRangeLine)
-            .font(.caption)
-            .foregroundStyle(AppTheme.Colors.secondaryText)
-            .lineLimit(1)
-            .minimumScaleFactor(0.85)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     @ViewBuilder
-    private func mediaPreview(photoID: UUID) -> some View {
-        let preview = LogbookRowMediaPreviewView(photoID: photoID, extent: textColumnHeight)
+    private func mediaPreview(photoID: UUID, extent: CGFloat) -> some View {
+        let preview = LogbookRowMediaPreviewView(
+            photoID: photoID,
+            extent: extent,
+            allowsCompactExtent: true
+        )
         if let onTapMediaPreview {
-            Button(action: onTapMediaPreview) {
+            Button {
+                onTapMediaPreview(photoID)
+            } label: {
                 preview
             }
             .buttonStyle(.borderless)
@@ -102,13 +130,5 @@ struct TripPlannerListRow: View, Equatable {
         } else {
             preview
         }
-    }
-}
-
-private struct TripPlannerRowTextColumnHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
     }
 }

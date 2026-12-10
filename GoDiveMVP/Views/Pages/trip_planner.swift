@@ -135,22 +135,32 @@ struct TripPlannerView: View {
             ForEach(tripListSections) { section in
                 Section {
                     ForEach(section.trips, id: \.id) { trip in
-                        switch section.phase {
-                        case .upcoming:
-                            upcomingTripBannerRow(trip: trip)
-                        case .active, .past:
-                            let linkedActivities = linkedActivities(for: trip)
-                            let previewMediaPhotoID = TripPlannerPresentation.listRowPreviewMediaPhotoID(
-                                phase: section.phase,
-                                linkedActivities: linkedActivities
-                            )
-                            let rowData = TripPlannerPresentation.listRowDisplayData(
-                                for: trip,
-                                phase: section.phase,
-                                previewMediaPhotoID: previewMediaPhotoID
-                            )
-                            tripListRow(trip: trip, rowData: rowData)
-                        }
+                        let linked = linkedActivities(for: trip)
+                        let mediaIDs = TripDetailMediaPresentation.linkedMediaItems(from: linked).map(\.id)
+                        let carouselIDs = TripPlannerPresentation.carouselMediaPhotoIDs(
+                            tripID: trip.id,
+                            mediaIDs: mediaIDs
+                        )
+                        let buddyStrip = TripPlannerPresentation.buddyAvatarStrip(
+                            buddies: DiveTripPlannedBuddyLinking.plannedBuddies(for: trip).map { buddy in
+                                TripPlannerListBuddyAvatar(
+                                    id: buddy.id,
+                                    displayName: buddy.displayName,
+                                    profilePhoto: buddy.profilePhoto,
+                                    showsGoDiveUserPin: DiveBuddyFriendLinkPresentation.isLinkedFriend(buddy)
+                                )
+                            }
+                        )
+                        let rowData = TripPlannerPresentation.listRowDisplayData(
+                            for: trip,
+                            phase: section.phase,
+                            previewMediaPhotoID: carouselIDs.first,
+                            linkedDiveCount: linked.count,
+                            buddyAvatars: buddyStrip.visible,
+                            buddyOthersLabel: buddyStrip.othersLabel,
+                            carouselMediaPhotoIDs: carouselIDs
+                        )
+                        tripListRow(trip: trip, rowData: rowData)
                     }
                 } header: {
                     TripPlannerListSectionHeader(
@@ -163,39 +173,40 @@ struct TripPlannerView: View {
     }
 
     @ViewBuilder
-    private func upcomingTripBannerRow(trip: DiveTrip) -> some View {
-        let banner = LogbookUpcomingTripPresentation.bannerData(for: trip)
-        let bannerView = LogbookUpcomingTripBannerView(
-            data: banner,
-            accessibilityIdentifier: "TripPlanner.UpcomingTrip.\(trip.id.uuidString)"
+    private func tripListRow(trip: DiveTrip, rowData: TripPlannerListRowDisplayData) -> some View {
+        let rowLabel = TripPlannerListRow(
+            data: rowData,
+            onTapMediaPreview: { mediaID in
+                openTripMedia(tripID: trip.id, mediaID: mediaID)
+            }
         )
 
         if let openTripDetail {
             Button {
                 openTripDetail(trip.id)
             } label: {
-                bannerView
+                rowLabel
             }
             .buttonStyle(.plain)
             .navigationLinkIndicatorVisibility(.hidden)
-            .listRowInsets(upcomingTripBannerRowInsets)
+            .listRowInsets(tripCardRowInsets)
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
         } else {
             NavigationLink {
                 TripDetailView(tripID: trip.id)
             } label: {
-                bannerView
+                rowLabel
             }
             .buttonStyle(.plain)
             .navigationLinkIndicatorVisibility(.hidden)
-            .listRowInsets(upcomingTripBannerRowInsets)
+            .listRowInsets(tripCardRowInsets)
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
         }
     }
 
-    private var upcomingTripBannerRowInsets: EdgeInsets {
+    private var tripCardRowInsets: EdgeInsets {
         EdgeInsets(
             top: 0,
             leading: AppScrollUnderHeaderListLayout.horizontalListRowInset,
@@ -204,50 +215,12 @@ struct TripPlannerView: View {
         )
     }
 
-    @ViewBuilder
-    private func tripListRow(trip: DiveTrip, rowData: TripPlannerListRowDisplayData) -> some View {
-        let rowLabel = TripPlannerListRow(
-            data: rowData,
-            onTapMediaPreview: mediaPreviewAction(
-                tripID: trip.id,
-                previewMediaPhotoID: rowData.previewMediaPhotoID
-            )
-        )
-
-        if let openTripDetail {
-            Button {
-                openTripDetail(trip.id)
-            } label: {
-                rowLabel
-            }
-            .buttonStyle(.plain)
-            .navigationLinkIndicatorVisibility(.hidden)
-            .listRowInsets(AppScrollUnderHeaderListLayout.horizontalRowInsets)
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
+    private func openTripMedia(tripID: UUID, mediaID: UUID) {
+        let launch = TripDetailTripMediaLaunch(tripID: tripID, mediaID: mediaID)
+        if let openTripDetailMedia {
+            openTripDetailMedia(launch)
         } else {
-            NavigationLink {
-                TripDetailView(tripID: trip.id)
-            } label: {
-                rowLabel
-            }
-            .buttonStyle(.plain)
-            .navigationLinkIndicatorVisibility(.hidden)
-            .listRowInsets(AppScrollUnderHeaderListLayout.horizontalRowInsets)
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
-        }
-    }
-
-    private func mediaPreviewAction(tripID: UUID, previewMediaPhotoID: UUID?) -> (() -> Void)? {
-        guard let previewMediaPhotoID else { return nil }
-        return {
-            let launch = TripDetailTripMediaLaunch(tripID: tripID, mediaID: previewMediaPhotoID)
-            if let openTripDetailMedia {
-                openTripDetailMedia(launch)
-            } else {
-                openTripDetail?(tripID)
-            }
+            openTripDetail?(tripID)
         }
     }
 }
