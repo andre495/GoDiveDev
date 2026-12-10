@@ -1311,11 +1311,76 @@ struct GoDiveFriendsMiscTests {
                 #expect(
                     GoDiveBuddyShareBackgroundUploadPresentation.permittedTaskIdentifiers == [
                         "PrimoSoftware.GoDiveMVP.buddy-share-upload",
+                        "PrimoSoftware.GoDiveMVP.buddy-share-upload-continued",
                     ]
                 )
                 #expect(GoDiveBuddyShareBackgroundUploadPresentation.processingRequiresNetworkConnectivity())
                 #expect(!GoDiveBuddyShareBackgroundUploadPresentation.processingRequiresExternalPower())
                 #expect(GoDiveBuddyShareBackgroundUpload.processingEarliestInterval == 5 * 60)
+                #expect(!GoDiveBuddyShareBackgroundUploadPresentation.resumesContentUploadWithoutUserPrompt())
+            }
+            @Test func buddyShareContinuedUpload_submitsOnlyForAShareThePersonJustStarted() {
+                #expect(
+                    GoDiveBuddyShareContinuedUploadPresentation.taskIdentifier
+                        == "PrimoSoftware.GoDiveMVP.buddy-share-upload-continued"
+                )
+                #expect(GoDiveBuddyShareContinuedUploadPresentation.shouldSubmit(
+                    userInitiated: true,
+                    jobCount: 8,
+                    allowsContentUpload: true
+                ))
+                #expect(!GoDiveBuddyShareContinuedUploadPresentation.shouldSubmit(
+                    userInitiated: false,
+                    jobCount: 8,
+                    allowsContentUpload: true
+                ))
+                #expect(!GoDiveBuddyShareContinuedUploadPresentation.shouldSubmit(
+                    userInitiated: true,
+                    jobCount: 0,
+                    allowsContentUpload: true
+                ))
+                #expect(!GoDiveBuddyShareContinuedUploadPresentation.shouldSubmit(
+                    userInitiated: true,
+                    jobCount: 3,
+                    allowsContentUpload: false
+                ))
+                #expect(
+                    GoDiveBuddyShareContinuedUploadPresentation.subtitle(completed: 2, total: 8)
+                        == "Upload in progress: 2/8 complete"
+                )
+                let idle = GoDiveBuddyShareContinuedUploadPresentation.progressUnitCounts(
+                    completedItems: 2,
+                    totalItems: 8,
+                    inProgressFileFraction: nil
+                )
+                #expect(idle.completed == 200)
+                #expect(idle.total == 800)
+                let halfway = GoDiveBuddyShareContinuedUploadPresentation.progressUnitCounts(
+                    completedItems: 2,
+                    totalItems: 8,
+                    inProgressFileFraction: 0.5
+                )
+                #expect(halfway.completed == 250)
+                #expect(halfway.total == 800)
+                let almostItem = GoDiveBuddyShareContinuedUploadPresentation.progressUnitCounts(
+                    completedItems: 2,
+                    totalItems: 8,
+                    inProgressFileFraction: 1
+                )
+                #expect(almostItem.completed == 299)
+                #expect(almostItem.total == 800)
+                let done = GoDiveBuddyShareContinuedUploadPresentation.progressUnitCounts(
+                    completedItems: 8,
+                    totalItems: 8,
+                    inProgressFileFraction: 0.2
+                )
+                #expect(done.completed == 800)
+                #expect(done.total == 800)
+                let slots = [
+                    GoDiveSharedMediaUploadProgress.Slot(totalBytes: 100, uploadedBytes: 100),
+                    GoDiveSharedMediaUploadProgress.Slot(totalBytes: 200, uploadedBytes: 50),
+                ]
+                #expect(GoDiveSharedMediaUploadProgress.inProgressFileFraction(of: slots) == 0.25)
             }
             @Test func tripSharePushPresentation_parsesUserInfo() {
                 let target = GoDiveTripSharePushPresentation.target(

@@ -16,6 +16,18 @@ nonisolated enum GoDiveSharedMediaUploadProgress: Sendable {
         }
         return min(1, Double(uploaded) / Double(total))
     }
+
+    /// Fraction of the file currently sending. Finished files are omitted so the bar cannot treat them as the active slice.
+    nonisolated static func inProgressFileFraction(of slots: [Slot]) -> Double? {
+        var best: Double?
+        for slot in slots {
+            guard slot.totalBytes > 0, slot.uploadedBytes < slot.totalBytes else { continue }
+            let fraction = Double(min(max(0, slot.uploadedBytes), slot.totalBytes)) / Double(slot.totalBytes)
+            if let best, fraction <= best { continue }
+            best = fraction
+        }
+        return best
+    }
 }
 
 /// How many shared media items have a finished content upload, out of the items in this publish.
@@ -128,6 +140,13 @@ nonisolated enum GoDiveSharedMediaUploadProgressStore: Sendable {
         let shouldPost = notePercentChangeLocked(activityID: activityID)
         box.lock.unlock()
         if shouldPost { post() }
+    }
+
+    nonisolated static func inProgressFileFraction(for activityID: UUID) -> Double? {
+        box.lock.lock()
+        let slots = Array((box.slotsByActivity[activityID] ?? [:]).values)
+        box.lock.unlock()
+        return GoDiveSharedMediaUploadProgress.inProgressFileFraction(of: slots)
     }
 
     nonisolated static func fraction(for activityID: UUID) -> Double? {

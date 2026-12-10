@@ -10,7 +10,8 @@ import UIKit
 
 /// Keeps buddy-share Firebase uploads alive in the background and resumes after app kill.
 ///
-/// - **`UIApplication` background task** — extends the current process while uploads run.
+/// - **`BGContinuedProcessingTask`** — a share or Retry the person just started keeps running after they leave, with system progress.
+/// - **`UIApplication` background task** — covers the short gap until that task starts, and silent resumes.
 /// - **`BGProcessingTask`** — opportunistic wake to drain pending projection upserts + content tiers.
 /// - **Launch / foreground resume** — replays disk-backed pending work from **`GoDiveBuddySharePendingWorkStore`**
 ///   and incomplete rows in **`GoDiveSharedMediaPublishState`**.
@@ -33,6 +34,7 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
     @MainActor
     static func registerTasksIfNeeded() {
         guard !GoDiveUITestConfiguration.isActive else { return }
+        GoDiveBuddyShareContinuedUpload.registerHandler()
         BGTaskScheduler.shared.register(
             forTaskWithIdentifier: processingTaskIdentifier,
             using: nil
@@ -111,32 +113,10 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
             GoDiveBuddySharePendingWorkStore.clearFullRepublishPending(ownerProfileID: ownerProfileID)
         }
 
-        var activityIDs = GoDiveBuddySharePendingWorkStore.pendingUpsertActivityIDs(
+        let activityIDs = GoDiveBuddySharePendingWorkStore.pendingUpsertActivityIDs(
             ownerProfileID: ownerProfileID
         )
-        var gaveUpActivityIDs: [UUID] = []
-        for activityID in GoDiveSharedMediaPublishState.allActivityIDs(ownerUID: ownerUID) {
-            var record = GoDiveSharedMediaPublishState.loadActivityRecord(
-                ownerUID: ownerUID,
-                activityID: activityID
-            )
-            guard GoDiveSharedMediaPublishState.hasIncompleteContentItems(in: record) else { continue }
-            // A pending projection upsert is a fresh publish and should run the content phase.
-            if activityIDs.contains(activityID) { continue }
-            if record.contentUploadGaveUp == nil || record.contentUploadGaveUp == true {
-                if record.contentUploadGaveUp == nil {
-                    record.contentUploadGaveUp = true
-                    GoDiveSharedMediaPublishState.saveActivityRecord(
-                        ownerUID: ownerUID,
-                        activityID: activityID,
-                        record: record
-                    )
-                }
-                gaveUpActivityIDs.append(activityID)
-            } else {
-                activityIDs.insert(activityID)
-            }
-        }
+        let uploadsMedia = GoDiveBuddyShareBackgroundUploadPresentation.resumesContentUploadWithoutUserPrompt()
 
         if !activityIDs.isEmpty {
             var completedUpserts: Set<UUID> = []
@@ -147,17 +127,15 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
                 let upserted = await GoDiveSharedDiveProjectionSync.upsertDive(
                     dive,
                     ownerUID: ownerUID,
-                    modelContext: modelContext
+                    modelContext: modelContext,
+                    uploadsMedia: uploadsMedia
                 )
                 if upserted {
-                    await GoDiveSharedMediaUploadQueue.shared.awaitPendingUpload(for: dive.id)
+                    if uploadsMedia {
+                        await GoDiveSharedMediaUploadQueue.shared.awaitPendingUpload(for: dive.id)
+                    }
                     completedUpserts.insert(dive.id)
                 }
-                await GoDiveSharedMediaUpload.resumeIncompleteContentPhase(
-                    ownerUID: ownerUID,
-                    activityID: dive.id,
-                    userDefaults: userDefaults
-                )
             }
 
             let snorkels = (try? modelContext.fetch(FetchDescriptor<SnorkelActivity>()))?
@@ -166,23 +144,42 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
                 let upserted = await GoDiveSharedDiveProjectionSync.upsertSnorkel(
                     snorkel,
                     ownerUID: ownerUID,
-                    modelContext: modelContext
+                    modelContext: modelContext,
+                    uploadsMedia: uploadsMedia
                 )
                 if upserted {
-                    await GoDiveSharedMediaUploadQueue.shared.awaitPendingUpload(for: snorkel.id)
+                    if uploadsMedia {
+                        await GoDiveSharedMediaUploadQueue.shared.awaitPendingUpload(for: snorkel.id)
+                    }
                     completedUpserts.insert(snorkel.id)
                 }
-                await GoDiveSharedMediaUpload.resumeIncompleteContentPhase(
-                    ownerUID: ownerUID,
-                    activityID: snorkel.id,
-                    userDefaults: userDefaults
-                )
             }
 
             GoDiveBuddySharePendingWorkStore.clearPendingUpserts(
                 ownerProfileID: ownerProfileID,
                 activityIDs: completedUpserts
             )
+        }
+
+        var gaveUpActivityIDs: [UUID] = []
+        if !uploadsMedia {
+            for activityID in GoDiveSharedMediaPublishState.allActivityIDs(ownerUID: ownerUID) {
+                var record = GoDiveSharedMediaPublishState.loadActivityRecord(
+                    ownerUID: ownerUID,
+                    activityID: activityID
+                )
+                guard GoDiveSharedMediaPublishState.hasIncompleteContentItems(in: record) else { continue }
+                if await GoDiveSharedMediaUploadQueue.shared.hasPendingUpload(for: activityID) { continue }
+                if record.contentUploadGaveUp != true {
+                    record.contentUploadGaveUp = true
+                    GoDiveSharedMediaPublishState.saveActivityRecord(
+                        ownerUID: ownerUID,
+                        activityID: activityID,
+                        record: record
+                    )
+                }
+                gaveUpActivityIDs.append(activityID)
+            }
         }
 
         await notifyGaveUpSharedMedia(
@@ -234,7 +231,8 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
             await GoDiveSharedMediaUpload.resumeIncompleteContentPhase(
                 ownerUID: ownerUID,
                 activityID: dive.id,
-                userDefaults: userDefaults
+                userDefaults: userDefaults,
+                userInitiated: true
             )
         } else {
             let snorkels = (try? modelContext.fetch(FetchDescriptor<SnorkelActivity>()))?
@@ -252,7 +250,8 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
                 await GoDiveSharedMediaUpload.resumeIncompleteContentPhase(
                     ownerUID: ownerUID,
                     activityID: snorkel.id,
-                    userDefaults: userDefaults
+                    userDefaults: userDefaults,
+                    userInitiated: true
                 )
             }
         }
@@ -408,10 +407,16 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
 /// Presentation / test hooks for buddy-share background upload scheduling.
 enum GoDiveBuddyShareBackgroundUploadPresentation: Sendable {
     nonisolated static var permittedTaskIdentifiers: [String] {
-        [GoDiveBuddyShareBackgroundUpload.processingTaskIdentifier]
+        [
+            GoDiveBuddyShareBackgroundUpload.processingTaskIdentifier,
+            GoDiveBuddyShareContinuedUploadPresentation.taskIdentifier,
+        ]
     }
 
     nonisolated static func processingRequiresExternalPower() -> Bool { false }
 
     nonisolated static func processingRequiresNetworkConnectivity() -> Bool { true }
+
+    /// Full-size media starts from Share or Retry. A later wake does not start that job again.
+    nonisolated static func resumesContentUploadWithoutUserPrompt() -> Bool { false }
 }

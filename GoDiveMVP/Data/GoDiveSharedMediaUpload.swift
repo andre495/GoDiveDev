@@ -244,7 +244,8 @@ enum GoDiveSharedMediaUpload: Sendable {
                 ownerUID: ownerUID,
                 activityID: activityID,
                 jobs: contentJobs,
-                userDefaults: userDefaults
+                userDefaults: userDefaults,
+                userInitiated: true
             )
         }
 
@@ -255,7 +256,8 @@ enum GoDiveSharedMediaUpload: Sendable {
     static func resumeIncompleteContentPhase(
         ownerUID: String,
         activityID: UUID,
-        userDefaults: UserDefaults = .standard
+        userDefaults: UserDefaults = .standard,
+        userInitiated: Bool = false
     ) async {
         let jobs = pendingContentJobs(ownerUID: ownerUID, activityID: activityID)
         guard !jobs.isEmpty else { return }
@@ -263,7 +265,8 @@ enum GoDiveSharedMediaUpload: Sendable {
             ownerUID: ownerUID,
             activityID: activityID,
             jobs: jobs,
-            userDefaults: userDefaults
+            userDefaults: userDefaults,
+            userInitiated: userInitiated
         )
     }
 
@@ -310,11 +313,15 @@ enum GoDiveSharedMediaUpload: Sendable {
         ownerUID: String,
         activityID: UUID,
         jobs: [ContentUploadJob],
-        userDefaults: UserDefaults,
-        retryDepth: Int = 0
+        userDefaults: UserDefaults
     ) async {
         guard allowsContentUpload(userDefaults: userDefaults) else {
-            GoDiveBuddyShareBackgroundUpload.scheduleProcessingIfNeeded()
+            finishContentAttempt(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                gaveUp: true,
+                userDefaults: userDefaults
+            )
             return
         }
 
@@ -358,11 +365,10 @@ enum GoDiveSharedMediaUpload: Sendable {
         }
 
         guard patchedAnyRecord, !Task.isCancelled else {
-            scheduleContentRetryIfNeeded(
+            finishRemainingContent(
                 ownerUID: ownerUID,
                 activityID: activityID,
-                userDefaults: userDefaults,
-                retryDepth: retryDepth
+                userDefaults: userDefaults
             )
             return
         }
@@ -375,11 +381,10 @@ enum GoDiveSharedMediaUpload: Sendable {
             activityID: activityID,
             records: finalState.items
         )
-        scheduleContentRetryIfNeeded(
+        finishRemainingContent(
             ownerUID: ownerUID,
             activityID: activityID,
-            userDefaults: userDefaults,
-            retryDepth: retryDepth
+            userDefaults: userDefaults
         )
     }
 
@@ -492,41 +497,19 @@ enum GoDiveSharedMediaUpload: Sendable {
         }
     }
 
-    nonisolated private static func scheduleContentRetryIfNeeded(
+    /// A stopped attempt waits for Retry. Cancellation from a newer publish leaves that attempt's flag alone.
+    nonisolated private static func finishRemainingContent(
         ownerUID: String,
         activityID: UUID,
-        userDefaults: UserDefaults,
-        retryDepth: Int
+        userDefaults: UserDefaults
     ) {
         let remaining = pendingContentJobs(ownerUID: ownerUID, activityID: activityID)
         guard !remaining.isEmpty else {
             finishContentAttempt(ownerUID: ownerUID, activityID: activityID, gaveUp: false, userDefaults: userDefaults)
             return
         }
-
-        GoDiveBuddyShareBackgroundUpload.scheduleProcessingIfNeeded()
-
-        guard retryDepth < 1,
-              allowsContentUpload(userDefaults: userDefaults),
-              !Task.isCancelled
-        else {
-            // A newer publish cancels this phase. Leave the failure flag for that attempt.
-            guard !Task.isCancelled else { return }
-            finishContentAttempt(ownerUID: ownerUID, activityID: activityID, gaveUp: true, userDefaults: userDefaults)
-            return
-        }
-
-        Task {
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-            guard !Task.isCancelled else { return }
-            await performContentPhase(
-                ownerUID: ownerUID,
-                activityID: activityID,
-                jobs: remaining,
-                userDefaults: userDefaults,
-                retryDepth: retryDepth + 1
-            )
-        }
+        guard !Task.isCancelled else { return }
+        finishContentAttempt(ownerUID: ownerUID, activityID: activityID, gaveUp: true, userDefaults: userDefaults)
     }
 
     nonisolated static func uploadContentJob(
@@ -681,14 +664,12 @@ actor GoDiveSharedMediaUploadQueue {
         ownerUID: String,
         activityID: UUID,
         jobs: [GoDiveSharedMediaUpload.ContentUploadJob],
-        userDefaults: UserDefaults
-    ) {
+        userDefaults: UserDefaults,
+        userInitiated: Bool = false
+    ) async {
         guard !jobs.isEmpty else { return }
         let key = activityID.uuidString
         tasks[key]?.cancel()
-        Task { @MainActor in
-            GoDiveBuddyShareBackgroundUpload.beginBackgroundExecution()
-        }
         tasks[key] = Task {
             await GoDiveSharedMediaUpload.performContentPhase(
                 ownerUID: ownerUID,
@@ -698,6 +679,27 @@ actor GoDiveSharedMediaUploadQueue {
             )
             await GoDiveSharedMediaUploadQueue.shared.releaseTask(forKey: key)
         }
+        Task { @MainActor in
+            GoDiveBuddyShareBackgroundUpload.beginBackgroundExecution()
+        }
+        if userInitiated {
+            let allows = GoDiveSharedMediaUpload.allowsContentUpload(userDefaults: userDefaults)
+            await GoDiveBuddyShareContinuedUpload.trackUserInitiatedUpload(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                jobCount: jobs.count,
+                allowsContentUpload: allows
+            )
+        }
+    }
+
+    func pendingActivityIDs(among ids: [UUID]) -> [UUID] {
+        ids.filter { tasks[$0.uuidString] != nil }
+    }
+
+    func awaitUploadFinished(for activityID: UUID) async {
+        guard let uploadTask = tasks[activityID.uuidString] else { return }
+        await uploadTask.value
     }
 
     func hasPendingUpload(for activityID: UUID) -> Bool {

@@ -156,7 +156,8 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
         ownerUID: String? = nil,
         options: GoDiveSharedDiveProjectionMapping.ShareOptions? = nil,
         modelContext: ModelContext,
-        bumpUpdatedAt: Bool = true
+        bumpUpdatedAt: Bool = true,
+        uploadsMedia: Bool = true
     ) async -> Bool {
         GoDiveFirebaseBootstrap.configureIfNeeded()
         guard GoDiveFirebaseBootstrap.isConfigured else { return false }
@@ -178,13 +179,20 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
         }
         var mediaItems: [GoDiveSharedDiveProjectionMapping.MediaItemSnapshot] = []
         if shareOptions.includeMedia {
-            mediaItems = await GoDiveSharedMediaUpload.uploadMediaItems(
-                activityID: dive.id,
-                on: dive,
-                ownerUID: uid,
-                selectedMediaIDs: shareOptions.selectedMediaIDs,
-                restrictsToExplicitSelection: shareOptions.restrictsMediaToExplicitSelection
-            )
+            if uploadsMedia {
+                mediaItems = await GoDiveSharedMediaUpload.uploadMediaItems(
+                    activityID: dive.id,
+                    on: dive,
+                    ownerUID: uid,
+                    selectedMediaIDs: shareOptions.selectedMediaIDs,
+                    restrictsToExplicitSelection: shareOptions.restrictsMediaToExplicitSelection
+                )
+            } else {
+                mediaItems = GoDiveSharedMediaPublishState.loadActivity(
+                    ownerUID: uid,
+                    activityID: dive.id
+                ).items.map { $0.snapshot() }
+            }
         } else {
             await GoDiveSharedMediaUpload.clearActivityMedia(ownerUID: uid, activityID: dive.id)
         }
@@ -261,7 +269,8 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
         ownerUID: String? = nil,
         options: GoDiveSharedDiveProjectionMapping.ShareOptions? = nil,
         modelContext: ModelContext,
-        bumpUpdatedAt: Bool = true
+        bumpUpdatedAt: Bool = true,
+        uploadsMedia: Bool = true
     ) async -> Bool {
         GoDiveFirebaseBootstrap.configureIfNeeded()
         guard GoDiveFirebaseBootstrap.isConfigured else { return false }
@@ -283,13 +292,20 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
         }
         var mediaItems: [GoDiveSharedDiveProjectionMapping.MediaItemSnapshot] = []
         if shareOptions.includeMedia {
-            mediaItems = await GoDiveSharedMediaUpload.uploadMediaItems(
-                activityID: snorkel.id,
-                on: snorkel,
-                ownerUID: uid,
-                selectedMediaIDs: shareOptions.selectedMediaIDs,
-                restrictsToExplicitSelection: shareOptions.restrictsMediaToExplicitSelection
-            )
+            if uploadsMedia {
+                mediaItems = await GoDiveSharedMediaUpload.uploadMediaItems(
+                    activityID: snorkel.id,
+                    on: snorkel,
+                    ownerUID: uid,
+                    selectedMediaIDs: shareOptions.selectedMediaIDs,
+                    restrictsToExplicitSelection: shareOptions.restrictsMediaToExplicitSelection
+                )
+            } else {
+                mediaItems = GoDiveSharedMediaPublishState.loadActivity(
+                    ownerUID: uid,
+                    activityID: snorkel.id
+                ).items.map { $0.snapshot() }
+            }
         } else {
             await GoDiveSharedMediaUpload.clearActivityMedia(ownerUID: uid, activityID: snorkel.id)
         }

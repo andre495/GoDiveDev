@@ -284,7 +284,11 @@ enum GoDiveFriendShareRefreshCoordinator {
         var completedUpserts: Set<UUID> = []
 
         for dive in owned {
-            let upserted = await GoDiveSharedDiveProjectionSync.upsertDive(dive, modelContext: modelContext)
+            let upserted = await GoDiveSharedDiveProjectionSync.upsertDive(
+                dive,
+                modelContext: modelContext,
+                uploadsMedia: GoDiveBuddyShareBackgroundUploadPresentation.resumesContentUploadWithoutUserPrompt()
+            )
             if upserted {
                 await GoDiveSharedMediaUploadQueue.shared.awaitPendingUpload(for: dive.id)
                 completedUpserts.insert(dive.id)
@@ -295,7 +299,11 @@ enum GoDiveFriendShareRefreshCoordinator {
             .filter { $0.ownerProfileID == ownerProfileID && diveIDs.contains($0.id) } ?? []
 
         for snorkel in ownedSnorkels {
-            let upserted = await GoDiveSharedDiveProjectionSync.upsertSnorkel(snorkel, modelContext: modelContext)
+            let upserted = await GoDiveSharedDiveProjectionSync.upsertSnorkel(
+                snorkel,
+                modelContext: modelContext,
+                uploadsMedia: GoDiveBuddyShareBackgroundUploadPresentation.resumesContentUploadWithoutUserPrompt()
+            )
             if upserted {
                 await GoDiveSharedMediaUploadQueue.shared.awaitPendingUpload(for: snorkel.id)
                 completedUpserts.insert(snorkel.id)
