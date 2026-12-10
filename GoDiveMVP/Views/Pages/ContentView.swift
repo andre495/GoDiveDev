@@ -27,6 +27,8 @@ struct ContentView: View {
     @State private var rootTabSelectionStore = RootTabSelectionStore()
     @State private var searchQuery = ""
     @State private var searchContextTokens: [GlobalSearchPresentation.ContextToken] = []
+    /// System search field. Set when the user arrives on Search; the field's X clears it without leaving the tab.
+    @State private var isSearchPresented = false
     @State private var logbookTabSelectionGeneration = 0
     @State private var pendingLogbookRoute: LogbookRoute?
     @State private var pendingHomeRoute: HomeRoute?
@@ -78,12 +80,13 @@ struct ContentView: View {
         .searchable(
             text: $searchQuery,
             tokens: $searchContextTokens,
+            isPresented: $isSearchPresented,
             prompt: Text(GlobalSearchPresentation.searchPrompt)
         ) { token in
             Label(token.title, systemImage: token.systemImage)
         }
         .tabViewSearchActivation(
-            GlobalSearchTabActivationPresentation.activatesSearchWhenSearchTabIsSelected
+            GlobalSearchTabActivationPresentation.dismissingSearchLeavesSearchTab
                 ? .searchTabSelection
                 : .automatic
         )
@@ -111,6 +114,10 @@ struct ContentView: View {
             if tab == .logbook {
                 logbookTabSelectionGeneration += 1
             }
+            isSearchPresented = GlobalSearchTabActivationPresentation.shouldPresentSearchInterface(
+                selectedTab: tab,
+                tabSelectionChanged: true
+            )
         }
         // Authoritative when SwiftUI selection binding stalls (device console: only logbook).
         .onReceive(NotificationCenter.default.publisher(for: .rootTabBarDidSelect)) { notification in

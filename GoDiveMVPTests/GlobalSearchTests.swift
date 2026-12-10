@@ -969,7 +969,26 @@ struct GlobalSearchTests {
 
         @Test func globalSearchTabActivation_activatesSearchWhenTheSearchTabIsSelected() {
             #expect(GlobalSearchTabActivationPresentation.activatesSearchWhenSearchTabIsSelected)
+            #expect(!GlobalSearchTabActivationPresentation.dismissingSearchLeavesSearchTab)
             #expect(!GlobalSearchTabActivationPresentation.cancelsSearchInterfaceOnResultPush)
+            #expect(
+                GlobalSearchTabActivationPresentation.shouldPresentSearchInterface(
+                    selectedTab: .search,
+                    tabSelectionChanged: true
+                )
+            )
+            #expect(
+                !GlobalSearchTabActivationPresentation.shouldPresentSearchInterface(
+                    selectedTab: .search,
+                    tabSelectionChanged: false
+                )
+            )
+            #expect(
+                !GlobalSearchTabActivationPresentation.shouldPresentSearchInterface(
+                    selectedTab: .home,
+                    tabSelectionChanged: true
+                )
+            )
         }
 
         @Test func globalSearchPushedDestinationPresentation_keepsSystemSearchFieldAttached() {

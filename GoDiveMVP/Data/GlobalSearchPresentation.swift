@@ -823,13 +823,26 @@ enum GlobalSearchResultsDismissPresentation: Sendable {
 enum GlobalSearchTabActivationPresentation: Sendable {
     /// Selecting Search activates the field and keyboard.
     ///
-    /// The default waits for a tap on the search field. This page hides the navigation bar, so that
-    /// field never appears and search cannot activate.
+    /// Driven by **`searchable(isPresented:)`** when the tab changes to Search. **`.searchTabSelection`**
+    /// also activates on select, but dismissing the field then leaves the Search tab.
     nonisolated static let activatesSearchWhenSearchTabIsSelected = true
 
-    /// Opening a result must not call **`dismissSearch()`**. With tab-selection activation, that
-    /// cancels search and returns to the previously selected tab.
+    /// The field's X only drops the keyboard. **`true`** uses **`.searchTabSelection`**, which leaves Search.
+    nonisolated static let dismissingSearchLeavesSearchTab = false
+
+    /// Opening a result must not call **`dismissSearch()`**. That cancels the field the user is still on.
     nonisolated static let cancelsSearchInterfaceOnResultPush = false
+
+    /// Present on arrival at Search. A dismiss while the tab stays Search (`tabSelectionChanged == false`)
+    /// must not present again — that is the X, and the category page should stay with the keyboard down.
+    nonisolated static func shouldPresentSearchInterface(
+        selectedTab: RootTab,
+        tabSelectionChanged: Bool
+    ) -> Bool {
+        tabSelectionChanged
+            && activatesSearchWhenSearchTabIsSelected
+            && selectedTab == .search
+    }
 }
 
 /// Search stack presentation while pushing catalog detail pages from results.
