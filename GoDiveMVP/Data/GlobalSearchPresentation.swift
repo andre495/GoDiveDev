@@ -820,15 +820,44 @@ enum GlobalSearchResultsDismissPresentation: Sendable {
 }
 
 /// Apple's search tab: **`Tab(role: .search)`**, **`.searchable`** on the **`TabView`**, and
-/// **`tabViewSearchActivation(.searchTabSelection)`**.
+/// **`tabViewSearchActivation(.searchTabSelection)`** when arriving on Search.
 ///
-/// Selecting Search activates the field and keyboard. Dismissing search returns to the previous tab.
-/// See [tabViewSearchActivation(_:)](https://developer.apple.com/documentation/swiftui/view/tabviewsearchactivation(_:)).
+/// Selecting Search activates the field and keyboard. The field's X would otherwise leave Search;
+/// that programmatic tab change is put back so the category page stays up, and a later tap on the
+/// search icon presents the field again.
 enum GlobalSearchTabActivationPresentation: Sendable {
     nonisolated static let usesSearchTabSelection = true
 
     /// Opening a result must not call **`dismissSearch()`**. That cancels search and leaves the Search tab.
     nonisolated static let cancelsSearchInterfaceOnResultPush = false
+
+    /// How long a dismiss-driven return to Search ignores a follow-up present, so the keyboard stays down.
+    nonisolated static let dismissKeepsPageSuppressNanoseconds: UInt64 = 200_000_000
+
+    /// The X returns to the tab that was open before Search, without a user tab tap.
+    /// Other tab changes — a tapped tab, or a deep link to a different tab — leave Search.
+    nonisolated static func shouldKeepSearchPage(
+        previousTab: RootTab,
+        newTab: RootTab,
+        tabBeforeSearch: RootTab,
+        userChoseTab: Bool,
+        searchWasDismissed: Bool
+    ) -> Bool {
+        previousTab == .search
+            && newTab == tabBeforeSearch
+            && newTab != .search
+            && !userChoseTab
+            && searchWasDismissed
+    }
+
+    /// Tapping the search icon while the category page is already showing reopens the keyboard.
+    /// Arriving from another tab uses **`.searchTabSelection`** instead.
+    nonisolated static func shouldReopenSearchField(
+        currentTab: RootTab,
+        tappedTab: RootTab
+    ) -> Bool {
+        currentTab == .search && tappedTab == .search
+    }
 }
 
 /// Search stack presentation while pushing catalog detail pages from results.

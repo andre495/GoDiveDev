@@ -972,6 +972,40 @@ struct GlobalSearchTests {
             #expect(!GlobalSearchTabActivationPresentation.cancelsSearchInterfaceOnResultPush)
         }
 
+        @Test func globalSearchTabActivation_keepsCategoryPageWhenFieldDismisses() {
+            let presentation = GlobalSearchTabActivationPresentation.self
+            #expect(presentation.shouldKeepSearchPage(
+                previousTab: .search,
+                newTab: .home,
+                tabBeforeSearch: .home,
+                userChoseTab: false,
+                searchWasDismissed: true
+            ))
+            #expect(!presentation.shouldKeepSearchPage(
+                previousTab: .search,
+                newTab: .home,
+                tabBeforeSearch: .home,
+                userChoseTab: true,
+                searchWasDismissed: true
+            ))
+            #expect(!presentation.shouldKeepSearchPage(
+                previousTab: .search,
+                newTab: .logbook,
+                tabBeforeSearch: .home,
+                userChoseTab: false,
+                searchWasDismissed: true
+            ))
+            #expect(!presentation.shouldKeepSearchPage(
+                previousTab: .search,
+                newTab: .home,
+                tabBeforeSearch: .home,
+                userChoseTab: false,
+                searchWasDismissed: false
+            ))
+            #expect(presentation.shouldReopenSearchField(currentTab: .search, tappedTab: .search))
+            #expect(!presentation.shouldReopenSearchField(currentTab: .home, tappedTab: .search))
+        }
+
         @Test func globalSearchPushedDestinationPresentation_keepsSystemSearchFieldAttached() {
             // Detaching `.searchable` or minimizing it into the hidden nav bar drops the search-role field.
             #expect(GlobalSearchPushedDestinationPresentation.attachesStackSearch(path: []))

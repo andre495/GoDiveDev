@@ -2,8 +2,8 @@ import SwiftData
 import SwiftUI
 
 /// App-wide search results — opened from the native **`Tab(role: .search)`** morph tab.
-/// Search is the system search tab: **`.searchable`** and **`tabViewSearchActivation(.searchTabSelection)`**
-/// are on the root **`TabView`**. This page does not present or dismiss that field itself.
+/// Search is the system search tab. **`.searchable`** and **`tabViewSearchActivation`** live on the root
+/// **`TabView`**. The field's X keeps this category page up; tapping the search icon presents the field again.
 struct GlobalSearchView: View {
     @Environment(\.diveDisplayUnitSystem) private var diveDisplayUnitSystem
     @Environment(\.dismissSearch) private var dismissSearch

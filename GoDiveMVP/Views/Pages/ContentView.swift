@@ -27,13 +27,30 @@ struct ContentView: View {
     @State private var rootTabSelectionStore = RootTabSelectionStore()
     @State private var searchQuery = ""
     @State private var searchContextTokens: [GlobalSearchPresentation.ContextToken] = []
+    /// System search field. Arrival uses **`.searchTabSelection`**. After the X, this stays false until the search icon is tapped.
+    @State private var isSearchPresented = false
+    /// **`false`** while putting the category page back after the X, so that return does not reopen the keyboard.
+    @State private var searchActivatesOnSelection = true
+    @State private var userChoseNonSearchTab = false
+    @State private var tabBeforeSearch: RootTab = .home
+    /// True while the system search field is up. The X clears it; a later deep link can then leave Search.
+    @State private var searchInterfaceIsActive = false
+    @State private var searchDismissRequested = false
+    @State private var isRestoringSearchPage = false
+    /// True while a search-field dismiss is being put back onto the category page.
+    @State private var isKeepingSearchPage = false
+    @State private var suppressSearchPresentation = false
+    @State private var suppressSearchPresentationTask: Task<Void, Never>?
+    @State private var searchPageRestoreID = UUID()
+    @State private var restoreSearchPageTask: Task<Void, Never>?
     @State private var logbookTabSelectionGeneration = 0
     @State private var pendingLogbookRoute: LogbookRoute?
     @State private var pendingHomeRoute: HomeRoute?
     @State private var showsActivityDeleteSuccessCheckmark = false
     @State private var activityDeleteSuccessHideTask: Task<Void, Never>?
 
-    var body: some View {
+    /// Tabs plus the system search field. Split from **`body`** so the deep-link chain stays type-checkable.
+    private var rootTabShell: some View {
         // Prefer `$selectedTab` over a custom Binding — iOS 26 TabView has failed to call
         // custom setters while still changing the visible UIKit tab.
         TabView(selection: $selectedTab) {
@@ -78,12 +95,13 @@ struct ContentView: View {
         .searchable(
             text: $searchQuery,
             tokens: $searchContextTokens,
+            isPresented: $isSearchPresented,
             prompt: Text(GlobalSearchPresentation.searchPrompt)
         ) { token in
             Label(token.title, systemImage: token.systemImage)
         }
         .tabViewSearchActivation(
-            GlobalSearchTabActivationPresentation.usesSearchTabSelection
+            (GlobalSearchTabActivationPresentation.usesSearchTabSelection && searchActivatesOnSelection)
                 ? .searchTabSelection
                 : .automatic
         )
@@ -106,20 +124,23 @@ struct ContentView: View {
             // (NC posts are lost). Flush here — do not rely only on onChange(shell).
             openAllPendingDeepLinksIfNeeded()
         }
-        .onChange(of: selectedTab) { _, tab in
-            applyRootTabSelection(tab, source: "swiftUI")
-            if tab == .logbook {
-                logbookTabSelectionGeneration += 1
-            }
+        .onChange(of: selectedTab) { previousTab, tab in
+            handleSelectedTabChange(from: previousTab, to: tab)
+        }
+        .onChange(of: isSearchPresented) { _, isPresented in
+            handleSearchPresentedChange(isPresented)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .rootTabBarUserWillSelect)) { notification in
+            handleUserWillSelectTab(notification)
         }
         // Authoritative when SwiftUI selection binding stalls (device console: only logbook).
         .onReceive(NotificationCenter.default.publisher(for: .rootTabBarDidSelect)) { notification in
-            guard let tab = RootTabBarSelectionSync.tab(from: notification) else { return }
-            applyRootTabSelection(tab, source: "uitabbar")
-            if selectedTab != tab {
-                selectedTab = tab
-            }
+            handleTabBarDidSelect(notification)
         }
+    }
+
+    var body: some View {
+        rootTabShell
         .onChange(of: accountSession.currentProfile?.id) { _, _ in
             startFriendShareSaveObserverIfNeeded()
         }
@@ -211,6 +232,153 @@ struct ContentView: View {
                 ActivityDeleteSuccessCheckmarkOverlay()
             }
         }
+    }
+
+    private func handleSelectedTabChange(from previousTab: RootTab, to tab: RootTab) {
+        if isRestoringSearchPage {
+            isRestoringSearchPage = false
+            applyRootTabSelection(tab, source: "swiftUI")
+            return
+        }
+        if isKeepingSearchPage, tab != .search, !userChoseNonSearchTab {
+            return
+        }
+        applyRootTabSelection(tab, source: "swiftUI")
+        if tab == .logbook {
+            logbookTabSelectionGeneration += 1
+        }
+        let searchWasDismissed = searchInterfaceIsActive || searchDismissRequested
+        if GlobalSearchTabActivationPresentation.shouldKeepSearchPage(
+            previousTab: previousTab,
+            newTab: tab,
+            tabBeforeSearch: tabBeforeSearch,
+            userChoseTab: userChoseNonSearchTab,
+            searchWasDismissed: searchWasDismissed
+        ) {
+            searchInterfaceIsActive = false
+            searchDismissRequested = false
+            keepSearchPageAfterFieldDismiss()
+            return
+        }
+        if previousTab != .search, tab == .search {
+            tabBeforeSearch = previousTab
+            if searchActivatesOnSelection {
+                searchInterfaceIsActive = true
+            }
+        }
+        if tab != .search {
+            searchInterfaceIsActive = false
+            searchDismissRequested = false
+        }
+        cancelSearchPageRestore()
+        allowSearchPresentation()
+        userChoseNonSearchTab = false
+        searchActivatesOnSelection = true
+    }
+
+    private func handleSearchPresentedChange(_ isPresented: Bool) {
+        if isPresented {
+            searchInterfaceIsActive = true
+            searchDismissRequested = false
+        } else if searchInterfaceIsActive {
+            searchDismissRequested = true
+        }
+        guard isPresented, suppressSearchPresentation else { return }
+        isSearchPresented = false
+    }
+
+    private func handleUserWillSelectTab(_ notification: Notification) {
+        guard let tab = RootTabBarSelectionSync.tab(from: notification) else { return }
+        if tab == .search {
+            cancelSearchPageRestore()
+            allowSearchPresentation()
+            searchActivatesOnSelection = true
+            if GlobalSearchTabActivationPresentation.shouldReopenSearchField(
+                currentTab: selectedTab,
+                tappedTab: tab
+            ) {
+                reopenSearchField()
+            }
+        } else {
+            userChoseNonSearchTab = true
+            cancelSearchPageRestore()
+            allowSearchPresentation()
+        }
+    }
+
+    private func handleTabBarDidSelect(_ notification: Notification) {
+        guard let tab = RootTabBarSelectionSync.tab(from: notification) else { return }
+        if isKeepingSearchPage, tab != .search, !userChoseNonSearchTab {
+            snapSearchPageBack()
+            return
+        }
+        applyRootTabSelection(tab, source: "uitabbar")
+        if selectedTab != tab {
+            selectedTab = tab
+        }
+    }
+
+    /// The search field's X leaves the Search tab. Put the category page back without reopening the keyboard.
+    private func keepSearchPageAfterFieldDismiss() {
+        let restoreID = UUID()
+        searchPageRestoreID = restoreID
+        isKeepingSearchPage = true
+        userChoseNonSearchTab = false
+        searchActivatesOnSelection = false
+        isSearchPresented = false
+        suppressSearchPresentation = true
+        suppressSearchPresentationTask?.cancel()
+        suppressSearchPresentationTask = Task { @MainActor in
+            try? await Task.sleep(
+                nanoseconds: GlobalSearchTabActivationPresentation.dismissKeepsPageSuppressNanoseconds
+            )
+            guard !Task.isCancelled, searchPageRestoreID == restoreID else { return }
+            suppressSearchPresentation = false
+            isKeepingSearchPage = false
+        }
+        snapSearchPageBack()
+    }
+
+    /// UIKit can report the pre-search tab after the X. Write Search again once activation is automatic.
+    private func snapSearchPageBack() {
+        let restoreID = searchPageRestoreID
+        restoreSearchPageTask?.cancel()
+        restoreSearchPageTask = Task { @MainActor in
+            await Task.yield()
+            guard !Task.isCancelled, searchPageRestoreID == restoreID, isKeepingSearchPage else { return }
+            guard !userChoseNonSearchTab else { return }
+            if selectedTab != .search {
+                isRestoringSearchPage = true
+                selectedTab = .search
+                return
+            }
+            selectedTab = tabBeforeSearch
+            await Task.yield()
+            guard searchPageRestoreID == restoreID, isKeepingSearchPage, !userChoseNonSearchTab else { return }
+            isRestoringSearchPage = true
+            selectedTab = .search
+        }
+    }
+
+    /// Search icon tapped while the category page is already visible.
+    private func reopenSearchField() {
+        cancelSearchPageRestore()
+        allowSearchPresentation()
+        searchActivatesOnSelection = true
+        isSearchPresented = true
+    }
+
+    private func cancelSearchPageRestore() {
+        searchPageRestoreID = UUID()
+        isKeepingSearchPage = false
+        restoreSearchPageTask?.cancel()
+        restoreSearchPageTask = nil
+    }
+
+    private func allowSearchPresentation() {
+        suppressSearchPresentationTask?.cancel()
+        suppressSearchPresentationTask = nil
+        suppressSearchPresentation = false
     }
 
     private func applyRootTabSelection(_ tab: RootTab, source: String) {

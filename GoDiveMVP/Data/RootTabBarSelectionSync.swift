@@ -1,6 +1,10 @@
 import Foundation
 
 extension Notification.Name {
+    /// Posted from **`UITabBarControllerDelegate.shouldSelect`** when the user taps a tab.
+    /// Search dismiss does not post this — that tab change is programmatic.
+    static let rootTabBarUserWillSelect = Notification.Name("GoDive.rootTabBarUserWillSelect")
+
     /// Posted from **`UITabBarControllerDelegate.didSelect`** with **`RootTabBarSelectionSync.userInfoTabKey`**.
     /// iOS 26 `TabView` can change the visible tab without writing the SwiftUI `selection` binding —
     /// this is the reliable selection signal for **`RootTabSelectionStore`**.
@@ -31,6 +35,15 @@ enum RootTabBarSelectionSync: Sendable {
         case 4: return .search
         default: return nil
         }
+    }
+
+    nonisolated static func postUserWillSelect(index: Int) {
+        guard let tab = rootTab(forTabBarIndex: index) else { return }
+        NotificationCenter.default.post(
+            name: Notification.Name("GoDive.rootTabBarUserWillSelect"),
+            object: nil,
+            userInfo: [userInfoTabKey: tab]
+        )
     }
 
     nonisolated static func postDidSelect(index: Int) {

@@ -64,6 +64,10 @@ private final class RootTabBarReselectForwarder: NSObject, UITabBarControllerDel
             NotificationCenter.default.post(name: notification, object: nil)
         }
 
+        if let index = tabBarController.viewControllers?.firstIndex(of: viewController) {
+            RootTabBarSelectionSync.postUserWillSelect(index: index)
+        }
+
         if let forwardedDelegate,
            forwardedDelegate.responds(to: #selector(UITabBarControllerDelegate.tabBarController(_:shouldSelect:))) {
             return forwardedDelegate.tabBarController!(tabBarController, shouldSelect: viewController)
