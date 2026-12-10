@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// Trip list card — name and dates, countries, buddy avatars, your dive count, and one photo at a time.
@@ -13,8 +14,6 @@ struct TripPlannerListRow: View, Equatable {
         lhs.tripID == rhs.tripID && lhs.data == rhs.data
     }
 
-    private var carouselHeight: CGFloat { 168 }
-
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
             summaryControl
@@ -22,7 +21,6 @@ struct TripPlannerListRow: View, Equatable {
             if !data.carouselMediaPhotoIDs.isEmpty {
                 TripPlannerListMediaCarousel(
                     photoIDs: data.carouselMediaPhotoIDs,
-                    height: carouselHeight,
                     onTap: onTapMediaPreview
                 )
             }
@@ -135,13 +133,13 @@ struct TripPlannerListRow: View, Equatable {
     }
 }
 
-/// One full-width photo. Swipe sideways for the next. The scroll view sits in an overlay so its pages cannot widen the card.
+/// One square photo or video. The visible slide loops like the home carousel; a swipe starts the next.
 private struct TripPlannerListMediaCarousel: View {
     let photoIDs: [UUID]
-    let height: CGFloat
     var onTap: ((UUID) -> Void)?
 
     @State private var visiblePhotoID: UUID?
+    @State private var isCardVisible = false
 
     private var currentIndex: Int {
         guard let visiblePhotoID, let index = photoIDs.firstIndex(of: visiblePhotoID) else { return 0 }
@@ -151,8 +149,8 @@ private struct TripPlannerListMediaCarousel: View {
     var body: some View {
         VStack(spacing: AppTheme.Spacing.sm) {
             Color.clear
+                .aspectRatio(TripPlannerPresentation.listCardMediaAspectRatio, contentMode: .fit)
                 .frame(maxWidth: .infinity)
-                .frame(height: height)
                 .overlay {
                     GeometryReader { geometry in
                         pager(width: geometry.size.width, height: geometry.size.height)
@@ -179,9 +177,13 @@ private struct TripPlannerListMediaCarousel: View {
         }
         .accessibilityElement(children: .contain)
         .onAppear {
+            isCardVisible = true
             if visiblePhotoID == nil {
                 visiblePhotoID = photoIDs.first
             }
+        }
+        .onDisappear {
+            isCardVisible = false
         }
         .onChange(of: photoIDs) { _, ids in
             if let visiblePhotoID, ids.contains(visiblePhotoID) { return }
@@ -193,7 +195,7 @@ private struct TripPlannerListMediaCarousel: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 0) {
                 ForEach(photoIDs, id: \.self) { photoID in
-                    mediaPage(photoID: photoID)
+                    mediaPage(photoID: photoID, width: width, height: height)
                         .frame(width: width, height: height)
                         .clipped()
                         .id(photoID)
@@ -209,18 +211,23 @@ private struct TripPlannerListMediaCarousel: View {
     }
 
     @ViewBuilder
-    private func mediaPage(photoID: UUID) -> some View {
-        let preview = LogbookRowMediaPreviewView(
+    private func mediaPage(photoID: UUID, width: CGFloat, height: CGFloat) -> some View {
+        let page = TripPlannerListMediaPage(
             photoID: photoID,
-            extent: height,
-            allowsCompactExtent: true,
-            fillsContainer: true
+            pageWidth: width,
+            isPlaybackActive: TripPlannerPresentation.isListCardSlidePlaybackActive(
+                slideID: photoID,
+                visibleSlideID: visiblePhotoID ?? photoIDs.first,
+                isCardVisible: isCardVisible
+            ),
+            slideCount: photoIDs.count,
+            onFinished: { finishSlide(photoID) }
         )
         if let onTap {
             Button {
                 onTap(photoID)
             } label: {
-                preview
+                page
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
             }
@@ -229,7 +236,112 @@ private struct TripPlannerListMediaCarousel: View {
             .accessibilityHint("Opens this trip's media gallery")
             .accessibilityIdentifier("TripPlanner.ListRow.MediaPreview")
         } else {
-            preview
+            page
         }
+    }
+
+    private func finishSlide(_ photoID: UUID) {
+        let visible = visiblePhotoID ?? photoIDs.first
+        guard let visible,
+              let selected = photoIDs.firstIndex(of: visible),
+              let finishing = photoIDs.firstIndex(of: photoID),
+              HomeMediaCarouselPresentation.shouldAdvanceFromSlide(
+                selectedIndex: selected,
+                finishingSlideIndex: finishing,
+                isPlaybackAllowed: isCardVisible
+              ) else { return }
+        let advance = TripPlannerPresentation.listCardAdvance(from: selected, slideCount: photoIDs.count)
+        guard photoIDs.indices.contains(advance.index) else { return }
+        let nextID = photoIDs[advance.index]
+        if advance.animates {
+            withAnimation(.easeInOut(duration: HomeMediaCarouselPresentation.slideAdvanceAnimationSeconds)) {
+                visiblePhotoID = nextID
+            }
+        } else {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                visiblePhotoID = nextID
+            }
+        }
+    }
+}
+
+/// Square slide. Videos loop while this page is the one on screen; several slides advance like Home.
+private struct TripPlannerListMediaPage: View {
+    let photoID: UUID
+    let pageWidth: CGFloat
+    let isPlaybackActive: Bool
+    let slideCount: Int
+    let onFinished: () -> Void
+
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.displayScale) private var displayScale
+    @State private var media: DiveMediaPhoto?
+
+    private var isVideo: Bool {
+        media?.resolvedMediaKind == .video
+    }
+
+    var body: some View {
+        ZStack {
+            LogbookRowMediaPreviewView(
+                photoID: photoID,
+                extent: pageWidth,
+                allowsCompactExtent: true,
+                fillsContainer: true
+            )
+            if isPlaybackActive,
+               isVideo,
+               let source = media?.videoPlaybackSource {
+                DiveActivityVideoPlayerView(
+                    source: source,
+                    isPlaybackActive: true,
+                    loopsPlayback: TripPlannerPresentation.listCardSlideLoopsVideo(
+                        isSlidePlaybackActive: true
+                    ),
+                    libraryVideoQuality: DiveActivityMediaPresentation.overviewLibraryVideoQuality,
+                    usesProgressiveFidelity: true,
+                    screenPixelWidth: pageWidth * displayScale,
+                    reusesSessionPlayerAcrossRemounts: true
+                )
+                .allowsHitTesting(false)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+        .task(id: photoID) {
+            let targetID = photoID
+            var descriptor = FetchDescriptor<DiveMediaPhoto>(
+                predicate: #Predicate { $0.id == targetID }
+            )
+            descriptor.fetchLimit = 1
+            media = (try? modelContext.fetch(descriptor))?.first
+        }
+        .task(id: autoAdvanceTaskID) {
+            await runAutoAdvanceIfNeeded()
+        }
+    }
+
+    private var autoAdvanceTaskID: String {
+        "\(photoID.uuidString)-\(isPlaybackActive)-\(media?.resolvedMediaKind.rawValue ?? "pending")-\(slideCount)"
+    }
+
+    private func runAutoAdvanceIfNeeded() async {
+        guard isPlaybackActive, media != nil else { return }
+        let duration = videoDurationSeconds
+        guard let seconds = TripPlannerPresentation.listCardAutoAdvanceSeconds(
+            isVideo: isVideo,
+            videoDurationSeconds: duration,
+            slideCount: slideCount
+        ) else { return }
+        try? await Task.sleep(for: .seconds(seconds))
+        guard !Task.isCancelled, isPlaybackActive else { return }
+        onFinished()
+    }
+
+    private var videoDurationSeconds: Double? {
+        guard isVideo, let identifier = media?.libraryAssetLocalIdentifier else { return nil }
+        return DiveMediaReferenceLoader.videoDurationSeconds(localIdentifier: identifier)
     }
 }

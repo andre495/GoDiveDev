@@ -272,6 +272,55 @@ enum TripPlannerPresentation: Sendable {
         mediaCount > 1
     }
 
+    /// Trip-card media is square (width equals height).
+    nonisolated static let listCardMediaAspectRatio: CGFloat = 1
+
+    /// Only the slide on screen in a visible card plays.
+    nonisolated static func isListCardSlidePlaybackActive(
+        slideID: UUID,
+        visibleSlideID: UUID?,
+        isCardVisible: Bool
+    ) -> Bool {
+        isCardVisible && visibleSlideID == slideID
+    }
+
+    /// Active trip-card videos loop, same rule as the home carousel.
+    nonisolated static func listCardSlideLoopsVideo(isSlidePlaybackActive: Bool) -> Bool {
+        HomeMediaCarouselPresentation.shouldLoopCarouselVideo(isPagePlaybackActive: isSlidePlaybackActive)
+    }
+
+    /// How long the visible slide stays before the next one. `nil` when a single video should loop in place.
+    nonisolated static func listCardAutoAdvanceSeconds(
+        isVideo: Bool,
+        videoDurationSeconds: Double?,
+        slideCount: Int
+    ) -> TimeInterval? {
+        guard HomeMediaCarouselPresentation.shouldAutoAdvance(slideCount: slideCount) else { return nil }
+        if isVideo {
+            return HomeMediaCarouselPresentation.videoAutoAdvanceSeconds(
+                assetDurationSeconds: videoDurationSeconds,
+                slideCount: slideCount
+            )
+        }
+        return HomeMediaCarouselPresentation.photoDisplaySeconds
+    }
+
+    struct ListCardSlideAdvance: Equatable, Sendable {
+        let index: Int
+        /// Last → first jumps without a backward scrub.
+        let animates: Bool
+    }
+
+    nonisolated static func listCardAdvance(from index: Int, slideCount: Int) -> ListCardSlideAdvance {
+        let next = HomeMediaCarouselPresentation.nextIndex(after: index, count: slideCount)
+        let animates = !HomeMediaCarouselPresentation.shouldDisableAnimationForAutoAdvanceWrap(
+            fromIndex: index,
+            toIndex: next,
+            slideCount: slideCount
+        )
+        return ListCardSlideAdvance(index: next, animates: animates)
+    }
+
     /// First id is a stable pick from the trip. Up to three more follow, one page at a time. Empty when the trip has no media.
     nonisolated static func carouselMediaPhotoIDs(tripID: UUID, mediaIDs: [UUID]) -> [UUID] {
         guard !mediaIDs.isEmpty else { return [] }

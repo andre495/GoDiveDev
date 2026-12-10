@@ -289,6 +289,62 @@ struct TripPlannerTests {
             #expect(TripPlannerPresentation.buddyOthersLabel(additionalCount: 3) == "+3 others")
             #expect(TripPlannerPresentation.showsCarouselPageControl(mediaCount: 1) == false)
             #expect(TripPlannerPresentation.showsCarouselPageControl(mediaCount: 4) == true)
+            #expect(TripPlannerPresentation.listCardMediaAspectRatio == 1)
+            let first = UUID()
+            let second = UUID()
+            #expect(
+                TripPlannerPresentation.isListCardSlidePlaybackActive(
+                    slideID: first,
+                    visibleSlideID: first,
+                    isCardVisible: true
+                )
+            )
+            #expect(
+                !TripPlannerPresentation.isListCardSlidePlaybackActive(
+                    slideID: second,
+                    visibleSlideID: first,
+                    isCardVisible: true
+                )
+            )
+            #expect(
+                !TripPlannerPresentation.isListCardSlidePlaybackActive(
+                    slideID: first,
+                    visibleSlideID: first,
+                    isCardVisible: false
+                )
+            )
+            #expect(TripPlannerPresentation.listCardSlideLoopsVideo(isSlidePlaybackActive: true))
+            #expect(!TripPlannerPresentation.listCardSlideLoopsVideo(isSlidePlaybackActive: false))
+            #expect(
+                TripPlannerPresentation.listCardAutoAdvanceSeconds(
+                    isVideo: false,
+                    videoDurationSeconds: nil,
+                    slideCount: 1
+                ) == nil
+            )
+            #expect(
+                TripPlannerPresentation.listCardAutoAdvanceSeconds(
+                    isVideo: true,
+                    videoDurationSeconds: 4,
+                    slideCount: 1
+                ) == nil
+            )
+            #expect(
+                TripPlannerPresentation.listCardAutoAdvanceSeconds(
+                    isVideo: false,
+                    videoDurationSeconds: nil,
+                    slideCount: 3
+                ) == HomeMediaCarouselPresentation.photoDisplaySeconds
+            )
+            #expect(
+                TripPlannerPresentation.listCardAutoAdvanceSeconds(
+                    isVideo: true,
+                    videoDurationSeconds: 6,
+                    slideCount: 3
+                ) == 6
+            )
+            #expect(TripPlannerPresentation.listCardAdvance(from: 0, slideCount: 3) == .init(index: 1, animates: true))
+            #expect(TripPlannerPresentation.listCardAdvance(from: 2, slideCount: 3) == .init(index: 0, animates: false))
             let tripID = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!
             let mediaIDs = (0..<6).map { _ in UUID() }
             let carousel = TripPlannerPresentation.carouselMediaPhotoIDs(tripID: tripID, mediaIDs: mediaIDs)
