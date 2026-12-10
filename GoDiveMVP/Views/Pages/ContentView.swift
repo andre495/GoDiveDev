@@ -83,7 +83,7 @@ struct ContentView: View {
             Label(token.title, systemImage: token.systemImage)
         }
         .tabViewSearchActivation(
-            GlobalSearchTabActivationPresentation.dismissingSearchLeavesSearchTab
+            GlobalSearchTabActivationPresentation.usesSearchTabSelection
                 ? .searchTabSelection
                 : .automatic
         )

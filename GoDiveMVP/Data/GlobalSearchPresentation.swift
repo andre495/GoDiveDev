@@ -819,41 +819,16 @@ enum GlobalSearchResultsDismissPresentation: Sendable {
     }
 }
 
-/// How the root **`TabView`** activates the system search field.
+/// Apple's search tab: **`Tab(role: .search)`**, **`.searchable`** on the **`TabView`**, and
+/// **`tabViewSearchActivation(.searchTabSelection)`**.
+///
+/// Selecting Search activates the field and keyboard. Dismissing search returns to the previous tab.
+/// See [tabViewSearchActivation(_:)](https://developer.apple.com/documentation/swiftui/view/tabviewsearchactivation(_:)).
 enum GlobalSearchTabActivationPresentation: Sendable {
-    /// Selecting Search activates the field and keyboard.
-    ///
-    /// **`.automatic`** never opens the keyboard on arrival. **`.searchTabSelection`** does, but the
-    /// field's X then leaves Search. The tab-bar delegate arms activation only for the selection,
-    /// then turns it off so the X dismisses the keyboard and stays on this page.
-    nonisolated static let activatesSearchWhenSearchTabIsSelected = true
+    nonisolated static let usesSearchTabSelection = true
 
-    /// The field's X only drops the keyboard. **`true`** uses **`.searchTabSelection`**, which leaves Search.
-    nonisolated static let dismissingSearchLeavesSearchTab = false
-
-    /// Opening a result must not call **`dismissSearch()`**. That cancels the field the user is still on.
+    /// Opening a result must not call **`dismissSearch()`**. That cancels search and leaves the Search tab.
     nonisolated static let cancelsSearchInterfaceOnResultPush = false
-
-    /// Wait out the tab morph before clearing automatic activation, so the keyboard can finish opening.
-    nonisolated static let searchActivationDisarmDelayNanoseconds: UInt64 = 400_000_000
-
-    /// Arm system search activation while the Search tab is being selected.
-    nonisolated static func shouldArmSearchActivation(isSelectingSearchTab: Bool) -> Bool {
-        isSelectingSearchTab
-            && activatesSearchWhenSearchTabIsSelected
-            && !dismissingSearchLeavesSearchTab
-    }
-
-    /// Present on arrival at Search. A dismiss while the tab stays Search (`tabSelectionChanged == false`)
-    /// must not present again — that is the X, and the category page should stay with the keyboard down.
-    nonisolated static func shouldPresentSearchInterface(
-        selectedTab: RootTab,
-        tabSelectionChanged: Bool
-    ) -> Bool {
-        tabSelectionChanged
-            && activatesSearchWhenSearchTabIsSelected
-            && selectedTab == .search
-    }
 }
 
 /// Search stack presentation while pushing catalog detail pages from results.

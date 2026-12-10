@@ -967,31 +967,9 @@ struct GlobalSearchTests {
             ) == 0)
         }
 
-        @Test func globalSearchTabActivation_activatesSearchWhenTheSearchTabIsSelected() {
-            #expect(GlobalSearchTabActivationPresentation.activatesSearchWhenSearchTabIsSelected)
-            #expect(!GlobalSearchTabActivationPresentation.dismissingSearchLeavesSearchTab)
+        @Test func globalSearchTabActivation_usesApplesSearchTabSelection() {
+            #expect(GlobalSearchTabActivationPresentation.usesSearchTabSelection)
             #expect(!GlobalSearchTabActivationPresentation.cancelsSearchInterfaceOnResultPush)
-            #expect(GlobalSearchTabActivationPresentation.shouldArmSearchActivation(isSelectingSearchTab: true))
-            #expect(!GlobalSearchTabActivationPresentation.shouldArmSearchActivation(isSelectingSearchTab: false))
-            #expect(GlobalSearchTabActivationPresentation.searchActivationDisarmDelayNanoseconds >= 200_000_000)
-            #expect(
-                GlobalSearchTabActivationPresentation.shouldPresentSearchInterface(
-                    selectedTab: .search,
-                    tabSelectionChanged: true
-                )
-            )
-            #expect(
-                !GlobalSearchTabActivationPresentation.shouldPresentSearchInterface(
-                    selectedTab: .search,
-                    tabSelectionChanged: false
-                )
-            )
-            #expect(
-                !GlobalSearchTabActivationPresentation.shouldPresentSearchInterface(
-                    selectedTab: .home,
-                    tabSelectionChanged: true
-                )
-            )
         }
 
         @Test func globalSearchPushedDestinationPresentation_keepsSystemSearchFieldAttached() {

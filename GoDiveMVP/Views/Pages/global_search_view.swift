@@ -2,8 +2,8 @@ import SwiftData
 import SwiftUI
 
 /// App-wide search results — opened from the native **`Tab(role: .search)`** morph tab.
-/// **`.searchable`** lives on the root **`TabView`**. Selecting Search arms the system field so the
-/// keyboard opens. The arm turns off after that, so the field's X only dismisses the keyboard.
+/// Search is the system search tab: **`.searchable`** and **`tabViewSearchActivation(.searchTabSelection)`**
+/// are on the root **`TabView`**. This page does not present or dismiss that field itself.
 struct GlobalSearchView: View {
     @Environment(\.diveDisplayUnitSystem) private var diveDisplayUnitSystem
     @Environment(\.dismissSearch) private var dismissSearch
