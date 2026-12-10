@@ -22,7 +22,7 @@ GoDive opens to tabs at the bottom of the screen:
 2. **Logbook** — your activities (**Me**) and Buddy Feed (**Buddies**), newest first  
 3. **Field Guide** — species catalog  
 4. **Explore** — dive sites  
-5. **Search** — unified search (magnifying glass; opens the keyboard, and the X stays on the category tiles)  
+5. **Search** — unified search (magnifying glass in its own circle; opens the keyboard, and the X stays on the category tiles)  
 
 Tap a tab again while you’re at the top of a list to scroll back to the top.
 

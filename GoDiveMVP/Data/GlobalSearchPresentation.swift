@@ -822,9 +822,10 @@ enum GlobalSearchResultsDismissPresentation: Sendable {
 /// Apple's search tab: **`Tab(role: .search)`**, **`.searchable`** on the **`TabView`**, and
 /// **`tabViewSearchActivation(.searchTabSelection)`** when arriving on Search.
 ///
-/// Selecting Search activates the field and keyboard. The field's X would otherwise leave Search;
-/// that programmatic tab change is put back so the category page stays up, and a later tap on the
-/// search icon presents the field again.
+/// Selecting Search activates the field and keyboard, and on iOS 27 draws the search icon in its own
+/// circle. That circle stays only while **`.searchTabSelection`** is on. The field's X would otherwise
+/// leave Search; that tab change is put back, then search-tab selection is turned on again so the
+/// circle returns and a later tap opens the field.
 enum GlobalSearchTabActivationPresentation: Sendable {
     nonisolated static let usesSearchTabSelection = true
 
@@ -850,13 +851,13 @@ enum GlobalSearchTabActivationPresentation: Sendable {
             && searchWasDismissed
     }
 
-    /// Tapping the search icon while the category page is already showing reopens the keyboard.
-    /// Arriving from another tab uses **`.searchTabSelection`** instead.
+    /// The separated search button opens the field only when Search becomes selected.
+    /// After the X, Search is already selected, so the next tap has to select it again.
     nonisolated static func shouldReopenSearchField(
-        currentTab: RootTab,
-        tappedTab: RootTab
+        tappedTab: RootTab,
+        searchFieldIsPresented: Bool
     ) -> Bool {
-        currentTab == .search && tappedTab == .search
+        tappedTab == .search && !searchFieldIsPresented
     }
 }
 

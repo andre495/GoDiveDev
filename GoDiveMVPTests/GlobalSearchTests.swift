@@ -1002,8 +1002,9 @@ struct GlobalSearchTests {
                 userChoseTab: false,
                 searchWasDismissed: false
             ))
-            #expect(presentation.shouldReopenSearchField(currentTab: .search, tappedTab: .search))
-            #expect(!presentation.shouldReopenSearchField(currentTab: .home, tappedTab: .search))
+            #expect(presentation.shouldReopenSearchField(tappedTab: .search, searchFieldIsPresented: false))
+            #expect(!presentation.shouldReopenSearchField(tappedTab: .search, searchFieldIsPresented: true))
+            #expect(!presentation.shouldReopenSearchField(tappedTab: .home, searchFieldIsPresented: false))
         }
 
         @Test func globalSearchPushedDestinationPresentation_keepsSystemSearchFieldAttached() {

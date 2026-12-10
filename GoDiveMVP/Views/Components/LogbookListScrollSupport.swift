@@ -89,6 +89,38 @@ private final class RootTabBarReselectForwarder: NSObject, UITabBarControllerDel
         }
     }
 
+    /// Apple activates the separated search field only when the search tab **becomes** selected.
+    /// After the X, Search is already selected, so select it again.
+    @MainActor
+    func reactivateSearchTab() {
+        guard let tabBarController else { return }
+        guard let searchTab = tabBarController.tabs.first(where: { $0 is UISearchTab }) as? UISearchTab else {
+            reactivateSearchTab(usingViewControllersOf: tabBarController)
+            return
+        }
+        searchTab.automaticallyActivatesSearch = true
+        UIView.performWithoutAnimation {
+            if tabBarController.selectedTab === searchTab {
+                tabBarController.selectedTab = tabBarController.tabs.first { !($0 is UISearchTab) }
+            }
+            tabBarController.selectedTab = searchTab
+        }
+    }
+
+    @MainActor
+    private func reactivateSearchTab(usingViewControllersOf tabBarController: UITabBarController) {
+        guard let controllers = tabBarController.viewControllers,
+              controllers.count > 4
+        else { return }
+        let searchController = controllers[4]
+        UIView.performWithoutAnimation {
+            if tabBarController.selectedViewController === searchController {
+                tabBarController.selectedViewController = controllers.first
+            }
+            tabBarController.selectedViewController = searchController
+        }
+    }
+
     private func isMember(_ member: UIViewController, ofTabRoot root: UIViewController) -> Bool {
         if member === root { return true }
         if let navigationController = root as? UINavigationController {
@@ -129,6 +161,14 @@ private struct RootTabBarReselectInstaller: UIViewRepresentable {
         DispatchQueue.main.async {
             RootTabBarReselectForwarder.shared.registerReselectNotification(notification, from: uiView)
         }
+    }
+}
+
+enum RootTabBarSearchFieldReactivation {
+    /// Selects the system search tab again so its field and keyboard open.
+    @MainActor
+    static func reactivate() {
+        RootTabBarReselectForwarder.shared.reactivateSearchTab()
     }
 }
 

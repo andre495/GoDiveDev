@@ -29,7 +29,7 @@ struct ContentView: View {
     @State private var searchContextTokens: [GlobalSearchPresentation.ContextToken] = []
     /// System search field. Arrival uses **`.searchTabSelection`**. After the X, this stays false until the search icon is tapped.
     @State private var isSearchPresented = false
-    /// **`false`** while putting the category page back after the X, so that return does not reopen the keyboard.
+    /// **`false`** only while putting the category page back after the X. Leaving it off keeps the search icon inside the tab group.
     @State private var searchActivatesOnSelection = true
     @State private var userChoseNonSearchTab = false
     @State private var tabBeforeSearch: RootTab = .home
@@ -39,6 +39,8 @@ struct ContentView: View {
     @State private var isRestoringSearchPage = false
     /// True while a search-field dismiss is being put back onto the category page.
     @State private var isKeepingSearchPage = false
+    /// True while a search-icon tap is selecting Search again so the field can open.
+    @State private var isReopeningSearchField = false
     @State private var suppressSearchPresentation = false
     @State private var suppressSearchPresentationTask: Task<Void, Never>?
     @State private var searchPageRestoreID = UUID()
@@ -240,6 +242,9 @@ struct ContentView: View {
             applyRootTabSelection(tab, source: "swiftUI")
             return
         }
+        if isReopeningSearchField, tab != .search, !userChoseNonSearchTab {
+            return
+        }
         if isKeepingSearchPage, tab != .search, !userChoseNonSearchTab {
             return
         }
@@ -294,12 +299,13 @@ struct ContentView: View {
             allowSearchPresentation()
             searchActivatesOnSelection = true
             if GlobalSearchTabActivationPresentation.shouldReopenSearchField(
-                currentTab: selectedTab,
-                tappedTab: tab
+                tappedTab: tab,
+                searchFieldIsPresented: isSearchPresented
             ) {
                 reopenSearchField()
             }
         } else {
+            isReopeningSearchField = false
             userChoseNonSearchTab = true
             cancelSearchPageRestore()
             allowSearchPresentation()
@@ -308,6 +314,9 @@ struct ContentView: View {
 
     private func handleTabBarDidSelect(_ notification: Notification) {
         guard let tab = RootTabBarSelectionSync.tab(from: notification) else { return }
+        if isReopeningSearchField, tab != .search, !userChoseNonSearchTab {
+            return
+        }
         if isKeepingSearchPage, tab != .search, !userChoseNonSearchTab {
             snapSearchPageBack()
             return
@@ -334,6 +343,7 @@ struct ContentView: View {
             )
             guard !Task.isCancelled, searchPageRestoreID == restoreID else { return }
             suppressSearchPresentation = false
+            searchActivatesOnSelection = true
             isKeepingSearchPage = false
         }
         snapSearchPageBack()
@@ -350,22 +360,41 @@ struct ContentView: View {
             if selectedTab != .search {
                 isRestoringSearchPage = true
                 selectedTab = .search
-                return
+            } else {
+                selectedTab = tabBeforeSearch
+                await Task.yield()
+                guard searchPageRestoreID == restoreID, isKeepingSearchPage, !userChoseNonSearchTab else { return }
+                isRestoringSearchPage = true
+                selectedTab = .search
             }
-            selectedTab = tabBeforeSearch
             await Task.yield()
-            guard searchPageRestoreID == restoreID, isKeepingSearchPage, !userChoseNonSearchTab else { return }
-            isRestoringSearchPage = true
-            selectedTab = .search
+            guard searchPageRestoreID == restoreID, !userChoseNonSearchTab else { return }
+            searchActivatesOnSelection = true
         }
     }
 
-    /// Search icon tapped while the category page is already visible.
+    /// Search icon tapped while the field is closed. Select the separated search tab again so Apple opens the field.
     private func reopenSearchField() {
         cancelSearchPageRestore()
         allowSearchPresentation()
         searchActivatesOnSelection = true
+        isReopeningSearchField = true
         isSearchPresented = true
+        Task { @MainActor in
+            await Task.yield()
+            guard isReopeningSearchField else { return }
+            RootTabBarSearchFieldReactivation.reactivate()
+            isSearchPresented = true
+            if selectedTab != .search {
+                isRestoringSearchPage = true
+                selectedTab = .search
+            }
+            try? await Task.sleep(
+                nanoseconds: GlobalSearchTabActivationPresentation.dismissKeepsPageSuppressNanoseconds
+            )
+            guard !Task.isCancelled else { return }
+            isReopeningSearchField = false
+        }
     }
 
     private func cancelSearchPageRestore() {

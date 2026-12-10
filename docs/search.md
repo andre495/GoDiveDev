@@ -4,7 +4,7 @@ GoDive has a dedicated **Search** tab at the bottom of the screen (the magnifyin
 
 ## Opening search
 
-Tap the **Search** tab. The tab bar morphs into a search field and the keyboard opens. Tap the **X** to close the keyboard and stay on the category tiles. Tap the search icon again to open the keyboard.
+The magnifying glass sits in its own circle, apart from the other tabs. Tap it and the bar becomes a search field with the keyboard open. Tap the **X** to close the keyboard and stay on the category tiles. Tap the circle again to open the keyboard.
 
 The browse screen shows a **Search** title and ten category tiles in a **2×5** grid:
 
