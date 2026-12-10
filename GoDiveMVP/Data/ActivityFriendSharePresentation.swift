@@ -20,10 +20,13 @@ enum ActivityFriendSharePresentation: Sendable {
 
     static let statusSharingOffLabel = "Sharing Off"
     static let statusUploadBannerLabel = "Upload in progress…"
+    static let statusUploadFailedBannerLabel = "Upload failed"
+    static let statusRetryUploadButton = "Retry"
     static let statusActivityRowTitle = "Activity"
     static let statusMediaRowTitle = "Media"
     static let statusNotesRowTitle = "Private Notes"
     static let statusSharedLabel = "Shared"
     static let statusUploadingLabel = "Uploading"
+    static let statusFailedLabel = "Failed"
     static let statusOffLabel = "Off"
 }

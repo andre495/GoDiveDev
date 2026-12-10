@@ -703,6 +703,92 @@ struct GoDiveSharedProjectionTests {
             #expect(queued?.media == .inProgress)
         }
 
+        @Test func activityFriendShareStatusPresentation_checklist_failedUploadShowsRetryInsteadOfSpinner() {
+            let incomplete = ActivityFriendShareStatusPresentation.FirestoreSnapshot(
+                documentExists: true,
+                hasIncompleteMediaRows: true,
+                mediaItemCount: 2,
+                hasNotesField: true
+            )
+            let failed = ActivityFriendShareStatusPresentation.shareStatusChecklist(
+                shouldPublish: true,
+                shareMediaEnabled: true,
+                hasShareableMedia: true,
+                notesExpected: true,
+                hasPendingUpload: false,
+                hasLocalPendingUpload: true,
+                mediaUploadFailed: true,
+                firestore: incomplete
+            )
+            #expect(failed?.media == .failed)
+            #expect(failed?.activity == .shared)
+            #expect(failed?.notes == .shared)
+            #expect(failed?.isUploading == false)
+
+            let stillRunning = ActivityFriendShareStatusPresentation.shareStatusChecklist(
+                shouldPublish: true,
+                shareMediaEnabled: true,
+                hasShareableMedia: true,
+                notesExpected: false,
+                hasPendingUpload: true,
+                hasLocalPendingUpload: true,
+                mediaUploadFailed: true,
+                firestore: incomplete
+            )
+            #expect(stillRunning?.media == .inProgress)
+            #expect(stillRunning?.isUploading == true)
+        }
+
+        @Test func storageUploadStallGate_resetsOnlyWhenBytesIncrease() {
+            #expect(GoDiveStorageUploadStallGate.noProgressInterval == .seconds(60))
+            let clock = ContinuousClock()
+            let start = clock.now
+            var sample = GoDiveStorageUploadStallGate.noting(bytes: 0, at: start, previous: nil)
+            #expect(
+                !GoDiveStorageUploadStallGate.isStalled(
+                    sample: sample,
+                    now: start.advanced(by: .seconds(59))
+                )
+            )
+            #expect(
+                GoDiveStorageUploadStallGate.isStalled(
+                    sample: sample,
+                    now: start.advanced(by: .seconds(60))
+                )
+            )
+
+            let unchangedAt = start.advanced(by: .seconds(30))
+            sample = GoDiveStorageUploadStallGate.noting(bytes: 0, at: unchangedAt, previous: sample)
+            #expect(
+                GoDiveStorageUploadStallGate.isStalled(
+                    sample: sample,
+                    now: start.advanced(by: .seconds(60))
+                )
+            )
+
+            let advancedAt = start.advanced(by: .seconds(50))
+            sample = GoDiveStorageUploadStallGate.noting(bytes: 10, at: advancedAt, previous: sample)
+            #expect(sample.uploadedBytes == 10)
+            #expect(
+                !GoDiveStorageUploadStallGate.isStalled(
+                    sample: sample,
+                    now: advancedAt.advanced(by: .seconds(59))
+                )
+            )
+            sample = GoDiveStorageUploadStallGate.noting(
+                bytes: 4,
+                at: advancedAt.advanced(by: .seconds(10)),
+                previous: sample
+            )
+            #expect(sample.uploadedBytes == 10)
+            #expect(
+                GoDiveStorageUploadStallGate.isStalled(
+                    sample: sample,
+                    now: advancedAt.advanced(by: .seconds(60))
+                )
+            )
+        }
+
         @Test func activityFriendShareStatusPresentation_checklist_missingDocumentIsInProgress() {
             let checklist = ActivityFriendShareStatusPresentation.shareStatusChecklist(
                 shouldPublish: true,

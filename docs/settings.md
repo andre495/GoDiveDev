@@ -79,7 +79,7 @@ When **on**, activity notes are included for buddies. **Off** by default.
 
 ### Share Media with buddies
 
-When **on**, buddies see thumbnails right away and photos (up to 20 per activity; large ones are reduced until they fit) and video clips (up to 10, 30 seconds each, 1080p or 720p when the larger file will not upload) when they open an activity. Full originals stay in your Photos library. **Off** by default. If a full clip never finishes, GoDive notifies you: **Your media on Tori's Reef, Dec 10, 2026 did not upload. Tap to view status** (that activity’s site and date). New failures also show in Home **Notifications**. Tap either one to open Activity Settings and see the upload status.
+When **on**, buddies see thumbnails right away and photos (up to 20 per activity; large ones are reduced until they fit) and video clips (up to 10, 30 seconds each, 1080p or 720p when the larger file will not upload) when they open an activity. Full originals stay in your Photos library. **Off** by default. If a full clip never finishes, or an upload stops making progress, GoDive notifies you: **Your media on Tori's Reef, Dec 10, 2026 did not upload. Tap to view status** (that activity’s site and date). New failures also show in Home **Notifications**. Tap either one to open Activity Settings, where **Upload failed** and **Retry** replace the progress banner.
 
 Buddy media **downloads** always use Wi‑Fi or cellular (there is no download Wi‑Fi-only setting).
 

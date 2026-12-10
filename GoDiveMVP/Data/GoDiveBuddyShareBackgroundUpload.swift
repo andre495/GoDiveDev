@@ -210,6 +210,7 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
         GoDiveFirebaseBootstrap.configureIfNeeded()
         guard GoDiveFirebaseBootstrap.isConfigured else { return }
         guard let ownerUID = Auth.auth().currentUser?.uid, !ownerUID.isEmpty else { return }
+        guard GoDiveSharedMediaUpload.allowsContentUpload(userDefaults: userDefaults) else { return }
         await GoDiveSharedMediaUploadFailureNotifier.clear(
             ownerUID: ownerUID,
             activityID: activityID,
@@ -221,6 +222,7 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
         let dives = (try? modelContext.fetch(FetchDescriptor<DiveActivity>()))?
             .filter { $0.ownerProfileID == ownerProfileID && $0.id == activityID } ?? []
         if let dive = dives.first {
+            clearContentUploadGiveUp(ownerUID: ownerUID, activityID: activityID)
             let upserted = await GoDiveSharedDiveProjectionSync.upsertDive(
                 dive,
                 ownerUID: ownerUID,
@@ -238,6 +240,7 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
             let snorkels = (try? modelContext.fetch(FetchDescriptor<SnorkelActivity>()))?
                 .filter { $0.ownerProfileID == ownerProfileID && $0.id == activityID } ?? []
             if let snorkel = snorkels.first {
+                clearContentUploadGiveUp(ownerUID: ownerUID, activityID: activityID)
                 let upserted = await GoDiveSharedDiveProjectionSync.upsertSnorkel(
                     snorkel,
                     ownerUID: ownerUID,
@@ -257,6 +260,21 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
         await refreshBackgroundExecutionIdleState(
             ownerProfileID: ownerProfileID,
             ownerUID: ownerUID
+        )
+    }
+
+    @MainActor
+    private static func clearContentUploadGiveUp(ownerUID: String, activityID: UUID) {
+        var record = GoDiveSharedMediaPublishState.loadActivityRecord(
+            ownerUID: ownerUID,
+            activityID: activityID
+        )
+        guard record.contentUploadGaveUp == true else { return }
+        record.contentUploadGaveUp = false
+        GoDiveSharedMediaPublishState.saveActivityRecord(
+            ownerUID: ownerUID,
+            activityID: activityID,
+            record: record
         )
     }
 

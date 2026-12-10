@@ -113,18 +113,17 @@ enum GoDiveSharedMediaStorage: Sendable {
             totalBytes: Int64(data.count)
         )
         do {
-            _ = try await ref.putDataAsync(data, metadata: metadata) { progress in
-                GoDiveSharedMediaUploadProgressStore.updateFile(
-                    activityID: activityID,
-                    key: progressKey,
-                    uploadedBytes: progress?.completedUnitCount ?? 0
-                )
-            }
+            let uploadTask = ref.putData(data, metadata: metadata)
+            _ = try await putWithStallGate(
+                uploadTask,
+                activityID: activityID,
+                progressKey: progressKey
+            )
             GoDiveSharedMediaUploadProgressStore.finishFile(activityID: activityID, key: progressKey)
             let url = try await ref.downloadURL()
             return url.absoluteString
         } catch {
-            log.error("Shared media tier upload failed: \(String(describing: error), privacy: .private)")
+            logUploadFailure(error)
             return nil
         }
     }
@@ -154,18 +153,17 @@ enum GoDiveSharedMediaStorage: Sendable {
             totalBytes: Int64(byteCount)
         )
         do {
-            _ = try await ref.putFileAsync(from: fileURL, metadata: metadata) { progress in
-                GoDiveSharedMediaUploadProgressStore.updateFile(
-                    activityID: activityID,
-                    key: progressKey,
-                    uploadedBytes: progress?.completedUnitCount ?? 0
-                )
-            }
+            let uploadTask = ref.putFile(from: fileURL, metadata: metadata)
+            _ = try await putWithStallGate(
+                uploadTask,
+                activityID: activityID,
+                progressKey: progressKey
+            )
             GoDiveSharedMediaUploadProgressStore.finishFile(activityID: activityID, key: progressKey)
             let url = try await ref.downloadURL()
             return url.absoluteString
         } catch {
-            log.error("Shared media file upload failed: \(String(describing: error), privacy: .private)")
+            logUploadFailure(error)
             return nil
         }
     }
@@ -203,18 +201,17 @@ enum GoDiveSharedMediaStorage: Sendable {
             totalBytes: Int64(fileData.count)
         )
         do {
-            _ = try await ref.putFileAsync(from: tempURL, metadata: metadata) { progress in
-                GoDiveSharedMediaUploadProgressStore.updateFile(
-                    activityID: activityID,
-                    key: progressKey,
-                    uploadedBytes: progress?.completedUnitCount ?? 0
-                )
-            }
+            let uploadTask = ref.putFile(from: tempURL, metadata: metadata)
+            _ = try await putWithStallGate(
+                uploadTask,
+                activityID: activityID,
+                progressKey: progressKey
+            )
             GoDiveSharedMediaUploadProgressStore.finishFile(activityID: activityID, key: progressKey)
             let url = try await ref.downloadURL()
             return url.absoluteString
         } catch {
-            log.error("Shared media file upload failed: \(String(describing: error), privacy: .private)")
+            logUploadFailure(error)
             return nil
         }
     }
@@ -238,13 +235,36 @@ enum GoDiveSharedMediaStorage: Sendable {
         let metadata = StorageMetadata()
         metadata.contentType = "image/jpeg"
         do {
-            _ = try await ref.putDataAsync(jpegData, metadata: metadata)
+            let uploadTask = ref.putData(jpegData, metadata: metadata)
+            _ = try await GoDiveStorageUploadStallGate.run(uploadTask)
             let url = try await ref.downloadURL()
             return url.absoluteString
         } catch {
-            log.error("Shared media upload failed: \(String(describing: error), privacy: .private)")
+            logUploadFailure(error)
             return nil
         }
+    }
+
+    nonisolated private static func putWithStallGate(
+        _ uploadTask: StorageUploadTask,
+        activityID: UUID,
+        progressKey: String
+    ) async throws -> StorageMetadata {
+        try await GoDiveStorageUploadStallGate.run(uploadTask) { uploadedBytes in
+            GoDiveSharedMediaUploadProgressStore.updateFile(
+                activityID: activityID,
+                key: progressKey,
+                uploadedBytes: uploadedBytes
+            )
+        }
+    }
+
+    nonisolated private static func logUploadFailure(_ error: Error) {
+        if let stall = error as? GoDiveStorageUploadStallGate.Failure, stall == .noProgress {
+            log.error("Shared media upload stalled with no byte progress")
+            return
+        }
+        log.error("Shared media upload failed: \(String(describing: error), privacy: .private)")
     }
 
     @MainActor

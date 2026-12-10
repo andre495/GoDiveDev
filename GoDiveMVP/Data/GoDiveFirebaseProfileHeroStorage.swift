@@ -42,7 +42,8 @@ enum GoDiveFirebaseProfileHeroStorage: Sendable {
         let metadata = StorageMetadata()
         metadata.contentType = kind == .video ? "video/mp4" : "image/jpeg"
 
-        _ = try await ref.putDataAsync(data, metadata: metadata)
+        let uploadTask = ref.putData(data, metadata: metadata)
+        _ = try await GoDiveStorageUploadStallGate.run(uploadTask)
         let url = try await ref.downloadURL()
         log.notice("Profile hero uploaded (kind=\(kind.rawValue, privacy: .public))")
         return url.absoluteString

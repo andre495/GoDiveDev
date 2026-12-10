@@ -275,9 +275,12 @@ private struct ActivityFriendShareSettingsForm: View {
     let onDeleted: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @Environment(AccountSession.self) private var accountSession
     @AppStorage(AppUserSettings.shareDivesWithFriendsKey) private var globalShareEnabled = true
 
     @State private var statusChecklist: ActivityFriendShareStatusPresentation.ShareStatusChecklist?
+    @State private var isRetryingUpload = false
     @State private var uploadFraction: Double = 0
     @State private var statusRefreshTask: Task<Void, Never>?
     @State private var showsDeleteConfirmation = false
@@ -501,8 +504,10 @@ private struct ActivityFriendShareSettingsForm: View {
         VStack(spacing: AppTheme.Spacing.sm) {
             Divider()
             if let checklist = statusChecklist {
-                if checklist.isUploading {
+                if isRetryingUpload || (checklist.isUploading && checklist.media != .failed) {
                     uploadInProgressBanner
+                } else if checklist.media == .failed {
+                    uploadFailedBanner
                 }
                 shareChecklistRows(checklist)
             } else {
@@ -528,6 +533,29 @@ private struct ActivityFriendShareSettingsForm: View {
         }
         .frame(maxWidth: .infinity, alignment: .center)
         .accessibilityIdentifier("ActivityFriendShare.StatusLabel")
+    }
+
+    private var uploadFailedBanner: some View {
+        VStack(spacing: AppTheme.Spacing.sm) {
+            HStack(spacing: AppTheme.Spacing.sm) {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.red)
+                Text(ActivityFriendSharePresentation.statusUploadFailedBannerLabel)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.red)
+            }
+            Button(ActivityFriendSharePresentation.statusRetryUploadButton) {
+                retryFailedUpload()
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(AppTheme.Colors.accent)
+            .disabled(isRetryingUpload)
+            .accessibilityLabel("Retry upload")
+            .accessibilityIdentifier("ActivityFriendShare.RetryUpload")
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
+        .accessibilityIdentifier("ActivityFriendShare.UploadFailed")
     }
 
     private var uploadProgressBar: some View {
@@ -598,6 +626,7 @@ private struct ActivityFriendShareSettingsForm: View {
         switch state {
         case .shared: "checkmark.circle.fill"
         case .inProgress: "arrow.up.circle"
+        case .failed: "exclamationmark.circle"
         case .off: "minus.circle"
         }
     }
@@ -606,6 +635,7 @@ private struct ActivityFriendShareSettingsForm: View {
         switch state {
         case .shared: AppTheme.Colors.accent
         case .inProgress: AppTheme.Colors.accent
+        case .failed: Color.red
         case .off: AppTheme.Colors.secondaryText
         }
     }
@@ -614,6 +644,7 @@ private struct ActivityFriendShareSettingsForm: View {
         switch state {
         case .shared: ActivityFriendSharePresentation.statusSharedLabel
         case .inProgress: ActivityFriendSharePresentation.statusUploadingLabel
+        case .failed: ActivityFriendSharePresentation.statusFailedLabel
         case .off: ActivityFriendSharePresentation.statusOffLabel
         }
     }
@@ -622,6 +653,7 @@ private struct ActivityFriendShareSettingsForm: View {
         switch state {
         case .shared: AppTheme.Colors.textPrimary
         case .inProgress: AppTheme.Colors.accent
+        case .failed: Color.red
         case .off: AppTheme.Colors.secondaryText
         }
     }
@@ -630,7 +662,7 @@ private struct ActivityFriendShareSettingsForm: View {
         statusRefreshTask?.cancel()
         statusRefreshTask = Task {
             await refreshStatus()
-            guard statusChecklist?.isUploading == true else { return }
+            guard isRetryingUpload || statusChecklist?.isUploading == true else { return }
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             guard !Task.isCancelled else { return }
             scheduleStatusRefresh()
@@ -657,5 +689,20 @@ private struct ActivityFriendShareSettingsForm: View {
             notesExpected: notesExpected,
             ownerUID: ownerUID
         )
+    }
+
+    private func retryFailedUpload() {
+        guard !isRetryingUpload else { return }
+        guard let ownerProfileID = accountSession.currentProfile?.id else { return }
+        isRetryingUpload = true
+        Task {
+            await GoDiveBuddyShareBackgroundUpload.retryFailedSharedMediaUpload(
+                activityID: activityID,
+                ownerProfileID: ownerProfileID,
+                modelContext: modelContext
+            )
+            isRetryingUpload = false
+            scheduleStatusRefresh()
+        }
     }
 }

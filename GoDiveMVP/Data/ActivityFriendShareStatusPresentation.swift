@@ -11,6 +11,7 @@ enum ActivityFriendShareStatusPresentation: Sendable {
         case off
         case inProgress
         case shared
+        case failed
     }
 
     /// One row per shareable component of the activity.
@@ -58,6 +59,7 @@ enum ActivityFriendShareStatusPresentation: Sendable {
         notesExpected: Bool,
         hasPendingUpload: Bool,
         hasLocalPendingUpload: Bool = false,
+        mediaUploadFailed: Bool = false,
         firestore: FirestoreSnapshot?
     ) -> ShareStatusChecklist? {
         guard shouldPublish else { return nil }
@@ -68,8 +70,10 @@ enum ActivityFriendShareStatusPresentation: Sendable {
         let media: ShareItemState
         if !shareMediaEnabled || !hasShareableMedia {
             media = .off
-        } else if hasPendingUpload || hasLocalPendingUpload {
+        } else if hasPendingUpload {
             media = .inProgress
+        } else if hasLocalPendingUpload {
+            media = mediaUploadFailed ? .failed : .inProgress
         } else if let firestore,
                   firestore.documentExists,
                   firestore.mediaItemCount > 0,
@@ -78,6 +82,8 @@ enum ActivityFriendShareStatusPresentation: Sendable {
         } else if let firestore, firestore.documentExists, firestore.mediaItemCount == 0 {
             // Activity doc landed but no media rows — not an active upload (failed or skipped).
             media = .off
+        } else if mediaUploadFailed {
+            media = .failed
         } else {
             media = .inProgress
         }
@@ -111,6 +117,7 @@ enum ActivityFriendShareStatusPresentation: Sendable {
             activityID: activityID,
             shareMediaEnabled: shareMediaEnabled
         )
+        let mediaUploadFailed = contentUploadGaveUp(ownerUID: ownerUID, activityID: activityID)
 
         var firestore: FirestoreSnapshot?
         if let ownerUID, !ownerUID.isEmpty {
@@ -124,6 +131,7 @@ enum ActivityFriendShareStatusPresentation: Sendable {
             notesExpected: notesExpected,
             hasPendingUpload: queuePending,
             hasLocalPendingUpload: localPending,
+            mediaUploadFailed: mediaUploadFailed,
             firestore: firestore
         )
     }
@@ -171,6 +179,15 @@ enum ActivityFriendShareStatusPresentation: Sendable {
         } catch {
             return nil
         }
+    }
+
+    @MainActor
+    private static func contentUploadGaveUp(ownerUID: String?, activityID: UUID) -> Bool {
+        guard let ownerUID, !ownerUID.isEmpty else { return false }
+        return GoDiveSharedMediaPublishState.loadActivityRecord(
+            ownerUID: ownerUID,
+            activityID: activityID
+        ).contentUploadGaveUp == true
     }
 
     @MainActor
