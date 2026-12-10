@@ -9,6 +9,13 @@ struct AppTopChromePageMetrics: Equatable, Sendable {
     var topInset: CGFloat { safeAreaTop + headerClearance }
 
     var bottomInset: CGFloat { safeAreaBottom + AppTheme.Spacing.md }
+
+    /// Clear pan shield inside **`AppTopChromePage`**.
+    ///
+    /// The page is already laid out below the status bar, so this is header chrome only.
+    /// **`topInset`** (status bar + header) extends past the first list row and steals taps
+    /// from short controls there — the trip header when a trip is the top logbook row.
+    var chromeHitShieldHeight: CGFloat { headerClearance }
 }
 
 /// Activity Log’s page stack: full-bleed content, one top fade, chrome kept in the safe area.
@@ -57,8 +64,9 @@ struct AppTopChromePage<Content: View, Chrome: View>: View {
                 .zIndex(0.5)
 
                 // Absorbs pans in the chrome band so the header controls stay tappable.
+                // Height is chrome only — the reader already starts below the status bar.
                 Color.clear
-                    .frame(height: metrics.topInset)
+                    .frame(height: metrics.chromeHitShieldHeight)
                     .frame(maxWidth: .infinity, alignment: .top)
                     .contentShape(Rectangle())
                     .accessibilityHidden(true)

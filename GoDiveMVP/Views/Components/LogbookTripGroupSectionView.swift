@@ -23,39 +23,40 @@ struct LogbookTripGroupHeaderView: View, Equatable {
         LogbookTripGroupChrome.accentColor(for: group)
     }
 
+    private var headerTitle: String {
+        LogbookTripGrouping.formattedGroupHeaderTitle(
+            displayTitle: group.title,
+            diveCount: group.dives.count
+        )
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Button {
-                onOpenTrip(group.tripID)
-            } label: {
-                Text(LogbookTripGrouping.formattedGroupHeaderTitle(
-                    displayTitle: group.title,
-                    diveCount: group.dives.count
-                ))
+        Button {
+            onOpenTrip(group.tripID)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(headerTitle)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(accentColor)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("Logbook.TripGroup.TitleLink.\(group.tripID.uuidString)")
 
-            Text(group.dateRangeLine)
-                .font(.caption)
-                .foregroundStyle(AppTheme.Colors.secondaryText)
-                .lineLimit(1)
+                Text(group.dateRangeLine)
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.Colors.secondaryText)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(
-            "\(LogbookTripGrouping.formattedGroupHeaderTitle(displayTitle: group.title, diveCount: group.dives.count)), \(group.dateRangeLine)"
-        )
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(headerTitle), \(group.dateRangeLine)")
         .accessibilityHint("Opens trip overview")
-        .accessibilityIdentifier("Logbook.TripGroup.\(group.tripID.uuidString)")
+        .accessibilityIdentifier("Logbook.TripGroup.TitleLink.\(group.tripID.uuidString)")
     }
 }
 
-/// Trip title link + standard logbook dive tiles with a trailing accent rail.
+/// Trip header link + standard logbook dive tiles with a leading accent rail.
 struct LogbookTripGroupedDivesView: View, Equatable {
     let group: LogbookTripGroupDisplayData
     let onOpenTrip: (UUID) -> Void
@@ -68,6 +69,8 @@ struct LogbookTripGroupedDivesView: View, Equatable {
 
     var body: some View {
         HStack(alignment: .top, spacing: AppTheme.Spacing.md) {
+            LogbookTripGroupRail(accentColor: LogbookTripGroupChrome.accentColor(for: group))
+
             VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
                 LogbookTripGroupHeaderView(group: group, onOpenTrip: onOpenTrip)
 
@@ -89,14 +92,12 @@ struct LogbookTripGroupedDivesView: View, Equatable {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-
-            LogbookTripGroupRightRail(accentColor: LogbookTripGroupChrome.accentColor(for: group))
         }
         .accessibilityIdentifier("Logbook.TripGroup.Container.\(group.tripID.uuidString)")
     }
 }
 
-private struct LogbookTripGroupRightRail: View {
+private struct LogbookTripGroupRail: View {
     let accentColor: Color
 
     var body: some View {

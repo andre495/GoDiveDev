@@ -418,6 +418,10 @@ struct GoDiveMVPMiscTests {
                 #expect(AppScrollUnderHeaderListLayout.resolvedSafeAreaTop(59) == 59)
                 #expect(AppTopChromePageMetrics(safeAreaTop: 59, safeAreaBottom: 34, headerClearance: 72).topInset == 131)
                 #expect(
+                    AppTopChromePageMetrics(safeAreaTop: 59, safeAreaBottom: 34, headerClearance: 72)
+                        .chromeHitShieldHeight == 72
+                )
+                #expect(
                     AppTopChromePageMetrics(safeAreaTop: 59, safeAreaBottom: 34, headerClearance: 72).bottomInset
                         == 34 + AppTheme.Spacing.md
                 )
