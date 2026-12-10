@@ -396,6 +396,7 @@ struct FriendSharedMediaFullscreenView: View {
                     isPlaybackActive: isVideoPlaybackActive(for: item),
                     isPausedByUserHold: isPlaybackPausedByUser && item.mediaID == selectedMediaID,
                     loopsPlayback: true,
+                    prefersFastPlaybackStart: true,
                     usesFullscreenMountSettleDelay: true
                 )
             } else {
@@ -779,11 +780,7 @@ struct FriendSharedMediaFullscreenView: View {
     }
 
     private func prefetchAdjacentContent() async {
-        let contentURLs = FriendSharedMediaPresentation.detailContentPrefetchURLs(
-            items: items,
-            selectedMediaID: selectedMediaID
-        )
-        await prefetchContentURLs(contentURLs)
+        await prefetchContent(around: selectedMediaID)
     }
 
     private func prefetchContent(around selectedID: String?) async {
@@ -791,10 +788,10 @@ struct FriendSharedMediaFullscreenView: View {
             items: items,
             selectedMediaID: selectedID
         )
-        await prefetchContentURLs(contentURLs)
+        await prefetchContentURLs(contentURLs, selectedMediaID: selectedID)
     }
 
-    private func prefetchContentURLs(_ urls: [String]) async {
+    private func prefetchContentURLs(_ urls: [String], selectedMediaID: String?) async {
         let snapshot = AppNetworkConnectivitySnapshot.shared
         let allowsContent = AppNetworkConnectivityPresentation.allowsFriendSharedMediaContentDownload(
             isConnected: snapshot.allowsCloudMediaFetch,
@@ -802,11 +799,18 @@ struct FriendSharedMediaFullscreenView: View {
             wifiOnly: AppUserSettings.downloadFriendMediaOnWiFiOnly(),
             allowsConstrainedNetworkAccess: URLSession.shared.configuration.allowsConstrainedNetworkAccess
         )
-        guard allowsContent else { return }
-        await GoDiveSharedMediaCache.shared.prefetch(
-            remoteURLStrings: urls,
-            tier: .content,
-            allowsNetworkFetch: true
+        if allowsContent {
+            await GoDiveSharedMediaCache.shared.prefetch(
+                remoteURLStrings: urls,
+                tier: .content,
+                allowsNetworkFetch: true
+            )
+        }
+        FriendSharedMediaPresentation.warmVideoHeadersIfAllowed(
+            urls: FriendSharedMediaPresentation.videoHeaderWarmupURLs(
+                items: items,
+                selectedMediaID: selectedMediaID
+            )
         )
     }
 }

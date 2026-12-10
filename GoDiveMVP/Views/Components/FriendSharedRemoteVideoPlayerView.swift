@@ -175,7 +175,7 @@ struct FriendSharedRemoteVideoPlayerView: View {
             guard shouldDisplayPlayerLayer else { return }
         }
 
-        let playerItem = AVPlayerItem(url: playbackURL)
+        let playerItem = GoDiveSharedVideoHeaderWarmup.shared.playerItem(for: playbackURL)
         if prefersFastPlaybackStart {
             playerItem.preferredForwardBufferDuration = 1
         }

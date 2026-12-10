@@ -1348,6 +1348,12 @@ struct FriendSharedActivityMediaHeroView: View {
             return item.kind != .video
         }
         await FriendSharedMediaPresentation.prefetchContentIfAllowed(urls: photoURLs)
+        FriendSharedMediaPresentation.warmVideoHeadersIfAllowed(
+            urls: FriendSharedMediaPresentation.videoHeaderWarmupURLs(
+                items: items,
+                selectedMediaID: selectedID
+            )
+        )
     }
 }
 
@@ -1380,6 +1386,7 @@ private struct FriendSharedActivityMediaHeroPageView: View {
                                 item: item,
                                 isPlaybackActive: isVideoPlaybackActive,
                                 isPausedByUserHold: isPausedByUserHold || isPausedByUserHoldFromParent,
+                                prefersFastPlaybackStart: true,
                                 onDisplayedImageAspectChange: { aspect in
                                     resolvedMediaAspect = aspect
                                 }

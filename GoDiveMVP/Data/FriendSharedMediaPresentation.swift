@@ -164,6 +164,44 @@ enum FriendSharedMediaPresentation: Sendable {
         return content
     }
 
+    /// Selected video plus adjacent clips in the pager window. The selected URL is first.
+    /// Header warm only — these URLs are not written to the content disk cache.
+    nonisolated static func videoHeaderWarmupURLs(
+        items: [DisplayItem],
+        selectedMediaID: String?
+    ) -> [String] {
+        let window = detailContentPrefetchURLs(items: items, selectedMediaID: selectedMediaID)
+        guard !window.isEmpty else { return [] }
+        let videoURLs = Set(allVideoContentPrefetchURLs(items: items))
+        let matches = window.filter { videoURLs.contains($0) }
+        guard let anchorID = selectedMediaID ?? items.first?.mediaID,
+              let anchorURL = items.first(where: { $0.mediaID == anchorID })?.contentURL,
+              videoURLs.contains(anchorURL),
+              let anchorIndex = matches.firstIndex(of: anchorURL)
+        else { return matches }
+        var prioritized = matches
+        prioritized.remove(at: anchorIndex)
+        prioritized.insert(anchorURL, at: 0)
+        return prioritized
+    }
+
+    /// Featured video URLs for Buddy Feed rows near **`startIndex`** (photos in the window are skipped).
+    nonisolated static func buddyFeedVideoHeaderWarmupURLs(
+        rows: [LogbookBuddyFeedPresentation.Row],
+        startIndex: Int,
+        count: Int = 3
+    ) -> [String] {
+        guard count > 0, startIndex >= 0, startIndex < rows.count else { return [] }
+        let end = min(rows.count, startIndex + count)
+        var urls: [String] = []
+        urls.reserveCapacity(count)
+        for index in startIndex ..< end {
+            guard let video = buddyFeedFeaturedVideoContentPrefetchURL(for: rows[index].dive) else { continue }
+            urls.append(video)
+        }
+        return urls
+    }
+
     @MainActor
     static func prefetchContentIfAllowed(urls: [String]) async {
         let unique = Array(Set(urls)).filter {
@@ -183,6 +221,22 @@ enum FriendSharedMediaPresentation: Sendable {
             tier: .content,
             allowsNetworkFetch: true
         )
+    }
+
+    /// Starts MP4 header loads when content download is allowed. Does not persist video bytes.
+    @MainActor
+    static func warmVideoHeadersIfAllowed(urls: [String]) {
+        let unique = GoDiveSharedVideoHeaderWarmup.urlsToWarm(urls).map(\.absoluteString)
+        guard !unique.isEmpty else { return }
+        let snapshot = AppNetworkConnectivitySnapshot.shared
+        let allowsContent = allowsContentDownload(
+            isConnected: snapshot.allowsCloudMediaFetch,
+            usesWiFi: snapshot.usesWiFiInterface,
+            wifiOnly: AppUserSettings.downloadFriendMediaOnWiFiOnly(),
+            allowsConstrainedNetworkAccess: URLSession.shared.configuration.allowsConstrainedNetworkAccess
+        )
+        guard allowsContent else { return }
+        GoDiveSharedVideoHeaderWarmup.shared.warm(remoteURLStrings: unique)
     }
 
     /// Cache-first playback URL for shared video **`contentURL`** strings.

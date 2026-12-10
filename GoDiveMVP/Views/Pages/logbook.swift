@@ -1418,6 +1418,15 @@ private struct LogbookListSurface: View, Equatable {
         }
     }
 
+    /// Single-activity tiles from this list index downward. Group cards are skipped.
+    private func buddyFeedUpcomingSingleRows(from index: Int) -> [LogbookBuddyFeedPresentation.Row] {
+        guard index >= 0, index < buddyFeedEntries.count else { return [] }
+        return buddyFeedEntries[index...].compactMap { entry in
+            guard case .single(let id) = entry else { return nil }
+            return buddyFeedRowsByID[id]
+        }
+    }
+
     private func buddyFeedSingleRow(_ row: LogbookBuddyFeedPresentation.Row, index: Int) -> some View {
         LogbookBuddyFeedNavigableTile(
             row: row,
@@ -1468,6 +1477,13 @@ private struct LogbookListSurface: View, Equatable {
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
         .onAppear {
+            FriendSharedMediaPresentation.warmVideoHeadersIfAllowed(
+                urls: FriendSharedMediaPresentation.buddyFeedVideoHeaderWarmupURLs(
+                    rows: buddyFeedUpcomingSingleRows(from: index),
+                    startIndex: 0,
+                    count: 3
+                )
+            )
             guard buddyFeedHasMoreRows else { return }
             guard LogbookBuddyFeedPresentation.shouldLoadNextPage(
                 rowIndex: index,

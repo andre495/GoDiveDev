@@ -1675,6 +1675,66 @@ struct FriendSharedMediaTests {
             #expect(!rows[2].showsGoDiveUserPin)
         }
 
+        @Test func friendSharedMedia_videoHeaderWarmupURLs_putsSelectedClipFirst() {
+            let items: [FriendSharedMediaPresentation.DisplayItem] = [
+                .init(mediaID: "p0", kind: .photo, thumbnailURL: nil, contentURL: "https://firebasestorage.googleapis.com/v0/b/t/o/p0.jpg?alt=media"),
+                .init(mediaID: "v1", kind: .video, thumbnailURL: nil, contentURL: "https://firebasestorage.googleapis.com/v0/b/t/o/v1.mp4?alt=media"),
+                .init(mediaID: "v2", kind: .video, thumbnailURL: nil, contentURL: "https://firebasestorage.googleapis.com/v0/b/t/o/v2.mp4?alt=media"),
+                .init(mediaID: "v3", kind: .video, thumbnailURL: nil, contentURL: "https://evil.example/v3.mp4"),
+            ]
+            #expect(
+                FriendSharedMediaPresentation.videoHeaderWarmupURLs(items: items, selectedMediaID: "v2")
+                    == [
+                        "https://firebasestorage.googleapis.com/v0/b/t/o/v2.mp4?alt=media",
+                        "https://firebasestorage.googleapis.com/v0/b/t/o/v1.mp4?alt=media",
+                    ]
+            )
+            for url in FriendSharedMediaPresentation.videoHeaderWarmupURLs(items: items, selectedMediaID: "v1") {
+                #expect(!GoDiveSharedMediaCache.shouldPersistOnDisk(remoteURLString: url, tier: .content))
+            }
+        }
+
+        @Test func friendSharedMedia_buddyFeedVideoHeaderWarmupURLs_skipsPhotoTiles() {
+            let video = "https://firebasestorage.googleapis.com/v0/b/t/o/feed.mp4?alt=media"
+            let rows = [
+                feedMediaRow(id: "photo", mediaID: "p", kind: .photo, contentURL: "https://firebasestorage.googleapis.com/v0/b/t/o/feed.jpg?alt=media"),
+                feedMediaRow(id: "clip", mediaID: "v", kind: .video, contentURL: video),
+                feedMediaRow(id: "later", mediaID: "v2", kind: .video, contentURL: "https://firebasestorage.googleapis.com/v0/b/t/o/later.mp4?alt=media"),
+            ]
+            #expect(
+                FriendSharedMediaPresentation.buddyFeedVideoHeaderWarmupURLs(rows: rows, startIndex: 0, count: 2)
+                    == [video]
+            )
+        }
+
+        @Test func goDiveSharedVideoHeaderWarmup_urlsToWarm_dropsPhotosAndDuplicateHosts() {
+            let clip = "https://firebasestorage.googleapis.com/v0/b/t/o/clip.mp4?alt=media"
+            let urls = GoDiveSharedVideoHeaderWarmup.urlsToWarm([
+                clip,
+                clip,
+                "https://firebasestorage.googleapis.com/v0/b/t/o/still.jpg?alt=media",
+                "https://evil.example/clip.mp4",
+            ])
+            #expect(urls.map(\.absoluteString) == [clip])
+        }
+
+        @Test @MainActor func goDiveSharedVideoHeaderWarmup_retainsHeadersAndEvictsOldest() {
+            let warmup = GoDiveSharedVideoHeaderWarmup(capacity: 2, loadHeader: { _ in true })
+            let first = "https://firebasestorage.googleapis.com/v0/b/t/o/a-\(UUID().uuidString).mp4?alt=media"
+            let second = "https://firebasestorage.googleapis.com/v0/b/t/o/b-\(UUID().uuidString).mp4?alt=media"
+            let third = "https://firebasestorage.googleapis.com/v0/b/t/o/c-\(UUID().uuidString).mp4?alt=media"
+            warmup.warm(remoteURLStrings: [first, second, third])
+
+            let urls = GoDiveSharedVideoHeaderWarmup.urlsToWarm([first, second, third])
+            #expect(warmup.retainsAsset(for: urls[0]) == false)
+            #expect(warmup.retainsAsset(for: urls[1]))
+            #expect(warmup.retainsAsset(for: urls[2]))
+
+            let fileURL = URL(fileURLWithPath: "/tmp/godive-shared-video-header.mp4")
+            _ = warmup.playerItem(for: fileURL)
+            #expect(warmup.retainsAsset(for: fileURL) == false)
+        }
+
         @Test func friendSharedMedia_allVideoContentPrefetchURLs_filtersVideosOnly() {
             let items: [FriendSharedMediaPresentation.DisplayItem] = [
                 .init(mediaID: "p1", kind: .photo, thumbnailURL: "https://firebasestorage.googleapis.com/a/p1.jpg", contentURL: "https://firebasestorage.googleapis.com/a/p1-full.jpg"),
@@ -2171,5 +2231,56 @@ struct FriendSharedMediaTests {
             )
             #expect(saved.contentUploadGaveUp == true)
             #expect(saved.activityLabel == "Activity 188")
+        }
+
+        private func feedMediaRow(
+            id: String,
+            mediaID: String,
+            kind: FriendSharedMediaKind,
+            contentURL: String?
+        ) -> LogbookBuddyFeedPresentation.Row {
+            LogbookBuddyFeedPresentation.Row(
+                id: id,
+                friendUID: "friend",
+                friendDisplayName: "Alex",
+                friendPhotoURL: nil,
+                dive: GoDiveSharedDiveProjectionMapping.FriendVisibleDive(
+                    id: id,
+                    startTime: Date(),
+                    durationMinutes: 40,
+                    maxDepthMeters: 18,
+                    averageDepthMeters: nil,
+                    diveNumber: 1,
+                    siteName: "Reef",
+                    locationName: nil,
+                    entryLatitude: nil,
+                    entryLongitude: nil,
+                    notes: nil,
+                    activityTagNames: [],
+                    sightings: [],
+                    taggedBuddies: [],
+                    equipmentSummary: [],
+                    mediaItems: [
+                        .init(
+                            mediaID: mediaID,
+                            kind: kind,
+                            thumbnailURL: nil,
+                            contentURL: contentURL,
+                            width: nil,
+                            height: nil,
+                            durationSeconds: kind == .video ? 8 : nil,
+                            contentBytes: nil
+                        ),
+                    ],
+                    mediaPreviews: [],
+                    featuredMediaPhotoID: mediaID,
+                    profileTrackBase64: nil,
+                    gasType: nil,
+                    oxygenMix: nil,
+                    tankVolumeDescription: nil,
+                    waterTempMinCelsius: nil,
+                    bottomTimeSeconds: nil
+                )
+            )
         }
 }
