@@ -141,7 +141,7 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 | **Snorkel detail** | Same shell; map / heart-rate / media; map stats (duration, distance, depth, temperature) edit from the map tab; map and photo marine-life tagging use the same Field Guide category sheet |
 | **Field Guide** | Category hub → subcategory → species detail (about, range, similar, tagged dives/media) |
 | **Explore** | Map or list; My Sites vs All Sites; catalog + user sites; add/edit site sheets with searchable country picker + world-scale map pin start |
-| **Search** | Unified index: dives, snorkels, buddies, sites, species, trips, gear, certs, media grid |
+| **Search** | Unified index (dives, snorkels, buddies, sites, species, trips, gear, certs, media). Selecting Search opens the keyboard; the X stays on the category tiles and the search icon opens it again. |
 | **Profile** | Blue-sheet hero, stats + tagged photos pager, side menu (trips, certs, locker, buddies, settings) |
 | **Settings** | Units, tank default, renumber, auto-upload, sharing, notifications, crash reports, sign out / delete |
 | **Trips** | Planner list cards match other list-card widths and show the name and dates, countries, up to three buddy avatars, your dive count, and a square photo or looping video that advances like the home carousel when the trip has media. Detail has a map hero, stats, Trip Activities, marine life, media, then buddies. A trip is shared once a GoDive buddy is on it. Me / All opens on Me; All adds only activities those buddies shared to the trip, shows each person's avatar in the top left, and otherwise shows a buddy placeholder. Per-trip activity sharing stays on until you opt out. |
