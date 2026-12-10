@@ -7,28 +7,54 @@ enum GoDiveSharedMediaUploadFailureNotificationPresentation: Sendable {
     nonisolated static let userInfoTypeKey = "type"
     nonisolated static let userInfoTypeValue = "sharedMediaUploadFailed"
     nonisolated static let userInfoActivityIDKey = "activityID"
-    nonisolated static let retryNotification = Notification.Name("goDiveSharedMediaUploadRetry")
+    nonisolated static let openActivitySettingsNotification = Notification.Name(
+        "goDiveSharedMediaUploadOpenActivitySettings"
+    )
     nonisolated static let fallbackActivityLabel = "Activity"
+    /// Lets the activity push finish before Activity Settings is presented.
+    nonisolated static let activitySettingsPresentDelay: Duration = .milliseconds(400)
 
     nonisolated static func notificationTitle() -> String {
         "Media upload"
     }
 
-    /// e.g. **"Your media on Activity 188 did not upload. Tap to retry"**
+    /// e.g. **"Your media on Tori's Reef, Dec 10, 2026 did not upload. Tap to view status"**
     nonisolated static func notificationBody(activityLabel: String) -> String {
         let label = normalizedActivityLabel(activityLabel)
-        return "Your media on \(label) did not upload. Tap to retry"
+        return "Your media on \(label) did not upload. Tap to view status"
     }
 
-    nonisolated static func activityLabel(diveNumber: Int?, siteName: String?) -> String {
-        if let diveNumber, diveNumber > 0 {
-            return "Activity \(diveNumber)"
+    /// Activity title shown in the notice: **"Site, Date"** (abbreviated dive-local date).
+    nonisolated static func activityLabel(
+        siteName: String?,
+        startTime: Date,
+        timeZoneOffsetSeconds: Int?
+    ) -> String {
+        let trimmedSite = siteName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let site = trimmedSite.isEmpty ? fallbackActivityLabel : trimmedSite
+        let date = DiveActivityTimePresentation.formatDateOnly(
+            startTime,
+            timeZoneOffsetSeconds: timeZoneOffsetSeconds
+        )
+        return "\(site), \(date)"
+    }
+
+    nonisolated static func logbookRoute(
+        activityID: UUID,
+        kind: FriendSharedActivityKind
+    ) -> LogbookRoute {
+        switch kind {
+        case .scubaDive:
+            return .diveDetail(activityID)
+        case .snorkel:
+            return .snorkelDetail(activityID)
         }
-        let site = siteName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !site.isEmpty {
-            return "Activity \(site)"
-        }
-        return fallbackActivityLabel
+    }
+
+    nonisolated static func activityKind(isScubaDive: Bool, isSnorkel: Bool) -> FriendSharedActivityKind? {
+        if isScubaDive { return .scubaDive }
+        if isSnorkel { return .snorkel }
+        return nil
     }
 
     nonisolated static func normalizedActivityLabel(_ activityLabel: String) -> String {
@@ -49,7 +75,7 @@ enum GoDiveSharedMediaUploadFailureNotificationPresentation: Sendable {
     }
 }
 
-/// One posted banner per activity until the upload succeeds or the user taps retry.
+/// One posted banner per activity until the upload succeeds or the user opens it.
 enum GoDiveSharedMediaUploadFailureNoticeStore: Sendable {
     nonisolated private static let keyPrefix = "goDiveSharedMediaUploadFailureNotified.v1."
 
@@ -296,7 +322,32 @@ enum GoDiveSharedMediaUploadFailureBellStore: Sendable {
     }()
 }
 
-/// Holds a tapped upload-failure notice until the signed-in shell can retry that activity.
+/// One-shot flag: present Activity Settings after the owned activity detail appears.
+@MainActor
+final class GoDiveActivitySettingsDeepLinkStore {
+    static let shared = GoDiveActivitySettingsDeepLinkStore()
+
+    private var pendingActivityID: UUID?
+
+    private init() {}
+
+    func setPending(activityID: UUID) {
+        pendingActivityID = activityID
+    }
+
+    func isPending(activityID: UUID) -> Bool {
+        pendingActivityID == activityID
+    }
+
+    /// Returns `true` once when `activityID` matches the pending settings deep link.
+    func consume(activityID: UUID) -> Bool {
+        guard pendingActivityID == activityID else { return false }
+        pendingActivityID = nil
+        return true
+    }
+}
+
+/// Holds a tapped upload-failure notice until the signed-in shell can open that activity.
 @MainActor
 final class GoDiveSharedMediaUploadRetryStore {
     static let shared = GoDiveSharedMediaUploadRetryStore()

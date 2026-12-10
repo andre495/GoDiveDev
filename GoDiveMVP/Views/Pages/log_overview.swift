@@ -596,14 +596,23 @@ struct LogOverviewView: View {
                 onOpenTripShareInvite: { target in
                     pushHome(.tripDetail(target.localTripID))
                 },
-                onRetrySharedMediaUpload: { activityID in
-                    guard let ownerProfileID else { return }
-                    let context = modelContext
-                    Task { @MainActor in
-                        await GoDiveBuddyShareBackgroundUpload.retryFailedSharedMediaUpload(
-                            activityID: activityID,
-                            ownerProfileID: ownerProfileID,
-                            modelContext: context
+                onOpenSharedMediaUploadSettings: { activityID in
+                    let isScubaDive = ownerDiveActivities.contains { $0.id == activityID }
+                    let isSnorkel = ownerSnorkelActivities.contains { $0.id == activityID }
+                    guard let kind = GoDiveSharedMediaUploadFailureNotificationPresentation.activityKind(
+                        isScubaDive: isScubaDive,
+                        isSnorkel: isSnorkel
+                    ) else { return }
+                    GoDiveActivitySettingsDeepLinkStore.shared.setPending(activityID: activityID)
+                    let route = HomeRoute.ownedSharedActivity(
+                        activityID: activityID,
+                        activityKind: kind
+                    )
+                    let pushed = NavigationStackPushCoalescing.append(route, to: &path)
+                    if !pushed {
+                        NotificationCenter.default.post(
+                            name: GoDiveSharedMediaUploadFailureNotificationPresentation.openActivitySettingsNotification,
+                            object: activityID
                         )
                     }
                 }

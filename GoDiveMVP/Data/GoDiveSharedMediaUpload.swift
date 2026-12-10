@@ -47,8 +47,9 @@ enum GoDiveSharedMediaUpload: Sendable {
             selectedMediaIDs: selectedMediaIDs,
             restrictsToExplicitSelection: restrictsToExplicitSelection,
             activityLabel: GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
-                diveNumber: dive.diveNumberExplicitlyNone ? nil : dive.diveNumber,
-                siteName: dive.siteName
+                siteName: dive.resolvedSiteName,
+                startTime: dive.startTime,
+                timeZoneOffsetSeconds: dive.timeZoneOffsetSeconds
             ),
             userDefaults: userDefaults
         )
@@ -73,8 +74,9 @@ enum GoDiveSharedMediaUpload: Sendable {
             selectedMediaIDs: selectedMediaIDs,
             restrictsToExplicitSelection: restrictsToExplicitSelection,
             activityLabel: GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
-                diveNumber: nil,
-                siteName: snorkel.siteName
+                siteName: snorkel.resolvedSiteName,
+                startTime: snorkel.startTime,
+                timeZoneOffsetSeconds: snorkel.timeZoneOffsetSeconds
             ),
             userDefaults: userDefaults
         )

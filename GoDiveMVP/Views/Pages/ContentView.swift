@@ -166,10 +166,10 @@ struct ContentView: View {
         }
         .onReceive(
             NotificationCenter.default.publisher(
-                for: GoDiveSharedMediaUploadFailureNotificationPresentation.retryNotification
+                for: GoDiveSharedMediaUploadFailureNotificationPresentation.openActivitySettingsNotification
             )
         ) { _ in
-            retryPendingSharedMediaUploadIfNeeded()
+            openPendingSharedMediaUploadSettingsIfNeeded()
         }
         .onReceive(
             NotificationCenter.default.publisher(
@@ -254,7 +254,7 @@ struct ContentView: View {
         openPendingMentionFromPushIfNeeded()
         openPendingEquipmentDetailFromReminderIfNeeded()
         openPendingTripDetailFromReminderIfNeeded()
-        retryPendingSharedMediaUploadIfNeeded()
+        openPendingSharedMediaUploadSettingsIfNeeded()
         openPendingTripShareInviteFromPushIfNeeded()
         openPendingTripShareAcceptedFromPushIfNeeded()
     }
@@ -301,19 +301,24 @@ struct ContentView: View {
         }
     }
 
-    private func retryPendingSharedMediaUploadIfNeeded() {
+    private func openPendingSharedMediaUploadSettingsIfNeeded() {
         guard canOpenPendingPushDeepLinks else { return }
-        guard let ownerID = accountSession.currentProfile?.id else { return }
+        guard accountSession.currentProfile != nil else { return }
         guard let activityID = GoDiveSharedMediaUploadRetryStore.shared.consumePendingActivityID()
         else { return }
-        let context = modelContext
-        Task { @MainActor in
-            await GoDiveBuddyShareBackgroundUpload.retryFailedSharedMediaUpload(
-                activityID: activityID,
-                ownerProfileID: ownerID,
-                modelContext: context
-            )
-        }
+        let isScubaDive = OwnerDiveActivityLookup.dive(id: activityID, modelContext: modelContext) != nil
+        let isSnorkel = !isScubaDive
+            && OwnerDiveActivityLookup.snorkel(id: activityID, modelContext: modelContext) != nil
+        guard let kind = GoDiveSharedMediaUploadFailureNotificationPresentation.activityKind(
+            isScubaDive: isScubaDive,
+            isSnorkel: isSnorkel
+        ) else { return }
+        GoDiveActivitySettingsDeepLinkStore.shared.setPending(activityID: activityID)
+        selectedTab = .logbook
+        pendingLogbookRoute = GoDiveSharedMediaUploadFailureNotificationPresentation.logbookRoute(
+            activityID: activityID,
+            kind: kind
+        )
     }
 
     private func openPendingEquipmentDetailFromReminderIfNeeded() {

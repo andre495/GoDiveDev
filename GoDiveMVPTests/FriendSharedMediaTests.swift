@@ -2032,27 +2032,69 @@ struct FriendSharedMediaTests {
         }
 
         @Test func sharedMediaUploadFailureNotice_bodyNamesTheActivity() {
-            let label = GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
-                diveNumber: 188,
-                siteName: "Tori's Reef"
+            let start = Date(timeIntervalSince1970: 1_767_000_000)
+            let formatted = DiveActivityTimePresentation.formatDateOnly(
+                start,
+                timeZoneOffsetSeconds: 0
             )
-            #expect(label == "Activity 188")
+            let label = GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
+                siteName: "Tori's Reef",
+                startTime: start,
+                timeZoneOffsetSeconds: 0
+            )
+            #expect(label == "Tori's Reef, \(formatted)")
             #expect(
                 GoDiveSharedMediaUploadFailureNotificationPresentation.notificationBody(
                     activityLabel: label
-                ) == "Your media on Activity 188 did not upload. Tap to retry"
+                ) == "Your media on Tori's Reef, \(formatted) did not upload. Tap to view status"
             )
             #expect(
                 GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
-                    diveNumber: nil,
-                    siteName: "  Shore drift  "
-                ) == "Activity Shore drift"
+                    siteName: "  Shore drift  ",
+                    startTime: start,
+                    timeZoneOffsetSeconds: 0
+                ) == "Shore drift, \(formatted)"
             )
             #expect(
                 GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
-                    diveNumber: nil,
-                    siteName: " "
-                ) == "Activity"
+                    siteName: " ",
+                    startTime: start,
+                    timeZoneOffsetSeconds: 0
+                ) == "Activity, \(formatted)"
+            )
+        }
+
+        @Test func sharedMediaUploadFailureNotice_opensActivitySettingsRoute() {
+            let activityID = UUID()
+            #expect(
+                GoDiveSharedMediaUploadFailureNotificationPresentation.activityKind(
+                    isScubaDive: true,
+                    isSnorkel: true
+                ) == .scubaDive
+            )
+            #expect(
+                GoDiveSharedMediaUploadFailureNotificationPresentation.activityKind(
+                    isScubaDive: false,
+                    isSnorkel: true
+                ) == .snorkel
+            )
+            #expect(
+                GoDiveSharedMediaUploadFailureNotificationPresentation.activityKind(
+                    isScubaDive: false,
+                    isSnorkel: false
+                ) == nil
+            )
+            #expect(
+                GoDiveSharedMediaUploadFailureNotificationPresentation.logbookRoute(
+                    activityID: activityID,
+                    kind: .scubaDive
+                ) == .diveDetail(activityID)
+            )
+            #expect(
+                GoDiveSharedMediaUploadFailureNotificationPresentation.logbookRoute(
+                    activityID: activityID,
+                    kind: .snorkel
+                ) == .snorkelDetail(activityID)
             )
         }
 
@@ -2184,7 +2226,7 @@ struct FriendSharedMediaTests {
             #expect(items.count == 1)
             #expect(
                 items[0].message
-                    == "Your media on Activity 188 did not upload. Tap to retry"
+                    == "Your media on Activity 188 did not upload. Tap to view status"
             )
             #expect(items[0].date == failedAt)
             if case .sharedMediaUploadFailed(let id) = items[0].kind {

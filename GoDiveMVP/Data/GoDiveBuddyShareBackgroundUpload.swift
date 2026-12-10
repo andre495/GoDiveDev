@@ -199,7 +199,7 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
         )
     }
 
-    /// Owner tapped "Tap to retry" on a stuck shared-media notice.
+    /// Re-runs friend-share media upload for one activity after a stuck publish.
     @MainActor
     static func retryFailedSharedMediaUpload(
         activityID: UUID,
@@ -285,19 +285,21 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
                 activityID: activityID
             )
             let label: String
-            if let stored = record.activityLabel?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !stored.isEmpty {
-                label = stored
-            } else if let dive = diveByID[activityID] {
+            if let dive = diveByID[activityID] {
                 label = GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
-                    diveNumber: dive.diveNumberExplicitlyNone ? nil : dive.diveNumber,
-                    siteName: dive.siteName
+                    siteName: dive.resolvedSiteName,
+                    startTime: dive.startTime,
+                    timeZoneOffsetSeconds: dive.timeZoneOffsetSeconds
                 )
             } else if let snorkel = snorkelByID[activityID] {
                 label = GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
-                    diveNumber: nil,
-                    siteName: snorkel.siteName
+                    siteName: snorkel.resolvedSiteName,
+                    startTime: snorkel.startTime,
+                    timeZoneOffsetSeconds: snorkel.timeZoneOffsetSeconds
                 )
+            } else if let stored = record.activityLabel?.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !stored.isEmpty {
+                label = stored
             } else {
                 label = GoDiveSharedMediaUploadFailureNotificationPresentation.fallbackActivityLabel
             }

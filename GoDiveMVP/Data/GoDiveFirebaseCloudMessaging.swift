@@ -265,7 +265,7 @@ enum GoDiveFirebaseCloudMessaging: Sendable {
         ) {
             GoDiveSharedMediaUploadRetryStore.shared.setPending(activityID: activityID)
             NotificationCenter.default.post(
-                name: GoDiveSharedMediaUploadFailureNotificationPresentation.retryNotification,
+                name: GoDiveSharedMediaUploadFailureNotificationPresentation.openActivitySettingsNotification,
                 object: nil
             )
             return

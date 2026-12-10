@@ -338,7 +338,17 @@ struct LogbookView: View {
             return
         }
         switch route {
-        case .diveDetail, .snorkelDetail, .diveMedia, .snorkelMedia:
+        case .diveDetail(let id), .snorkelDetail(let id):
+            logbookFeedScope = .myActivities
+            if path.last == route,
+               GoDiveActivitySettingsDeepLinkStore.shared.isPending(activityID: id) {
+                NotificationCenter.default.post(
+                    name: GoDiveSharedMediaUploadFailureNotificationPresentation.openActivitySettingsNotification,
+                    object: id
+                )
+                return
+            }
+        case .diveMedia, .snorkelMedia:
             logbookFeedScope = .myActivities
         default:
             break

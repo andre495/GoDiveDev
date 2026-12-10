@@ -88,6 +88,17 @@ struct ViewSingleSnorkelActivity: View {
         .diveActivityLandscapeOrientation()
         .hidesBottomTabBarWhenPushed()
         .onAppear(perform: handleSnorkelActivityAppear)
+        .task(id: activity.id) {
+            await presentActivitySettingsIfPending()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: GoDiveSharedMediaUploadFailureNotificationPresentation.openActivitySettingsNotification
+            )
+        ) { note in
+            guard (note.object as? UUID) == activity.id else { return }
+            Task { await presentActivitySettingsIfPending() }
+        }
         .onDisappear {
             persistSnorkelOverviewUIState()
         }
@@ -987,6 +998,15 @@ struct ViewSingleSnorkelActivity: View {
         selectedMediaPhotoID = mediaID
         isOverviewPanelPresented = true
         overviewSheetDetent = .large
+    }
+
+    private func presentActivitySettingsIfPending() async {
+        guard GoDiveActivitySettingsDeepLinkStore.shared.consume(activityID: activity.id) else { return }
+        try? await Task.sleep(
+            for: GoDiveSharedMediaUploadFailureNotificationPresentation.activitySettingsPresentDelay
+        )
+        guard !Task.isCancelled else { return }
+        showsFriendShareSettings = true
     }
 
     private func handleSnorkelActivityAppear() {

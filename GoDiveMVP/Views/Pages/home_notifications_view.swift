@@ -10,7 +10,7 @@ struct HomeNotificationsView: View {
     let onOpenOwnedActivity: (HomeNotificationsPresentation.OwnedActivityTarget) -> Void
     let onOpenMention: (HomeNotificationsPresentation.MentionTarget) -> Void
     var onOpenTripShareInvite: (HomeNotificationsPresentation.TripShareInviteTarget) -> Void = { _ in }
-    var onRetrySharedMediaUpload: (UUID) -> Void = { _ in }
+    var onOpenSharedMediaUploadSettings: (UUID) -> Void = { _ in }
 
     @Environment(\.modelContext) private var modelContext
     @State private var items: [HomeNotificationsPresentation.Item] = []
@@ -40,7 +40,7 @@ struct HomeNotificationsView: View {
                 onOpenOwnedActivity: onOpenOwnedActivity,
                 onOpenMention: onOpenMention,
                 onOpenTripShareInvite: onOpenTripShareInvite,
-                onRetrySharedMediaUpload: onRetrySharedMediaUpload,
+                onOpenSharedMediaUploadSettings: onOpenSharedMediaUploadSettings,
                 onOpenActivityShareInvite: { inviteID in
                     activitySharePrompt = activityShareInvites.first { $0.inviteID == inviteID }
                 },
@@ -174,7 +174,7 @@ private struct HomeNotificationsListContent: View {
     let onOpenOwnedActivity: (HomeNotificationsPresentation.OwnedActivityTarget) -> Void
     let onOpenMention: (HomeNotificationsPresentation.MentionTarget) -> Void
     let onOpenTripShareInvite: (HomeNotificationsPresentation.TripShareInviteTarget) -> Void
-    let onRetrySharedMediaUpload: (UUID) -> Void
+    let onOpenSharedMediaUploadSettings: (UUID) -> Void
     var onOpenActivityShareInvite: (String) -> Void = { _ in }
     let onRefresh: () async -> Void
 
@@ -299,7 +299,7 @@ private struct HomeNotificationsListContent: View {
         case .activityShareInvite(let inviteID):
             onOpenActivityShareInvite(inviteID)
         case .sharedMediaUploadFailed(let activityID):
-            onRetrySharedMediaUpload(activityID)
+            onOpenSharedMediaUploadSettings(activityID)
         }
     }
 
@@ -417,7 +417,7 @@ private struct HomeNotificationRowView: View {
 
     private var accessibilityHint: String {
         if case .sharedMediaUploadFailed = item.kind {
-            return "Retries the upload"
+            return "Opens activity settings"
         }
         return "Opens the related page"
     }
