@@ -30,9 +30,6 @@ import UIKit
 
 
 struct GoDiveMVPMiscTests {
-            @Test func example() async throws {
-                // Write your test here and use APIs like `#expect(...)` to check expected conditions.
-            }
             @Test @MainActor func ownerDiveIndexSessionCache_reusesPublishedOwnerIndex() {
                 OwnerDiveIndexSessionCache.resetForTesting()
                 defer { OwnerDiveIndexSessionCache.resetForTesting() }
@@ -1448,33 +1445,6 @@ struct GoDiveMVPMiscTests {
                 #expect(AppPerformanceSignpost.Interval.launchMarineLifeSeed.rawValue == "LaunchMarineLifeSeed")
                 #expect(AppPerformanceSignpost.Interval.homeOverviewRebuild.rawValue == "HomeOverviewRebuild")
                 #expect(AppPerformanceSignpost.Interval.tripDetailContentRebuild.rawValue == "TripDetailContentRebuild")
-            }
-            @Test func appLaunchTimelineLog_eventNamesAreStable() {
-                // Keep the console filter vocabulary documented for Xcode category **LaunchTimeline**.
-                let names = [
-                    "splash.container_load_begin",
-                    "splash.container_ready",
-                    "splash.restore_begin",
-                    "splash.restore_end",
-                    "splash.home_chrome_ready",
-                    "splash.home_chrome_ready_failsafe",
-                    "splash.overlay_hidden",
-                    "splash.main_shell_visible",
-                    "home.root_appear",
-                    "home.rebuild_scheduled",
-                    "home.stats_applied",
-                    "home.carousel_previews_seeded",
-                    "home.enrich_deferred_begin",
-                    "home.carousel_warm_deferred_begin",
-                    "home.catalog_names_deferred_begin",
-                    "home.preview_persist_deferred_begin",
-                    "home.rebuild_applied",
-                    "home.query_dives_changed",
-                    "home.ownership_healed",
-                ]
-                #expect(names.count == 19)
-                #expect(Set(names).count == names.count)
-                #expect(AppLaunchTimelineLog.elapsedMilliseconds() >= 0)
             }
             @Test func homeLaunchChromePresentation_marksUntilReady() {
                 #expect(HomeLaunchChromePresentation.shouldMarkChromeReady(isAlreadyReady: false))

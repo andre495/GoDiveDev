@@ -2306,10 +2306,10 @@ struct ExploreMapTests {
             let list = DiveSiteReferenceCatalog.bundledReference()
             let byID = DiveSiteReferenceCatalog.bundledReferenceByID()
             // O(1) lookup dictionary must cover every reference row exactly once.
-            #expect(byID.count == Set(list.map(\.id)).count)
-            for snapshot in list {
-                #expect(byID[snapshot.id]?.id == snapshot.id)
-            }
+            let ids = list.map(\.id)
+            let mismatches = list.filter { byID[$0.id]?.id != $0.id }.map(\.id)
+            #expect(byID.count == Set(ids).count)
+            #expect(mismatches.isEmpty)
             // Second call reuses the cached mapping.
             #expect(DiveSiteReferenceCatalog.bundledReferenceByID().count == byID.count)
         }

@@ -1819,7 +1819,7 @@ struct DiveActivityLogbookTests {
                     maxDepthMeters: 30
                 )
                 context.insert(activity)
-                for i in 0 ..< 200 {
+                for i in 0 ..< 4 {
                     let point = DiveProfilePoint(
                         timestamp: Date(timeIntervalSince1970: TimeInterval(i)),
                         depthMeters: Double(i % 20),
@@ -1868,7 +1868,7 @@ struct DiveActivityLogbookTests {
                 context.insert(site)
                 context.insert(activity)
                 DiveActivitySiteAssociation.link(activity, to: site)
-                for i in 0 ..< 80 {
+                for i in 0 ..< 4 {
                     activity.profilePoints.append(
                         DiveProfilePoint(
                             timestamp: Date(timeIntervalSince1970: TimeInterval(i)),

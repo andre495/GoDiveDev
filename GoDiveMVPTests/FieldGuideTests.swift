@@ -1118,50 +1118,191 @@ struct FieldGuideTests {
             #expect(MarineLifeCatalogSeeder.bundledResourceName == "marine_life")
         }
 
-        @Test @MainActor func marineLifeCatalogSeeder_seedsFrenchAngelfishModel() throws {
+        @Test @MainActor func marineLifeCatalogSeeder_seedsFeaturedCatalogSpecies() throws {
             let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
             let context = container.mainContext
             try MarineLifeCatalogSeeder.seedBundledCatalogIfNeeded(context: context)
-            let french = try context.fetch(FetchDescriptor<MarineLife>()).first {
-                $0.uuid == "marine-life-french-angelfish"
-            }
-            #expect(french?.commonName == "French Angelfish")
-            #expect(french?.featureImageResourceName == "marine-life-french-angelfish")
-            #expect(french?.featureModelResourceName == "FrenchAngelfish")
-            #expect(french?.scientificName == "Pomacanthus paru")
-        }
+            let byUUID = Dictionary(
+                uniqueKeysWithValues: try context.fetch(FetchDescriptor<MarineLife>()).map { ($0.uuid, $0) }
+            )
 
-        @Test @MainActor func marineLifeCatalogSeeder_seedsCaribbeanReefShark() throws {
-            let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
-            let context = container.mainContext
-            try MarineLifeCatalogSeeder.seedBundledCatalogIfNeeded(context: context)
-            let species = try context.fetch(FetchDescriptor<MarineLife>()).first {
-                $0.uuid == "marine-life-caribbean-reef-shark"
+            struct Expected {
+                var uuid: String
+                var common: String
+                var scientific: String
+                var model: String
+                var image: String? = nil
+                var category: String? = nil
+                var subcategory: String? = nil
+                var family: String? = nil
+                var maxSize: Double? = nil
+                var minDepth: Double? = nil
+                var maxDepth: Double? = nil
+                var requiresImageURL = false
             }
-            #expect(species?.commonName == "Caribbean Reef Shark")
-            #expect(species?.scientificName == "Carcharhinus perezii")
-            #expect(species?.category == "fishes")
-            #expect(species?.subcategory == "sharks")
-            #expect(species?.familyName == "Carcharhinidae")
-            #expect(species?.featureImageResourceName == "marine-life-caribbean-reef-shark")
-            #expect(species?.featureModelResourceName == "CaribbeanReefShark")
-            #expect(species?.maxSizeMeters == 3.0)
-            #expect(species?.minDepthMeters == 1.0)
-            #expect(species?.maxDepthMeters == 100.0)
-        }
 
-        @Test @MainActor func marineLifeCatalogSeeder_seedsGreenSeaTurtleModel() throws {
-            let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
-            let context = container.mainContext
-            try MarineLifeCatalogSeeder.seedBundledCatalogIfNeeded(context: context)
-            let turtle = try context.fetch(FetchDescriptor<MarineLife>()).first {
-                $0.uuid == "marine-life-green-sea-turtle"
+            let expected: [Expected] = [
+                Expected(
+                    uuid: "marine-life-french-angelfish",
+                    common: "French Angelfish",
+                    scientific: "Pomacanthus paru",
+                    model: "FrenchAngelfish",
+                    image: "marine-life-french-angelfish"
+                ),
+                Expected(
+                    uuid: "marine-life-caribbean-reef-shark",
+                    common: "Caribbean Reef Shark",
+                    scientific: "Carcharhinus perezii",
+                    model: "CaribbeanReefShark",
+                    image: "marine-life-caribbean-reef-shark",
+                    category: "fishes",
+                    subcategory: "sharks",
+                    family: "Carcharhinidae",
+                    maxSize: 3.0,
+                    minDepth: 1.0,
+                    maxDepth: 100.0
+                ),
+                Expected(
+                    uuid: "marine-life-green-sea-turtle",
+                    common: "Green Sea Turtle",
+                    scientific: "Chelonia mydas",
+                    model: "GreenSeaTurtle",
+                    image: "marine-life-green-sea-turtle",
+                    requiresImageURL: true
+                ),
+                Expected(
+                    uuid: "marine-life-whitespotted-eagle-ray",
+                    common: "Spotted Eagle Ray",
+                    scientific: "Aetobatus narinari",
+                    model: "SpottedEagleRay"
+                ),
+                Expected(
+                    uuid: "marine-life-great-barracuda",
+                    common: "Great Barracuda",
+                    scientific: "Sphyraena barracuda",
+                    model: "GreatBarracuda"
+                ),
+                Expected(
+                    uuid: "marine-life-sergeant-major",
+                    common: "Sergeant Major",
+                    scientific: "Abudefduf saxatilis",
+                    model: "SergeantMajor"
+                ),
+                Expected(
+                    uuid: "marine-life-rock-beauty",
+                    common: "Rock Beauty",
+                    scientific: "Holacanthus tricolor",
+                    model: "RockBeauty"
+                ),
+                Expected(
+                    uuid: "marine-life-red-lionfish",
+                    common: "Red Lionfish",
+                    scientific: "Pterois volitans",
+                    model: "RedLionfish"
+                ),
+                Expected(
+                    uuid: "marine-life-tarpon",
+                    common: "Tarpon",
+                    scientific: "Megalops atlanticus",
+                    model: "Tarpon",
+                    maxSize: 2.5
+                ),
+                Expected(
+                    uuid: "marine-life-stoplight-parrotfish",
+                    common: "Stoplight Parrotfish (terminal)",
+                    scientific: "Sparisoma viride",
+                    model: "StoplightParrotfish",
+                    maxSize: 0.64
+                ),
+                Expected(
+                    uuid: "marine-life-barred-hamlet",
+                    common: "Barred Hamlet",
+                    scientific: "Hypoplectrus puella",
+                    model: "BarredHamlet"
+                ),
+                Expected(
+                    uuid: "marine-life-black-hamlet",
+                    common: "Black Hamlet",
+                    scientific: "Hypoplectrus nigricans",
+                    model: "BlackHamlet"
+                ),
+                Expected(
+                    uuid: "marine-life-butter-hamlet",
+                    common: "Butter Hamlet",
+                    scientific: "Hypoplectrus unicolor",
+                    model: "ButterHamlet"
+                ),
+                Expected(
+                    uuid: "marine-life-gray-angelfish",
+                    common: "Gray Angelfish",
+                    scientific: "Pomacanthus arcuatus",
+                    model: "GrayAngelfish"
+                ),
+                Expected(
+                    uuid: "marine-life-indigo-hamlet",
+                    common: "Indigo Hamlet",
+                    scientific: "Hypoplectrus indigo",
+                    model: "IndigoHamlet"
+                ),
+                Expected(
+                    uuid: "marine-life-longspine-squirrelfish",
+                    common: "Longspine Squirrelfish",
+                    scientific: "Holocentrus rufus",
+                    model: "LongspineSquirrelfish"
+                ),
+                Expected(
+                    uuid: "marine-life-spot-fin-porcupinefish",
+                    common: "Porcupinefish",
+                    scientific: "Diodon hystrix",
+                    model: "PorcupineFish"
+                ),
+                Expected(
+                    uuid: "marine-life-queen-angelfish",
+                    common: "Queen Angelfish",
+                    scientific: "Holacanthus ciliaris",
+                    model: "QueenAngelfish",
+                    family: "Pomacanthidae",
+                    minDepth: 1,
+                    maxDepth: 70
+                ),
+                Expected(
+                    uuid: "marine-life-shy-hamlet",
+                    common: "Shy Hamlet",
+                    scientific: "Hypoplectrus guttavarius",
+                    model: "ShyHamlet"
+                ),
+            ]
+
+            for row in expected {
+                let species = byUUID[row.uuid]
+                #expect(species?.commonName == row.common)
+                #expect(species?.scientificName == row.scientific)
+                #expect(species?.featureModelResourceName == row.model)
+                if let image = row.image {
+                    #expect(species?.featureImageResourceName == image)
+                }
+                if let category = row.category {
+                    #expect(species?.category == category)
+                }
+                if let subcategory = row.subcategory {
+                    #expect(species?.subcategory == subcategory)
+                }
+                if let family = row.family {
+                    #expect(species?.familyName == family)
+                }
+                if let maxSize = row.maxSize {
+                    #expect(species?.maxSizeMeters == maxSize)
+                }
+                if let minDepth = row.minDepth {
+                    #expect(species?.minDepthMeters == minDepth)
+                }
+                if let maxDepth = row.maxDepth {
+                    #expect(species?.maxDepthMeters == maxDepth)
+                }
+                if row.requiresImageURL {
+                    #expect(species?.featureImageURL.isEmpty == false)
+                }
             }
-            #expect(turtle?.commonName == "Green Sea Turtle")
-            #expect(turtle?.scientificName == "Chelonia mydas")
-            #expect(turtle?.featureModelResourceName == "GreenSeaTurtle")
-            #expect(turtle?.featureImageResourceName == "marine-life-green-sea-turtle")
-            #expect(!turtle!.featureImageURL.isEmpty)
         }
 
         @Test func fieldGuideMarineLifeBundledImagePresentation_greenSeaTurtlePhotoShipsInAppBundle() {
@@ -1194,131 +1335,6 @@ struct FieldGuideTests {
                     availability: availability
                 ) == .image
             )
-        }
-
-        @Test @MainActor func marineLifeCatalogSeeder_seedsSpottedEagleRayModel() throws {
-            let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
-            let context = container.mainContext
-            try MarineLifeCatalogSeeder.seedBundledCatalogIfNeeded(context: context)
-            let ray = try context.fetch(FetchDescriptor<MarineLife>()).first {
-                $0.uuid == "marine-life-whitespotted-eagle-ray"
-            }
-            #expect(ray?.commonName == "Spotted Eagle Ray")
-            #expect(ray?.scientificName == "Aetobatus narinari")
-            #expect(ray?.featureModelResourceName == "SpottedEagleRay")
-        }
-
-        @Test @MainActor func marineLifeCatalogSeeder_seedsGreatBarracudaModel() throws {
-            let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
-            let context = container.mainContext
-            try MarineLifeCatalogSeeder.seedBundledCatalogIfNeeded(context: context)
-            let species = try context.fetch(FetchDescriptor<MarineLife>()).first {
-                $0.uuid == "marine-life-great-barracuda"
-            }
-            #expect(species?.commonName == "Great Barracuda")
-            #expect(species?.scientificName == "Sphyraena barracuda")
-            #expect(species?.featureModelResourceName == "GreatBarracuda")
-        }
-
-        @Test @MainActor func marineLifeCatalogSeeder_seedsSergeantMajorModel() throws {
-            let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
-            let context = container.mainContext
-            try MarineLifeCatalogSeeder.seedBundledCatalogIfNeeded(context: context)
-            let species = try context.fetch(FetchDescriptor<MarineLife>()).first {
-                $0.uuid == "marine-life-sergeant-major"
-            }
-            #expect(species?.commonName == "Sergeant Major")
-            #expect(species?.scientificName == "Abudefduf saxatilis")
-            #expect(species?.featureModelResourceName == "SergeantMajor")
-        }
-
-        @Test @MainActor func marineLifeCatalogSeeder_seedsRockBeautyModel() throws {
-            let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
-            let context = container.mainContext
-            try MarineLifeCatalogSeeder.seedBundledCatalogIfNeeded(context: context)
-            let species = try context.fetch(FetchDescriptor<MarineLife>()).first {
-                $0.uuid == "marine-life-rock-beauty"
-            }
-            #expect(species?.commonName == "Rock Beauty")
-            #expect(species?.scientificName == "Holacanthus tricolor")
-            #expect(species?.featureModelResourceName == "RockBeauty")
-        }
-
-        @Test @MainActor func marineLifeCatalogSeeder_seedsRedLionfishModel() throws {
-            let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
-            let context = container.mainContext
-            try MarineLifeCatalogSeeder.seedBundledCatalogIfNeeded(context: context)
-            let species = try context.fetch(FetchDescriptor<MarineLife>()).first {
-                $0.uuid == "marine-life-red-lionfish"
-            }
-            #expect(species?.commonName == "Red Lionfish")
-            #expect(species?.scientificName == "Pterois volitans")
-            #expect(species?.featureModelResourceName == "RedLionfish")
-        }
-
-        @Test @MainActor func marineLifeCatalogSeeder_seedsCaribbeanReefSharkModel() throws {
-            let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
-            let context = container.mainContext
-            try MarineLifeCatalogSeeder.seedBundledCatalogIfNeeded(context: context)
-            let species = try context.fetch(FetchDescriptor<MarineLife>()).first {
-                $0.uuid == "marine-life-caribbean-reef-shark"
-            }
-            #expect(species?.commonName == "Caribbean Reef Shark")
-            #expect(species?.scientificName == "Carcharhinus perezii")
-            #expect(species?.featureModelResourceName == "CaribbeanReefShark")
-            #expect(species?.maxSizeMeters == 3.0)
-        }
-
-        @Test @MainActor func marineLifeCatalogSeeder_seedsTarponModel() throws {
-            let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
-            let context = container.mainContext
-            try MarineLifeCatalogSeeder.seedBundledCatalogIfNeeded(context: context)
-            let species = try context.fetch(FetchDescriptor<MarineLife>()).first {
-                $0.uuid == "marine-life-tarpon"
-            }
-            #expect(species?.commonName == "Tarpon")
-            #expect(species?.scientificName == "Megalops atlanticus")
-            #expect(species?.featureModelResourceName == "Tarpon")
-            #expect(species?.maxSizeMeters == 2.5)
-        }
-
-        @Test @MainActor func marineLifeCatalogSeeder_seedsStoplightParrotfishModel() throws {
-            let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
-            let context = container.mainContext
-            try MarineLifeCatalogSeeder.seedBundledCatalogIfNeeded(context: context)
-            let species = try context.fetch(FetchDescriptor<MarineLife>()).first {
-                $0.uuid == "marine-life-stoplight-parrotfish"
-            }
-            #expect(species?.commonName == "Stoplight Parrotfish (terminal)")
-            #expect(species?.scientificName == "Sparisoma viride")
-            #expect(species?.featureModelResourceName == "StoplightParrotfish")
-            #expect(species?.maxSizeMeters == 0.64)
-        }
-
-        @Test @MainActor func marineLifeCatalogSeeder_seedsNineAdditionalFeatureModels() throws {
-            let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
-            let context = container.mainContext
-            try MarineLifeCatalogSeeder.seedBundledCatalogIfNeeded(context: context)
-            let byUUID = Dictionary(
-                uniqueKeysWithValues: try context.fetch(FetchDescriptor<MarineLife>()).map { ($0.uuid, $0) }
-            )
-            let expected: [(uuid: String, common: String, scientific: String, model: String)] = [
-                ("marine-life-barred-hamlet", "Barred Hamlet", "Hypoplectrus puella", "BarredHamlet"),
-                ("marine-life-black-hamlet", "Black Hamlet", "Hypoplectrus nigricans", "BlackHamlet"),
-                ("marine-life-butter-hamlet", "Butter Hamlet", "Hypoplectrus unicolor", "ButterHamlet"),
-                ("marine-life-gray-angelfish", "Gray Angelfish", "Pomacanthus arcuatus", "GrayAngelfish"),
-                ("marine-life-indigo-hamlet", "Indigo Hamlet", "Hypoplectrus indigo", "IndigoHamlet"),
-                ("marine-life-longspine-squirrelfish", "Longspine Squirrelfish", "Holocentrus rufus", "LongspineSquirrelfish"),
-                ("marine-life-spot-fin-porcupinefish", "Porcupinefish", "Diodon hystrix", "PorcupineFish"),
-                ("marine-life-queen-angelfish", "Queen Angelfish", "Holacanthus ciliaris", "QueenAngelfish"),
-                ("marine-life-shy-hamlet", "Shy Hamlet", "Hypoplectrus guttavarius", "ShyHamlet"),
-            ]
-            for row in expected {
-                let species = byUUID[row.uuid]
-                #expect(species?.commonName == row.common)
-                #expect(species?.scientificName == row.scientific)
-                #expect(species?.featureModelResourceName == row.model)
-            }
         }
 
         @Test func fieldGuidePresentation_depthLine_prefersMinMaxRange() {
@@ -1602,17 +1618,6 @@ struct FieldGuideTests {
                 )
             }
             #expect(FieldGuideMarineLifeEditPresentation.doneAccessibilityIdentifier == "FieldGuide.EditSpeciesSheet.Done")
-        }
-
-        @Test @MainActor func marineLifeCatalogSeeder_seedsQueenAngelfish() throws {
-            let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
-            let context = container.mainContext
-            try MarineLifeCatalogSeeder.seedBundledCatalogIfNeeded(context: context)
-            let queen = try context.fetch(FetchDescriptor<MarineLife>()).first { $0.uuid == "marine-life-queen-angelfish" }
-            #expect(queen?.commonName == "Queen Angelfish")
-            #expect(queen?.familyName == "Pomacanthidae")
-            #expect(queen?.minDepthMeters == 1)
-            #expect(queen?.maxDepthMeters == 70)
         }
 
         @Test func fieldGuideMarineLifeHero_speciesConfigKeepsGlow() {

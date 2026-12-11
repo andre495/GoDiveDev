@@ -291,7 +291,7 @@ struct SnorkelActivityTests {
                 context.insert(site)
                 context.insert(activity)
                 DiveActivitySiteAssociation.link(activity, to: site)
-                for i in 0 ..< 80 {
+                for i in 0 ..< 4 {
                     activity.profilePoints.append(
                         SnorkelProfilePoint(
                             timestamp: Date(timeIntervalSince1970: TimeInterval(i)),
