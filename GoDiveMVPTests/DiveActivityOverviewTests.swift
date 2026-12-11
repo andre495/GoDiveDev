@@ -940,6 +940,36 @@ struct DiveActivityOverviewTests {
             #expect(abs(linePath.boundingRect.maxX - 90) < 0.01)
         }
 
+        @Test func pressureProfileLinePath_landscapeBuffer_drawsInsideDataBand() {
+            let rect = CGRect(x: 0, y: 0, width: 200, height: 100)
+            let buffer = DiveDepthProfileChartPresentation.landscapeHorizontalEdgeBufferFraction
+            let viewport = DiveDepthProfileChartViewport.full(elapsedMax: 100)
+            let path = DiveDepthProfileChartPresentation.pressureProfileLinePath(
+                samples: [
+                    DiveDepthProfilePressureSample(elapsedSeconds: 0, pressurePSI: 3000),
+                    DiveDepthProfilePressureSample(elapsedSeconds: 50, pressurePSI: 2200),
+                    DiveDepthProfilePressureSample(elapsedSeconds: 100, pressurePSI: 1500),
+                ],
+                in: rect,
+                viewport: viewport,
+                axisMaxDepthMeters: 36,
+                minDepthMeters: 0,
+                maxDepthMeters: 30,
+                minPressurePSI: 1500,
+                maxPressurePSI: 3000,
+                topBufferFraction: DiveDepthProfileChartPresentation.depthAxisTopBufferFraction(for: .edgeToEdge),
+                horizontalEdgeBufferFraction: buffer
+            )
+            let bounds = path.boundingRect
+            let inset = rect.width * buffer
+            #expect(!bounds.isNull)
+            #expect(bounds.width > rect.width * 0.5)
+            #expect(abs(bounds.minX - inset) < 0.01)
+            #expect(abs(bounds.maxX - (rect.width - inset)) < 0.01)
+            #expect(bounds.minY > rect.minY + 1)
+            #expect(bounds.maxY < rect.maxY - 1)
+        }
+
         @Test func diveActivityOverviewMapTeardown_showsLiveMap_untilRequested() {
             #expect(DiveActivityOverviewMapTeardown.showsLiveMap(teardownRequested: false))
             #expect(!DiveActivityOverviewMapTeardown.showsLiveMap(teardownRequested: true))

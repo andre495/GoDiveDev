@@ -622,16 +622,17 @@ private struct DiveDepthProfileStaticPlotLayer: View, Equatable {
             )
             .offset(x: rect.minX, y: rect.minY)
 
-            Group {
-                if showsGasOverlay, let pressureScale {
-                    pressurePolyline(
-                        pressureSamples: linePressureSamples,
-                        pressureScale: pressureScale
-                    )
-                }
-                depthPolyline
+            // Depth stays flattened for drag perf. The gas stroke is a live trim: drawingGroup
+            // drops it when the hero scale/position snaps on rotation (animations disabled).
+            depthPolyline
+                .drawingGroup()
+
+            if showsGasOverlay, let pressureScale {
+                pressurePolyline(
+                    pressureSamples: linePressureSamples,
+                    pressureScale: pressureScale
+                )
             }
-            .drawingGroup()
 
             mediaMarkerLayer
                 .opacity(Double(lineReveal))
@@ -662,29 +663,18 @@ private struct DiveDepthProfileStaticPlotLayer: View, Equatable {
         pressureSamples: [DiveDepthProfilePressureSample],
         pressureScale: PressureScale
     ) -> some View {
-        Path { path in
-            let points = pressureSamples.map { sample in
-                DiveDepthProfileOverlayChartLayout.pressurePoint(
-                    sample: sample,
-                    in: rect,
-                    viewport: viewport,
-                    minDepthMeters: pressureScale.minDepthMeters,
-                    maxDepthMeters: pressureScale.maxDepthMeters,
-                    axisMaxDepthMeters: axisMaxDepth,
-                    minPressurePSI: pressureScale.minPressurePSI,
-                    maxPressurePSI: pressureScale.maxPressurePSI,
-                    topBufferFraction: topBufferFraction,
-                    horizontalEdgeBufferFraction: horizontalEdgeBufferFraction
-                )
-            }
-            let traced = DiveDepthProfileOverlayChartLayout.tracedProfilePath(
-                points: points,
-                in: rect,
-                horizontalEdgeBufferFraction: horizontalEdgeBufferFraction,
-                extendsIntoHorizontalBuffers: false
-            )
-            path.addPath(traced)
-        }
+        DiveDepthProfileChartPresentation.pressureProfileLinePath(
+            samples: pressureSamples,
+            in: rect,
+            viewport: viewport,
+            axisMaxDepthMeters: axisMaxDepth,
+            minDepthMeters: pressureScale.minDepthMeters,
+            maxDepthMeters: pressureScale.maxDepthMeters,
+            minPressurePSI: pressureScale.minPressurePSI,
+            maxPressurePSI: pressureScale.maxPressurePSI,
+            topBufferFraction: topBufferFraction,
+            horizontalEdgeBufferFraction: horizontalEdgeBufferFraction
+        )
         .trim(from: 0, to: lineReveal)
         .stroke(
             AppTheme.Colors.tankGasAccent,

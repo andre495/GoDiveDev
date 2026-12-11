@@ -279,6 +279,8 @@ struct DiveTankOverviewHeroView: View {
                         ),
                         onScrubCalloutChange: { scrubCallout = $0 }
                     )
+                    // Resolve plot strokes before scale/position so rotation doesn't drop the gas line.
+                    .geometryGroup()
                     .frame(width: chartBaseFrame.width, height: chartBaseFrame.height)
                     .scaleEffect(x: 1, y: chartTransform.scaleY, anchor: .center)
                     .position(x: chartBaseFrame.midX, y: chartTransform.centerY)

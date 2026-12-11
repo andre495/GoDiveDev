@@ -170,6 +170,41 @@ enum DiveDepthProfileChartPresentation: Sendable {
         )
     }
 
+    /// Yellow gas line in the depth band. Side buffers inset the stroke; they do not extend it.
+    nonisolated static func pressureProfileLinePath(
+        samples: [DiveDepthProfilePressureSample],
+        in rect: CGRect,
+        viewport: DiveDepthProfileChartViewport,
+        axisMaxDepthMeters: Double,
+        minDepthMeters: Double,
+        maxDepthMeters: Double,
+        minPressurePSI: Double,
+        maxPressurePSI: Double,
+        topBufferFraction: Double = depthAxisTopBufferFraction,
+        horizontalEdgeBufferFraction: CGFloat = 0
+    ) -> Path {
+        let points = samples.map { sample in
+            DiveDepthProfileOverlayChartLayout.pressurePoint(
+                sample: sample,
+                in: rect,
+                viewport: viewport,
+                minDepthMeters: minDepthMeters,
+                maxDepthMeters: maxDepthMeters,
+                axisMaxDepthMeters: axisMaxDepthMeters,
+                minPressurePSI: minPressurePSI,
+                maxPressurePSI: maxPressurePSI,
+                topBufferFraction: topBufferFraction,
+                horizontalEdgeBufferFraction: horizontalEdgeBufferFraction
+            )
+        }
+        return DiveDepthProfileOverlayChartLayout.tracedProfilePath(
+            points: points,
+            in: rect,
+            horizontalEdgeBufferFraction: horizontalEdgeBufferFraction,
+            extendsIntoHorizontalBuffers: false
+        )
+    }
+
     /// Top boundary for static underfill — flat extensions into side buffers when present.
     nonisolated static func depthProfileUnderfillBoundaryPath(
         samples: [DiveDepthProfileSample],
