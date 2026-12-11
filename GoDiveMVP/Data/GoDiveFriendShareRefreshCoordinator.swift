@@ -112,6 +112,7 @@ enum GoDiveFriendShareRefreshCoordinator {
         drainTask = nil
         pendingDiveIDs = []
         pendingFullRepublish = false
+        GoDiveTripActivityShareSync.cancelScheduledSync()
     }
 
     /// Full mirror of all owned dives (import, settings, friends open).
@@ -180,6 +181,11 @@ enum GoDiveFriendShareRefreshCoordinator {
         )
         scheduleUpsert(
             diveIDs: diveIDs,
+            ownerProfileID: ownerProfileID,
+            modelContext: modelContext
+        )
+        GoDiveTripActivityShareSync.scheduleSyncForLocalChanges(
+            models: models,
             ownerProfileID: ownerProfileID,
             modelContext: modelContext
         )

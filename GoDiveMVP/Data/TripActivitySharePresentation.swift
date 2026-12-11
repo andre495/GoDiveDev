@@ -69,6 +69,8 @@ enum TripActivitySharePresentation: Sendable {
         var sharedFromFirebaseUID: String?
         var sharedWithFriendUIDs: [String]
         var acceptedFriendUIDs: [String]
+        /// UIDs from the owner’s shared-trip doc (owner + everyone the trip was shared with).
+        var publishedMemberUIDs: [String] = []
         var currentUID: String?
     }
 
@@ -92,6 +94,7 @@ enum TripActivitySharePresentation: Sendable {
         append(members.sharedFromFirebaseUID)
         for uid in members.sharedWithFriendUIDs { append(uid) }
         for uid in members.acceptedFriendUIDs { append(uid) }
+        for uid in members.publishedMemberUIDs { append(uid) }
         return uids
     }
 

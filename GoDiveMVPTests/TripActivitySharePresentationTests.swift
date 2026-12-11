@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 @testable import GoDiveMVP
 
@@ -119,15 +120,16 @@ struct TripActivitySharePresentationTests {
                 sharedFromFirebaseUID: "sharer",
                 sharedWithFriendUIDs: ["buddy-a", "buddy-b"],
                 acceptedFriendUIDs: ["buddy-c"],
+                publishedMemberUIDs: ["buddy-c", "buddy-d"],
                 currentUID: "me"
             )
         )
-        #expect(members == ["buddy-a", "sharer", "buddy-b", "buddy-c"])
+        #expect(members == ["buddy-a", "sharer", "buddy-b", "buddy-c", "buddy-d"])
         #expect(
             TripActivitySharePresentation.visibleMemberUIDs(
                 memberUIDs: members,
                 optedOutUIDs: ["buddy-b"]
-            ) == ["buddy-a", "sharer", "buddy-c"]
+            ) == ["buddy-a", "sharer", "buddy-c", "buddy-d"]
         )
     }
 
@@ -217,6 +219,132 @@ struct TripActivitySharePresentationTests {
                 ownMediaCount: 1,
                 buddyRows: [row]
             ) == 1
+        )
+    }
+
+    @Test func sharedTripPagesKeepActivitiesTheBuddyAlreadyPublished() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let tripStart = calendar.date(from: DateComponents(year: 2026, month: 6, day: 1))!
+        let tripEnd = calendar.date(from: DateComponents(year: 2026, month: 6, day: 3))!
+        let inside = calendar.date(from: DateComponents(year: 2026, month: 6, day: 2, hour: 9))!
+        let outside = calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 9))!
+
+        func row(id: String, start: Date?) -> LogbookBuddyFeedPresentation.Row {
+            LogbookBuddyFeedPresentation.Row(
+                id: id,
+                friendUID: "buddy",
+                friendDisplayName: "Ava",
+                friendPhotoURL: nil,
+                dive: GoDiveSharedDiveProjectionMapping.FriendVisibleDive(
+                    id: id,
+                    startTime: start,
+                    durationMinutes: nil,
+                    maxDepthMeters: nil,
+                    siteName: "Reef",
+                    locationName: nil,
+                    activityTagNames: [],
+                    sightings: [],
+                    taggedBuddies: [],
+                    equipmentSummary: [],
+                    mediaPreviews: [],
+                    profileTrackBase64: nil
+                )
+            )
+        }
+
+        let kept = TripDetailBuddyActivitiesPresentation.rowsForSharedTripPages([
+            row(id: "in", start: inside),
+            row(id: "linked-outside-window", start: outside),
+            row(id: "linked-without-start", start: nil),
+            row(id: " ", start: inside),
+        ])
+        #expect(kept.map(\.id) == ["in", "linked-outside-window", "linked-without-start"])
+        let windowOnly = TripDetailBuddyActivitiesPresentation.rowsInTripWindow(
+            kept,
+            start: tripStart,
+            end: tripEnd,
+            calendar: calendar
+        )
+        #expect(windowOnly.map(\.id) == ["in"])
+    }
+
+    @Test func activityMemberListIncludesTheOwnerAndEachInvitedFriend() {
+        #expect(
+            GoDiveTripShareMapping.activityMemberUIDs(
+                ownerUID: " owner ",
+                sharedWithFriendUIDs: ["buddy-a", " ", "buddy-a", "buddy-b"]
+            ) == ["owner", "buddy-a", "buddy-b"]
+        )
+        #expect(
+            GoDiveTripShareMapping.activityMemberUIDs(
+                from: [GoDiveTripShareMapping.activityMemberUIDsField: ["owner", "buddy-a", "buddy-a", " "]]
+            ) == ["owner", "buddy-a"]
+        )
+        #expect(GoDiveTripShareMapping.activityMemberUIDs(from: [:]).isEmpty)
+    }
+
+    @Test @MainActor func linkedDiveAndInWindowSnorkelSelectTheSharedTrip() throws {
+        let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
+        let context = container.mainContext
+        let profile = UserProfile(appleUserIdentifier: "trip-activity-affect", displayName: "Diver")
+        context.insert(profile)
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = calendar.date(from: DateComponents(year: 2026, month: 6, day: 1))!
+        let end = calendar.date(from: DateComponents(year: 2026, month: 6, day: 5))!
+        let shared = DiveTrip(startDate: start, endDate: end, title: "Shared", owner: profile)
+        shared.sharedWithFriendUIDs = ["buddy-a"]
+        let personal = DiveTrip(startDate: start, endDate: end, title: "Personal", owner: profile)
+        context.insert(shared)
+        context.insert(personal)
+
+        let dive = DiveActivity(
+            source: .manual,
+            startTime: calendar.date(from: DateComponents(year: 2026, month: 6, day: 2, hour: 10))!,
+            durationMinutes: 40,
+            maxDepthMeters: 12
+        )
+        dive.ownerProfileID = profile.id
+        context.insert(dive)
+        _ = DiveTripActivityLinking.link(dive, to: shared, modelContext: context)
+
+        let inWindow = SnorkelActivity(
+            startTime: calendar.date(from: DateComponents(year: 2026, month: 6, day: 3, hour: 8))!
+        )
+        inWindow.ownerProfileID = profile.id
+        let outside = SnorkelActivity(
+            startTime: calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 8))!
+        )
+        outside.ownerProfileID = profile.id
+        context.insert(inWindow)
+        context.insert(outside)
+        try context.save()
+
+        #expect(
+            GoDiveTripActivityShareSync.affectedTripIDs(
+                from: [dive],
+                ownerProfileID: profile.id,
+                trips: [shared, personal],
+                calendar: calendar
+            ) == [shared.id]
+        )
+        #expect(
+            GoDiveTripActivityShareSync.affectedTripIDs(
+                from: [inWindow],
+                ownerProfileID: profile.id,
+                trips: [shared, personal],
+                calendar: calendar
+            ) == [shared.id]
+        )
+        #expect(
+            GoDiveTripActivityShareSync.affectedTripIDs(
+                from: [outside],
+                ownerProfileID: profile.id,
+                trips: [shared, personal],
+                calendar: calendar
+            ).isEmpty
         )
     }
 

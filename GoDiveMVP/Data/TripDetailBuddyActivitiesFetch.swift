@@ -84,13 +84,15 @@ enum TripDetailBuddyActivitiesFetch: Sendable {
         let plannedUIDs = planned.compactMap {
             DiveBuddyFriendLinkPresentation.linkedFirebaseUID(for: $0)
         }
-        let currentUID = GoDiveFirestoreUserProfileMapping.loadCachedFirebaseUID()
+        let publishedMemberUIDs = await publishedMemberUIDs(for: trip)
+        let currentUID = GoDiveFirebaseAuthSession.currentFirebaseUID()
         let memberUIDs = TripActivitySharePresentation.memberUIDs(
             from: .init(
                 plannedBuddyUIDs: plannedUIDs,
                 sharedFromFirebaseUID: trip.sharedFromFirebaseUID,
                 sharedWithFriendUIDs: trip.sharedWithFriendUIDs,
                 acceptedFriendUIDs: trip.tripShareAcceptedFriendUIDs,
+                publishedMemberUIDs: publishedMemberUIDs,
                 currentUID: currentUID
             )
         )
@@ -109,7 +111,10 @@ enum TripDetailBuddyActivitiesFetch: Sendable {
 
         let friends = ((try? await GoDiveFriendGraphService.listFriendEdges()) ?? [])
             .filter { edge in visible.contains(where: { $0.friendUID == edge.friendUID }) }
-        var friendByUID = Dictionary(uniqueKeysWithValues: friends.map { ($0.friendUID, $0) })
+        var friendByUID: [String: GoDiveFriendGraphService.FriendEdge] = [:]
+        for edge in friends where friendByUID[edge.friendUID] == nil {
+            friendByUID[edge.friendUID] = edge
+        }
         for buddy in planned {
             guard let uid = DiveBuddyFriendLinkPresentation.linkedFirebaseUID(for: buddy) else {
                 continue
@@ -140,10 +145,25 @@ enum TripDetailBuddyActivitiesFetch: Sendable {
             friends: orderedFriends,
             divesByFriendUID: divesByFriendUID
         )
-        return TripDetailBuddyActivitiesPresentation.rowsInTripWindow(
-            baseRows,
-            start: trip.startDate,
-            end: trip.endDate
+        return TripDetailBuddyActivitiesPresentation.rowsForSharedTripPages(baseRows)
+    }
+
+    /// Co-members recorded on the canonical shared trip. Invitee copies do not store the full roster locally.
+    @MainActor
+    private static func publishedMemberUIDs(for trip: DiveTrip) async -> [String] {
+        let sharer = trip.sharedFromFirebaseUID?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let ownerUID = sharer.isEmpty
+            ? (GoDiveFirebaseAuthSession.currentFirebaseUID() ?? "")
+            : sharer
+        guard !ownerUID.isEmpty else { return [] }
+        let tripID = TripActivitySharePresentation.canonicalTripID(
+            localTripID: trip.id,
+            sharedTripSourceID: trip.sharedTripSourceID
+        )
+        return await GoDiveTripShareSync.fetchActivityMemberUIDs(
+            sharerUID: ownerUID,
+            tripID: tripID
         )
     }
 }

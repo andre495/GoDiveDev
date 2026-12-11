@@ -43,10 +43,17 @@ enum GoDiveTripShareSync: Sendable {
         let sharedRef = db.collection("users").document(sharerUID)
             .collection(GoDiveTripShareMapping.sharedTripsSubcollection)
             .document(sharedSnapshot.tripID)
-        try await sharedRef.setData(
-            GoDiveTripShareMapping.firestoreData(for: sharedSnapshot),
-            merge: true
-        )
+        var sharedWith = trip.sharedWithFriendUIDs
+        if !sharedWith.contains(recipientUID) {
+            sharedWith.append(recipientUID)
+        }
+        var payload = GoDiveTripShareMapping.firestoreData(for: sharedSnapshot)
+        payload[GoDiveTripShareMapping.activityMemberUIDsField] =
+            GoDiveTripShareMapping.activityMemberUIDs(
+                ownerUID: sharerUID,
+                sharedWithFriendUIDs: sharedWith
+            )
+        try await sharedRef.setData(payload, merge: true)
 
         let inviteID = GoDiveTripShareMapping.inviteDocumentID(
             sharerUID: sharerUID,
@@ -99,11 +106,14 @@ enum GoDiveTripShareSync: Sendable {
         let ref = Firestore.firestore().collection("users").document(sharerUID)
             .collection(GoDiveTripShareMapping.sharedTripsSubcollection)
             .document(snapshot.tripID)
-        do {
-            try await ref.setData(
-                GoDiveTripShareMapping.firestoreData(for: snapshot),
-                merge: true
+        var payload = GoDiveTripShareMapping.firestoreData(for: snapshot)
+        payload[GoDiveTripShareMapping.activityMemberUIDsField] =
+            GoDiveTripShareMapping.activityMemberUIDs(
+                ownerUID: sharerUID,
+                sharedWithFriendUIDs: trip.sharedWithFriendUIDs
             )
+        do {
+            try await ref.setData(payload, merge: true)
         } catch {
             log.error("Trip share republish failed: \(error.localizedDescription, privacy: .public)")
         }
@@ -213,6 +223,60 @@ enum GoDiveTripShareSync: Sendable {
         }
         if didChange {
             try? modelContext.save()
+            for trip in trips {
+                await publishActivityMemberUIDs(ownerUID: sharerUID, trip: trip)
+            }
+        }
+    }
+
+    /// Writes the owner + invited friend UIDs so every copy of the trip can load each member’s activities.
+    @MainActor
+    static func publishActivityMemberUIDs(ownerUID: String, trip: DiveTrip) async {
+        guard !DiveTripShareLineagePresentation.isSharedInviteeCopy(trip) else { return }
+        let members = GoDiveTripShareMapping.activityMemberUIDs(
+            ownerUID: ownerUID,
+            sharedWithFriendUIDs: trip.sharedWithFriendUIDs
+        )
+        guard !members.isEmpty else { return }
+        GoDiveFirebaseBootstrap.configureIfNeeded()
+        guard GoDiveFirebaseBootstrap.isConfigured else { return }
+        let ref = Firestore.firestore()
+            .collection("users")
+            .document(ownerUID)
+            .collection(GoDiveTripShareMapping.sharedTripsSubcollection)
+            .document(trip.id.uuidString)
+        do {
+            try await ref.setData(
+                [GoDiveTripShareMapping.activityMemberUIDsField: members],
+                merge: true
+            )
+        } catch {
+            log.error("Trip activity member list publish failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Member UIDs stored on the canonical shared trip. Empty when the doc has no list yet.
+    nonisolated static func fetchActivityMemberUIDs(
+        sharerUID: String,
+        tripID: String
+    ) async -> [String] {
+        let sharer = sharerUID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trip = tripID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !sharer.isEmpty, !trip.isEmpty else { return [] }
+        GoDiveFirebaseBootstrap.configureIfNeeded()
+        guard GoDiveFirebaseBootstrap.isConfigured else { return [] }
+        guard await GoDiveTripActivityShareSync.waitUntilSignedIn() else { return [] }
+        do {
+            let snap = try await Firestore.firestore()
+                .collection("users")
+                .document(sharer)
+                .collection(GoDiveTripShareMapping.sharedTripsSubcollection)
+                .document(trip)
+                .getDocument()
+            guard let data = snap.data() else { return [] }
+            return GoDiveTripShareMapping.activityMemberUIDs(from: data)
+        } catch {
+            return []
         }
     }
 

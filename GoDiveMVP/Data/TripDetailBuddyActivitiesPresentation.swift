@@ -30,6 +30,17 @@ enum TripDetailBuddyActivitiesPresentation: Sendable {
         return uids
     }
 
+    /// Activities already published on this shared trip.
+    ///
+    /// A second calendar-window pass drops dives a buddy linked to the trip when devices disagree on the day, and drops rows whose start time did not parse. Those rows are how All activities, marine life, and media are filled.
+    nonisolated static func rowsForSharedTripPages(
+        _ rows: [LogbookBuddyFeedPresentation.Row]
+    ) -> [LogbookBuddyFeedPresentation.Row] {
+        rows.filter { row in
+            !row.dive.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+
     /// Keeps rows whose activity start falls on an inclusive trip calendar-day range.
     nonisolated static func rowsInTripWindow(
         _ rows: [LogbookBuddyFeedPresentation.Row],

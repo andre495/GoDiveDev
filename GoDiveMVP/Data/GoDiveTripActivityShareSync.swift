@@ -46,6 +46,10 @@ enum GoDiveTripActivityShareSync: Sendable {
             localTripID: trip.id,
             sharedTripSourceID: trip.sharedTripSourceID
         )
+        if !DiveTripShareLineagePresentation.isSharedInviteeCopy(trip),
+           !trip.sharedWithFriendUIDs.isEmpty {
+            await GoDiveTripShareSync.publishActivityMemberUIDs(ownerUID: uid, trip: trip)
+        }
         let parent = activitiesParent(ownerUID: uid, canonicalTripID: canonicalID)
         let publish = TripActivitySharePresentation.shouldPublish(
             isSharedTrip: shared,
@@ -115,7 +119,7 @@ enum GoDiveTripActivityShareSync: Sendable {
     ) async -> [MemberActivities] {
         GoDiveFirebaseBootstrap.configureIfNeeded()
         guard GoDiveFirebaseBootstrap.isConfigured else { return [] }
-        guard Auth.auth().currentUser != nil else { return [] }
+        guard await waitUntilSignedIn() else { return [] }
         let tripID = canonicalTripID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !tripID.isEmpty else { return [] }
 
@@ -218,5 +222,169 @@ enum GoDiveTripActivityShareSync: Sendable {
             )
         )
         return snorkels.filter { allowed.contains($0.id) }
+    }
+
+    /// Shared trips whose published activities changed with this save (linked dives, in-window snorkels, their media and sightings).
+    @MainActor
+    static func affectedTripIDs(
+        from models: [any PersistentModel],
+        ownerProfileID: UUID,
+        trips: [DiveTrip],
+        calendar: Calendar = .current
+    ) -> [UUID] {
+        let shared = trips.filter { trip in
+            trip.ownerProfileID == ownerProfileID && shouldSync(trip)
+        }
+        var ids = Set<UUID>()
+
+        func consider(_ trip: DiveTrip?) {
+            guard let trip, trip.ownerProfileID == ownerProfileID, shouldSync(trip) else { return }
+            ids.insert(trip.id)
+        }
+
+        func considerSnorkel(_ snorkel: SnorkelActivity) {
+            guard snorkel.ownerProfileID == ownerProfileID else { return }
+            for trip in shared where DiveTripDateRange.contains(
+                snorkel.startTime,
+                start: trip.startDate,
+                end: trip.endDate,
+                calendar: calendar
+            ) {
+                ids.insert(trip.id)
+            }
+        }
+
+        for model in models {
+            switch model {
+            case let trip as DiveTrip:
+                consider(trip)
+            case let link as DiveTripActivityLink:
+                consider(link.trip)
+            case let dive as DiveActivity:
+                guard dive.ownerProfileID == ownerProfileID else { continue }
+                for link in dive.tripActivityLinks {
+                    consider(link.trip)
+                }
+            case let snorkel as SnorkelActivity:
+                considerSnorkel(snorkel)
+            case let sighting as SightingInstance:
+                if let dive = sighting.diveActivity {
+                    for link in dive.tripActivityLinks {
+                        consider(link.trip)
+                    }
+                }
+                if let snorkel = sighting.snorkelActivity {
+                    considerSnorkel(snorkel)
+                }
+            case let photo as DiveMediaPhoto:
+                if let dive = photo.dive {
+                    for link in dive.tripActivityLinks {
+                        consider(link.trip)
+                    }
+                }
+            case let photo as SnorkelMediaPhoto:
+                if let snorkel = photo.snorkelActivity {
+                    considerSnorkel(snorkel)
+                }
+            default:
+                break
+            }
+        }
+
+        return ids.sorted { $0.uuidString < $1.uuidString }
+    }
+
+    /// Publishes trip activity shares after a local log save, so buddies see linked dives without opening the trip first.
+    @MainActor
+    static func scheduleSyncForLocalChanges(
+        models: [any PersistentModel],
+        ownerProfileID: UUID,
+        modelContext: ModelContext
+    ) {
+        guard models.contains(where: isTripActivityShareRelevant) else { return }
+        let trips = (try? modelContext.fetch(FetchDescriptor<DiveTrip>())) ?? []
+        let ids = affectedTripIDs(
+            from: models,
+            ownerProfileID: ownerProfileID,
+            trips: trips
+        )
+        guard !ids.isEmpty else { return }
+        pendingTripIDs.formUnion(ids)
+        scheduledModelContext = modelContext
+        startScheduledFlushIfNeeded()
+    }
+
+    @MainActor
+    static func cancelScheduledSync() {
+        flushTask?.cancel()
+        flushTask = nil
+        pendingTripIDs = []
+        scheduledModelContext = nil
+    }
+
+    @MainActor
+    private static var pendingTripIDs: Set<UUID> = []
+    @MainActor
+    private static var flushTask: Task<Void, Never>?
+    @MainActor
+    private static weak var scheduledModelContext: ModelContext?
+
+    @MainActor
+    private static func startScheduledFlushIfNeeded() {
+        guard flushTask == nil else { return }
+        guard !pendingTripIDs.isEmpty, scheduledModelContext != nil else { return }
+        flushTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            let ids = pendingTripIDs
+            let context = scheduledModelContext
+            pendingTripIDs = []
+            if !Task.isCancelled, let context {
+                let trips = (try? context.fetch(FetchDescriptor<DiveTrip>())) ?? []
+                for trip in trips where ids.contains(trip.id) {
+                    if Task.isCancelled { break }
+                    await syncOwnedContribution(for: trip, modelContext: context)
+                }
+            }
+            flushTask = nil
+            startScheduledFlushIfNeeded()
+        }
+    }
+
+    @MainActor
+    private static func shouldSync(_ trip: DiveTrip) -> Bool {
+        let shared = TripActivitySharePresentation.isSharedTrip(
+            isAcceptedInvitee: DiveTripShareLineagePresentation.isAcceptedInvite(trip),
+            sharedWithFriendCount: trip.sharedWithFriendUIDs.count,
+            goDiveBuddyCount: TripActivitySharePresentation.goDiveBuddyCount(
+                linkedUIDs: DiveTripPlannedBuddyLinking.plannedBuddies(for: trip).map {
+                    DiveBuddyFriendLinkPresentation.linkedFirebaseUID(for: $0)
+                }
+            )
+        )
+        return TripActivitySharePresentation.shouldSyncRemote(
+            isSharedTrip: shared,
+            didPublishTripActivities: trip.didPublishTripActivities
+        )
+    }
+
+    private static func isTripActivityShareRelevant(_ model: any PersistentModel) -> Bool {
+        model is DiveTrip
+            || model is DiveTripActivityLink
+            || model is DiveActivity
+            || model is SnorkelActivity
+            || model is SightingInstance
+            || model is DiveMediaPhoto
+            || model is SnorkelMediaPhoto
+    }
+
+    static func waitUntilSignedIn() async -> Bool {
+        if Auth.auth().currentUser != nil { return true }
+        guard GoDiveFirebaseBootstrap.isConfigured else { return false }
+        for _ in 0..<8 {
+            if Task.isCancelled { return false }
+            try? await Task.sleep(for: .milliseconds(250))
+            if Auth.auth().currentUser != nil { return true }
+        }
+        return Auth.auth().currentUser != nil
     }
 }

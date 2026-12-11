@@ -6,6 +6,8 @@ enum GoDiveTripShareMapping: Sendable {
     nonisolated static let sharedTripsSubcollection = "sharedTrips"
     nonisolated static let tripShareInvitesSubcollection = "tripShareInvites"
     nonisolated static let schemaVersion = 1
+    /// Owner + invited friend UIDs on the shared-trip doc. Invitee copies read this to load every member’s activities.
+    nonisolated static let activityMemberUIDsField = "activityMemberUIDs"
 
     enum InviteStatus: String, Sendable, Equatable {
         case pending
@@ -150,6 +152,42 @@ enum GoDiveTripShareMapping: Sendable {
             createdAt: trip.createdAt,
             schemaVersion: schemaVersion
         )
+    }
+
+    /// Owner UID plus each friend the trip was shared with, in first-seen order.
+    nonisolated static func activityMemberUIDs(
+        ownerUID: String,
+        sharedWithFriendUIDs: [String]
+    ) -> [String] {
+        var uids: [String] = []
+        var seen = Set<String>()
+        func append(_ raw: String) {
+            let uid = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !uid.isEmpty, seen.insert(uid).inserted else { return }
+            uids.append(uid)
+        }
+        append(ownerUID)
+        for uid in sharedWithFriendUIDs { append(uid) }
+        return uids
+    }
+
+    nonisolated static func activityMemberUIDs(from data: [String: Any]) -> [String] {
+        let rawItems: [String]
+        if let strings = data[activityMemberUIDsField] as? [String] {
+            rawItems = strings
+        } else if let values = data[activityMemberUIDsField] as? [Any] {
+            rawItems = values.compactMap { $0 as? String }
+        } else {
+            return []
+        }
+        var uids: [String] = []
+        var seen = Set<String>()
+        for item in rawItems {
+            let uid = item.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !uid.isEmpty, seen.insert(uid).inserted else { continue }
+            uids.append(uid)
+        }
+        return uids
     }
 
     /// Fingerprint of owner-synced fields (skip no-op recipient applies).
