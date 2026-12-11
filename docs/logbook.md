@@ -89,7 +89,7 @@ On a dive import, you can choose whether to **create dive sites** from import da
 
 === "Add it yourself"
 
-    **Manual entry** opens **New Snorkel**. The date uses the same calendar as a trip, plus a time. The site is a name field: leave it blank for no site, or pick a catalog dive site (the same sites as scuba). A chosen site shows on a map preview.
+    **Manual entry** opens **New Snorkel**. The date uses the same calendar as a trip, plus a time. The site is a name field: leave it blank for no site, or pick a catalog dive site (the same sites as scuba). If that name matches nothing, **Can't find a site? Create a new one.** opens country, region, body of water, water type, and a map. A chosen catalog site shows on a map preview.
 
 ## Delete an activity
 

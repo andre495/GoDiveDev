@@ -82,6 +82,30 @@ nonisolated enum ManualSnorkelSiteMatching: Sendable {
     nonisolated static func showsMapPreview(for site: ManualSnorkelCatalogSite?) -> Bool {
         site?.coordinate != nil
     }
+
+    /// Shown when a typed name matches no catalog row and no catalog site is already chosen.
+    nonisolated static let createSitePrompt = "Can't find a site? Create a new one."
+
+    nonisolated static func showsCreateSitePrompt(
+        query: String,
+        suggestionCount: Int,
+        selectedSiteMatchesQuery: Bool
+    ) -> Bool {
+        guard CatalogSubstringSearch.isFiltering(query: query) else { return false }
+        guard !selectedSiteMatchesQuery else { return false }
+        return suggestionCount == 0
+    }
+
+    /// Typed name plus the revealed place fields. Blank or unsanitized text stays **`.none`**.
+    nonisolated static func newSiteSelection(
+        query: String,
+        draft: DiveSiteFormDraft
+    ) -> ManualDiveEntrySiteSelection {
+        guard let siteName = DiveSiteFormValidation.sanitizedSiteName(query) else { return .none }
+        var draft = draft
+        draft.siteName = siteName
+        return .newSite(draft)
+    }
 }
 
 /// Keeps the clock time when the trip calendar replaces the calendar day.

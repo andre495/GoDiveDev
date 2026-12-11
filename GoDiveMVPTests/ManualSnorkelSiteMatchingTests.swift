@@ -112,6 +112,63 @@ struct ManualSnorkelSiteMatchingTests {
         )
     }
 
+    @Test func createSitePrompt_showsOnlyWhenTypedNameHasNoMatch() {
+        #expect(ManualSnorkelSiteMatching.createSitePrompt == "Can't find a site? Create a new one.")
+        #expect(
+            !ManualSnorkelSiteMatching.showsCreateSitePrompt(
+                query: "",
+                suggestionCount: 0,
+                selectedSiteMatchesQuery: false
+            )
+        )
+        #expect(
+            !ManualSnorkelSiteMatching.showsCreateSitePrompt(
+                query: "   ",
+                suggestionCount: 0,
+                selectedSiteMatchesQuery: false
+            )
+        )
+        #expect(
+            !ManualSnorkelSiteMatching.showsCreateSitePrompt(
+                query: "blue",
+                suggestionCount: 1,
+                selectedSiteMatchesQuery: false
+            )
+        )
+        #expect(
+            !ManualSnorkelSiteMatching.showsCreateSitePrompt(
+                query: "Blue Hole",
+                suggestionCount: 0,
+                selectedSiteMatchesQuery: true
+            )
+        )
+        #expect(
+            ManualSnorkelSiteMatching.showsCreateSitePrompt(
+                query: "Atlantis",
+                suggestionCount: 0,
+                selectedSiteMatchesQuery: false
+            )
+        )
+    }
+
+    @Test func newSiteSelection_usesTypedNameAndPlaceDraft() {
+        let draft = DiveSiteFormDraft(
+            siteName: "",
+            country: "Belize",
+            region: "Ambergris",
+            bodyOfWater: "Caribbean Sea",
+            latitudeText: "17.3",
+            longitudeText: "-87.5"
+        )
+        #expect(ManualSnorkelSiteMatching.newSiteSelection(query: "   ", draft: draft) == .none)
+        var expected = draft
+        expected.siteName = "Atlantis"
+        #expect(
+            ManualSnorkelSiteMatching.newSiteSelection(query: "  Atlantis  ", draft: draft)
+                == .newSite(expected)
+        )
+    }
+
     @Test func calendarDay_keepsExistingClockTime() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
