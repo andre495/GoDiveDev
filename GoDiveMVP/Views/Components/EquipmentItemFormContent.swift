@@ -10,6 +10,8 @@ struct EquipmentItemFormContent: View {
     @Binding var photoPickerItem: PhotosPickerItem?
     var clearsListRowBackgrounds = false
 
+    @State private var isPresentingImageLookup = false
+
     var body: some View {
         Group {
             photoSection
@@ -19,6 +21,16 @@ struct EquipmentItemFormContent: View {
             serviceSection
             notesSection
             retiredSection
+        }
+        .sheet(isPresented: $isPresentingImageLookup) {
+            EquipmentImageLookupSheet(
+                manufacturer: form.manufacturer,
+                model: form.model,
+                gearType: form.gearType,
+                onPick: { data in
+                    form.equipmentPhoto = data
+                }
+            )
         }
     }
 
@@ -45,6 +57,26 @@ struct EquipmentItemFormContent: View {
                 }
             }
             .modifier(EquipmentItemFormListRowBackground(clears: clearsListRowBackgrounds))
+
+            Button {
+                isPresentingImageLookup = true
+            } label: {
+                Label("Lookup image", systemImage: "magnifyingglass")
+            }
+            .disabled(!form.canLookupEquipmentImage)
+            .foregroundStyle(
+                form.canLookupEquipmentImage ? AppTheme.Colors.accent : AppTheme.Colors.secondaryText
+            )
+            .accessibilityIdentifier(EquipmentImageLookup.lookupButtonAccessibilityIdentifier)
+            .modifier(EquipmentItemFormListRowBackground(clears: clearsListRowBackgrounds))
+
+            if !form.canLookupEquipmentImage {
+                Text("Enter a manufacturer, model, and gear type to look up an image.")
+                    .font(.footnote)
+                    .foregroundStyle(AppTheme.Colors.secondaryText)
+                    .accessibilityIdentifier(EquipmentImageLookup.lookupHintAccessibilityIdentifier)
+                    .modifier(EquipmentItemFormListRowBackground(clears: clearsListRowBackgrounds))
+            }
 
             if form.equipmentPhoto != nil {
                 Button("Remove photo", role: .destructive) {

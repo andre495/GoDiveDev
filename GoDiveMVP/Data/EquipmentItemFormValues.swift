@@ -33,6 +33,16 @@ struct EquipmentItemFormValues: Equatable, Sendable {
             && !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// Web image lookup stays off until manufacturer and model have text.
+    /// Gear type is always selected on the form and is included in the search.
+    var canLookupEquipmentImage: Bool {
+        EquipmentImageLookup.canSearch(
+            manufacturer: manufacturer,
+            model: model,
+            gearType: gearType
+        )
+    }
+
     var resolvedRecurrenceDays: Int? {
         EquipmentServiceSchedule.recurrenceDays(interval: recurrenceIntervalCount, unit: recurrenceUnit)
     }

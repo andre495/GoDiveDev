@@ -145,7 +145,7 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 | **Profile** | Blue-sheet hero, stats + tagged photos pager, side menu (trips, certs, locker, buddies, settings) |
 | **Settings** | Units, tank default, renumber, auto-upload, sharing, notifications, crash reports, sign out / delete |
 | **Trips** | Planner list cards match other list-card widths and show the name and dates, countries, up to three buddy avatars, your dive count, and a square photo or looping video that advances like the home carousel when the trip has media. Detail has a map hero, stats, Trip Activities, marine life, media, then buddies. Trip Activities, Marine Life, and Media titles show a blue total that follows Me or All. A trip is shared once a GoDive buddy is on it. Me / All opens on Me; All adds only activities those buddies shared to the trip, shows each person's avatar in the top left, and otherwise shows a buddy placeholder. Per-trip activity sharing stays on until you opt out. |
-| **Equipment / Certs** | Locker + service reminders; cert OCR from card photos |
+| **Equipment / Certs** | Locker + service reminders; new or edited gear can look up a web photo from its manufacturer, model, and type. Cert OCR from card photos |
 
 Fullscreen photo and video viewers (your log and a friend’s shared media) pinch-zoom while your fingers are down, including during playback, then snap back on release.
 
