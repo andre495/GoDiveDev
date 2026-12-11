@@ -8,6 +8,7 @@ struct HomeBuddyLeaderboardEntry: Sendable, Equatable, Identifiable {
     let diveCount: Int
     let rank: Int
     var showsGoDiveUserPin: Bool = false
+    var photoURL: String? = nil
 }
 
 /// Aggregates buddy tags across owned dives for the Home **Top buddies** tile.
@@ -21,6 +22,7 @@ enum HomeBuddyLeaderboardPresentation {
         let profilePhoto: Data?
         let diveActivityID: UUID
         var showsGoDiveUserPin: Bool = false
+        var photoURL: String? = nil
     }
 
     /// Home always reserves the **Top buddies** band so empty and populated roots share the same seam.
@@ -52,6 +54,7 @@ enum HomeBuddyLeaderboardPresentation {
         struct Accumulator {
             var displayName: String
             var profilePhoto: Data?
+            var photoURL: String?
             var showsGoDiveUserPin: Bool
             var diveIDs: Set<UUID> = []
         }
@@ -62,10 +65,14 @@ enum HomeBuddyLeaderboardPresentation {
             var bucket = byBuddyID[tag.buddyID] ?? Accumulator(
                 displayName: tag.displayName,
                 profilePhoto: tag.profilePhoto,
+                photoURL: tag.photoURL,
                 showsGoDiveUserPin: tag.showsGoDiveUserPin
             )
             bucket.displayName = tag.displayName
-            if tag.profilePhoto != nil {
+            if let photoURL = tag.photoURL, !photoURL.isEmpty {
+                bucket.photoURL = photoURL
+                bucket.profilePhoto = nil
+            } else if bucket.photoURL == nil, tag.profilePhoto != nil {
                 bucket.profilePhoto = tag.profilePhoto
             }
             if tag.showsGoDiveUserPin {
@@ -90,7 +97,8 @@ enum HomeBuddyLeaderboardPresentation {
                 profilePhoto: row.bucket.profilePhoto,
                 diveCount: row.count,
                 rank: index + 1,
-                showsGoDiveUserPin: row.bucket.showsGoDiveUserPin
+                showsGoDiveUserPin: row.bucket.showsGoDiveUserPin,
+                photoURL: row.bucket.photoURL
             )
         }
     }
@@ -135,12 +143,14 @@ enum HomeBuddyLeaderboardSeeding {
         diveActivityID: UUID
     ) -> HomeBuddyLeaderboardPresentation.TagInput? {
         guard let buddyID = tag.buddyID ?? tag.buddy?.id else { return nil }
+        let sources = tag.buddy.map { DiveBuddyAvatarChipPresentation.sources(for: $0) }
         return HomeBuddyLeaderboardPresentation.TagInput(
             buddyID: buddyID,
             displayName: tag.displayName,
-            profilePhoto: tag.buddy?.profilePhoto,
+            profilePhoto: sources?.localProfilePhoto,
             diveActivityID: diveActivityID,
-            showsGoDiveUserPin: tag.buddy.map(DiveBuddyFriendLinkPresentation.isLinkedFriend) ?? false
+            showsGoDiveUserPin: tag.buddy.map(DiveBuddyFriendLinkPresentation.isLinkedFriend) ?? false,
+            photoURL: sources?.photoURL
         )
     }
 

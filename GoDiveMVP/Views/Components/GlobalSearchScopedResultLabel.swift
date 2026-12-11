@@ -35,9 +35,10 @@ struct GlobalSearchResultRowView: View, Equatable {
             GlobalSearchResultMediaArtwork(photoID: photoID)
         case .species(let snapshot):
             GlobalSearchResultSpeciesArtwork(snapshot: snapshot)
-        case .avatar(let profilePhoto, let initials, let showsGoDiveUserPin):
+        case .avatar(let profilePhoto, let photoURL, let initials, let showsGoDiveUserPin):
             GlobalSearchResultAvatarArtwork(
                 profilePhoto: profilePhoto,
+                photoURL: photoURL,
                 initials: initials,
                 showsGoDiveUserPin: showsGoDiveUserPin
             )

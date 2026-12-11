@@ -1,9 +1,6 @@
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#endif
 
-/// Small buddy avatar (remote Storage URL, local Profile JPEG, or initials).
+/// Small person avatar (GoDive Storage URL, local JPEG, or initials) with an optional GoDive pin.
 /// Remote loads use **`GoDiveRemoteAvatarImageCache`**; local uses **`ProfileAvatarImageCache`**.
 struct FriendSharedMapOwnerAvatarView: View {
     let displayName: String
@@ -11,86 +8,39 @@ struct FriendSharedMapOwnerAvatarView: View {
     let diameter: CGFloat
     /// Friend-shared owners are always GoDive users.
     var showsGoDiveUserPin: Bool = true
-    /// Local Profile / roster JPEG — preferred for the current user when remote is unavailable.
+    /// Local JPEG when it wins over a GoDive profile image (signed-in diver, upload, or contact).
     var localProfilePhoto: Data? = nil
 
-    #if canImport(UIKit)
-    @State private var remoteImage: UIImage?
-    @State private var localImage: UIImage?
-    #endif
-
-    private var loadToken: String {
-        let remote = photoURL ?? ""
-        let localKey = ProfileAvatarImageCachePresentation.cacheKey(for: localProfilePhoto ?? Data())
-        return "\(remote)|\(localKey)|\(diameter)"
-    }
-
     var body: some View {
-        Group {
-            #if canImport(UIKit)
-            // Prefer local Profile JPEG when present (matches Settings / Profile for "me").
-            if let localImage {
-                Image(uiImage: localImage)
-                    .resizable()
-                    .scaledToFill()
-            } else if let remoteImage {
-                Image(uiImage: remoteImage)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                initialsPlaceholder
-            }
-            #else
-            initialsPlaceholder
-            #endif
-        }
-        .frame(width: diameter, height: diameter)
-        .clipShape(Circle())
-        .overlay {
-            ProfileAvatarChrome.accentRingOverlay(diameter: diameter)
-        }
-        .goDiveUserAvatarPin(shows: showsGoDiveUserPin, avatarDiameter: diameter)
-        .accessibilityHidden(true)
-        #if canImport(UIKit)
-        .task(id: loadToken) {
-            await loadAvatarImages()
-        }
-        #endif
-    }
-
-    private var initialsPlaceholder: some View {
         ProfileAvatarView(
-            profilePhoto: nil,
+            profilePhoto: localProfilePhoto,
+            photoURL: photoURL,
             diameter: diameter,
             iconFont: .caption.weight(.semibold),
             placeholderInitials: DiveBuddyPresentation.initials(from: displayName)
         )
+        .goDiveUserAvatarPin(shows: showsGoDiveUserPin, avatarDiameter: diameter)
+        .accessibilityHidden(true)
     }
+}
 
-    #if canImport(UIKit)
-    @MainActor
-    private func loadAvatarImages() async {
-        if let localProfilePhoto, !localProfilePhoto.isEmpty {
-            localImage = await ProfileAvatarImageCache.shared.image(for: localProfilePhoto)
-        } else {
-            localImage = nil
-        }
+/// Buddy avatar using **`DiveBuddyAvatarChipPresentation`** (GoDive image, then upload, then contact).
+struct ResolvedBuddyAvatarView: View {
+    let buddy: DiveBuddy
+    var diameter: CGFloat
+    var iconFont: Font = .title3
+    var placeholderBackground: ProfileAvatarView.PlaceholderBackground = .surfaceElevated
+    var lookup: BuddyFeedAvatarLookup = .empty
 
-        guard photoURL != nil else {
-            remoteImage = nil
-            return
-        }
-        if let cached = GoDiveRemoteAvatarImageCache.shared.cachedImage(for: photoURL) {
-            remoteImage = cached
-            return
-        }
-        let allowsNetwork = AppNetworkConnectivityPresentation.allowsCloudMediaFetch(
-            isConnected: AppNetworkConnectivitySnapshot.shared.allowsCloudMediaFetch
-        )
-        remoteImage = await GoDiveRemoteAvatarImageCache.shared.image(
-            for: photoURL,
-            allowsNetworkFetch: allowsNetwork
+    var body: some View {
+        let sources = DiveBuddyAvatarChipPresentation.sources(for: buddy, lookup: lookup)
+        ProfileAvatarView(
+            profilePhoto: sources.localProfilePhoto,
+            photoURL: sources.photoURL,
+            diameter: diameter,
+            iconFont: iconFont,
+            placeholderInitials: DiveBuddyPresentation.initials(from: buddy.displayName),
+            placeholderBackground: placeholderBackground
         )
     }
-    #endif
 }

@@ -146,12 +146,14 @@ enum HomeDiveScalarSeeding {
                 if !legacy.isEmpty { return legacy }
                 return "Buddy"
             }()
+            let sources = buddy.map { DiveBuddyAvatarChipPresentation.sources(for: $0) }
             return HomeBuddyLeaderboardPresentation.TagInput(
                 buddyID: buddyID,
                 displayName: name,
-                profilePhoto: buddy?.profilePhoto,
+                profilePhoto: sources?.localProfilePhoto,
                 diveActivityID: diveID,
-                showsGoDiveUserPin: buddy.map(DiveBuddyFriendLinkPresentation.isLinkedFriend) ?? false
+                showsGoDiveUserPin: buddy.map(DiveBuddyFriendLinkPresentation.isLinkedFriend) ?? false,
+                photoURL: sources?.photoURL
             )
         }
         if !fromDenormalized.isEmpty {
@@ -292,12 +294,14 @@ enum HomeDiveScalarSeeding {
         var seeds: [HomeMediaHighlightBuddyTagInput] = rows.compactMap { tag in
             guard let diveID = tag.diveActivityID, ownerDiveIDs.contains(diveID),
                   let buddyID = tag.buddyID ?? tag.buddy?.id else { return nil }
+            let sources = tag.buddy.map { DiveBuddyAvatarChipPresentation.sources(for: $0) }
             return HomeMediaHighlightBuddyTagInput(
                 mediaPhotoID: tag.mediaPhotoID,
                 diveActivityID: diveID,
                 buddyID: buddyID,
                 displayName: tag.buddy?.displayName ?? "Buddy",
-                profilePhoto: tag.buddy?.profilePhoto,
+                profilePhoto: sources?.localProfilePhoto,
+                photoURL: sources?.photoURL,
                 showsGoDiveUserPin: tag.buddy.map(DiveBuddyFriendLinkPresentation.isLinkedFriend) ?? false
             )
         }
@@ -306,13 +310,15 @@ enum HomeDiveScalarSeeding {
         for activity in activities where ownerDiveIDs.contains(activity.id) {
             for tag in activity.mediaBuddyTags {
                 guard let buddyID = tag.buddyID ?? tag.buddy?.id else { continue }
+                let sources = tag.buddy.map { DiveBuddyAvatarChipPresentation.sources(for: $0) }
                 seeds.append(
                     HomeMediaHighlightBuddyTagInput(
                         mediaPhotoID: tag.mediaPhotoID,
                         diveActivityID: tag.diveActivityID ?? activity.id,
                         buddyID: buddyID,
                         displayName: tag.buddy?.displayName ?? "Buddy",
-                        profilePhoto: tag.buddy?.profilePhoto,
+                        profilePhoto: sources?.localProfilePhoto,
+                        photoURL: sources?.photoURL,
                         showsGoDiveUserPin: tag.buddy.map(DiveBuddyFriendLinkPresentation.isLinkedFriend) ?? false
                     )
                 )

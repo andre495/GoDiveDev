@@ -25,7 +25,7 @@ struct GlobalSearchResultRowContent: Identifiable, Equatable {
         case symbol(String)
         case media(UUID)
         case species(MarineLifeCatalogSnapshot)
-        case avatar(profilePhoto: Data?, initials: String, showsGoDiveUserPin: Bool)
+        case avatar(profilePhoto: Data?, photoURL: String?, initials: String, showsGoDiveUserPin: Bool)
         case photo(data: Data?, placeholder: String)
     }
 
@@ -182,13 +182,15 @@ enum GlobalSearchResultRowContentBuilder {
             }
         case .buddy(let id):
             if let buddy = buddiesByID[id] {
+                let sources = DiveBuddyAvatarChipPresentation.sources(for: buddy)
                 return .standard(
                     title: buddy.displayName,
                     subtitle: DiveBuddyRosterPresentation.listSubtitle(
                         sharedDiveCount: sharedDiveCount(for: buddy, ownerProfileID: ownerProfileID)
                     ),
                     artwork: .avatar(
-                        profilePhoto: buddy.profilePhoto,
+                        profilePhoto: sources.localProfilePhoto,
+                        photoURL: sources.photoURL,
                         initials: DiveBuddyPresentation.initials(from: buddy.displayName),
                         showsGoDiveUserPin: DiveBuddyFriendLinkPresentation.isLinkedFriend(buddy)
                     )

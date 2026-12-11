@@ -101,6 +101,7 @@ struct TripDetailPlannedBuddiesSection: View {
 
         let identity = TripDetailBuddyAvatarGridCell(
             profilePhoto: member.profilePhoto,
+            photoURL: member.photoURL,
             displayName: member.displayName,
             showsGoDiveUserPin: member.showsGoDiveUserPin,
             showsStatusRow: false

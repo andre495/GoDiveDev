@@ -217,6 +217,7 @@ enum HomeMediaHighlightPresentation {
                     buddyID: buddyID,
                     displayName: tag.displayName,
                     profilePhoto: tag.profilePhoto,
+                    photoURL: tag.photoURL,
                     showsGoDiveUserPin: tag.showsGoDiveUserPin
                 )
             )
@@ -288,6 +289,7 @@ struct HomeMediaHighlightBuddyTagInput: Sendable, Equatable {
     var buddyID: UUID? = nil
     var displayName: String = "Buddy"
     var profilePhoto: Data? = nil
+    var photoURL: String? = nil
     var showsGoDiveUserPin: Bool = false
 }
 

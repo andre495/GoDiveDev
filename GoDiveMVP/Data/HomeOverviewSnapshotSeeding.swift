@@ -237,13 +237,15 @@ enum HomeOverviewSnapshotSeeding {
             }
             for tag in activity.mediaBuddyTags {
                 guard let buddyID = tag.buddyID ?? tag.buddy?.id else { continue }
+                let sources = tag.buddy.map { DiveBuddyAvatarChipPresentation.sources(for: $0) }
                 mediaBuddyTags.append(
                     HomeMediaHighlightBuddyTagInput(
                         mediaPhotoID: tag.mediaPhotoID,
                         diveActivityID: tag.diveActivityID ?? activity.id,
                         buddyID: buddyID,
                         displayName: tag.buddy?.displayName ?? "Buddy",
-                        profilePhoto: tag.buddy?.profilePhoto,
+                        profilePhoto: sources?.localProfilePhoto,
+                        photoURL: sources?.photoURL,
                         showsGoDiveUserPin: tag.buddy.map(DiveBuddyFriendLinkPresentation.isLinkedFriend) ?? false
                     )
                 )

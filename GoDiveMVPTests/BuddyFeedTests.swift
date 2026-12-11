@@ -1057,7 +1057,7 @@ struct BuddyFeedTests {
                 firebaseUID: "uid-alex",
                 lookup: lookup
             )
-            #expect(resolved.localProfilePhoto == Data([0xAA, 0xBB]))
+            #expect(resolved.localProfilePhoto == nil)
             #expect(resolved.photoURL?.contains("roster-alex.jpg") == true)
         }
 

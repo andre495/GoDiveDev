@@ -7,8 +7,10 @@ final class DiveBuddy {
 
     var id: UUID = UUID()
     var displayName: String = ""
-    /// Cached avatar bytes (JPEG/PNG from Contacts or Photos).
+    /// Contact-matched avatar bytes, or a legacy photo saved before uploads were stored separately.
     var profilePhoto: Data?
+    /// Photo the signed-in diver chose for this person. Local only; shown when they are not a GoDive user.
+    var userUploadedProfilePhoto: Data? = nil
     /// **`CNContact.identifier`** when linked from Contacts; used to refresh name/photo.
     var contactsIdentifier: String?
     /// Firebase Auth UID when this roster row is a GoDive friend.

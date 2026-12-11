@@ -106,6 +106,7 @@ struct TripPlannerListRow: View, Equatable {
                         ForEach(data.buddyAvatars) { buddy in
                             ProfileAvatarView(
                                 profilePhoto: buddy.profilePhoto,
+                                photoURL: buddy.photoURL,
                                 diameter: 32,
                                 iconFont: .caption.weight(.semibold),
                                 placeholderInitials: DiveBuddyPresentation.initials(from: buddy.displayName)

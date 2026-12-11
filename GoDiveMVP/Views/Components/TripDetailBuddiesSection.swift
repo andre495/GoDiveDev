@@ -61,8 +61,10 @@ struct TripDetailBuddiesSection: View {
         }()
         let badge = TripDetailPlannedBuddyPresentation.statusBadgeTitle(for: chrome)
 
+        let sources = rosterBuddy.map { DiveBuddyAvatarChipPresentation.sources(for: $0) }
         let identity = TripDetailBuddyAvatarGridCell(
-            profilePhoto: rosterBuddy?.profilePhoto,
+            profilePhoto: sources?.localProfilePhoto,
+            photoURL: sources?.photoURL,
             displayName: summary.displayName,
             showsGoDiveUserPin: rosterBuddy.map(DiveBuddyFriendLinkPresentation.isLinkedFriend) ?? false,
             showsStatusRow: false

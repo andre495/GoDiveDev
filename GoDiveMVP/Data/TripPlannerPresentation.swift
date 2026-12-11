@@ -21,6 +21,7 @@ struct TripPlannerListBuddyAvatar: Equatable, Sendable, Identifiable {
     let displayName: String
     let profilePhoto: Data?
     let showsGoDiveUserPin: Bool
+    var photoURL: String? = nil
 }
 
 /// One row on **`TripPlannerView`** — title, dates, countries, buddies, dive count, and optional media.

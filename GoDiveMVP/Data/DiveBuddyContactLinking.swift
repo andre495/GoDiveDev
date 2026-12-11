@@ -76,6 +76,13 @@ enum DiveBuddyContactLinking {
             throw LinkError.contactsLinkedToOtherBuddy(displayName: existing.displayName)
         }
 
+        // A photo saved before this row was linked to Contacts is the diver's upload, not the contact cache.
+        if (buddy.userUploadedProfilePhoto == nil || buddy.userUploadedProfilePhoto?.isEmpty == true),
+           (buddy.contactsIdentifier == nil || buddy.contactsIdentifier?.isEmpty == true),
+           let existing = buddy.profilePhoto, !existing.isEmpty {
+            buddy.userUploadedProfilePhoto = existing
+        }
+
         buddy.contactsIdentifier = contactsIdentifier
         buddy.displayName = displayName
         if let photo = profilePhoto, !photo.isEmpty {

@@ -479,11 +479,10 @@ private struct TripPlannerSelectedBuddyRow: View {
 
     var body: some View {
         HStack(spacing: AppTheme.Spacing.sm) {
-            ProfileAvatarView(
-                profilePhoto: buddy.profilePhoto,
+            ResolvedBuddyAvatarView(
+                buddy: buddy,
                 diameter: 36,
-                iconFont: .callout,
-                placeholderInitials: DiveBuddyPresentation.initials(from: buddy.displayName)
+                iconFont: .callout
             )
 
             Text(buddy.displayName)

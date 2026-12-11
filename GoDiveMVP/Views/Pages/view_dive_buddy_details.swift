@@ -752,11 +752,10 @@ struct ViewDiveBuddyDetails: View {
     private var buddyAvatarHeader: some View {
         // Same bottom-trailing badge seat as **`ProfileAvatarEditor`** camera control.
         ZStack(alignment: .bottomTrailing) {
-            ProfileAvatarView(
-                profilePhoto: buddy.profilePhoto,
+            ResolvedBuddyAvatarView(
+                buddy: buddy,
                 diameter: Layout.avatarDiameter,
-                iconFont: .system(size: 56),
-                placeholderInitials: DiveBuddyPresentation.initials(from: buddy.displayName)
+                iconFont: .system(size: 56)
             )
 
             buddyAvatarInviteButton

@@ -1151,6 +1151,7 @@ private struct HomeMediaCarouselTaggedBuddyFanRow: View {
     private var buddyAvatar: some View {
         ProfileAvatarView(
             profilePhoto: buddy.profilePhoto,
+            photoURL: buddy.photoURL,
             diameter: avatarDiameter,
             iconFont: .callout,
             placeholderInitials: DiveBuddyPresentation.initials(from: buddy.displayName)
@@ -2459,6 +2460,7 @@ private struct HomeBuddyLeaderboardPodiumSlot: View {
             VStack(spacing: 4) {
                 ProfileAvatarView(
                     profilePhoto: entry.profilePhoto,
+                    photoURL: entry.photoURL,
                     diameter: HomeBuddyLeaderboardLayout.avatarDiameter,
                     iconFont: .caption,
                     placeholderInitials: DiveBuddyPresentation.initials(from: entry.displayName)

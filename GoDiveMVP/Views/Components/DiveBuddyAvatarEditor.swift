@@ -21,11 +21,10 @@ struct DiveBuddyAvatarEditor: View {
     var body: some View {
         PhotosPicker(selection: $photoPickerItem, matching: .images) {
             ZStack(alignment: .bottomTrailing) {
-                ProfileAvatarView(
-                    profilePhoto: buddy.profilePhoto,
+                ResolvedBuddyAvatarView(
+                    buddy: buddy,
                     diameter: diameter,
-                    iconFont: .system(size: diameter * 0.47),
-                    placeholderInitials: DiveBuddyPresentation.initials(from: buddy.displayName)
+                    iconFont: .system(size: diameter * 0.47)
                 )
                 .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
 
@@ -43,7 +42,7 @@ struct DiveBuddyAvatarEditor: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(
-            buddy.profilePhoto == nil ? "Add buddy photo" : "Change buddy photo"
+            resolvedAvatarHasImage ? "Change buddy photo" : "Add buddy photo"
         )
         .accessibilityIdentifier("DiveBuddyEdit.AvatarPicker")
         .onChange(of: photoPickerItem) { _, newItem in
@@ -96,9 +95,14 @@ struct DiveBuddyAvatarEditor: View {
         #endif
     }
 
+    private var resolvedAvatarHasImage: Bool {
+        let sources = DiveBuddyAvatarChipPresentation.sources(for: buddy)
+        return sources.localProfilePhoto != nil || (sources.photoURL?.isEmpty == false)
+    }
+
     @MainActor
     private func applyCroppedPhoto(_ data: Data) {
-        buddy.profilePhoto = data
+        buddy.userUploadedProfilePhoto = data
         do {
             try modelContext.save()
             DiveBuddyRosterChangeNotification.post()

@@ -9,6 +9,7 @@ enum DiveMediaBuddyTagPresentation {
         let buddyID: UUID
         let displayName: String
         let profilePhoto: Data?
+        var photoURL: String? = nil
         var showsGoDiveUserPin: Bool = false
     }
 
@@ -24,10 +25,12 @@ enum DiveMediaBuddyTagPresentation {
                 guard let buddyID = tag.buddyID, !seenBuddyIDs.contains(buddyID) else { return nil }
                 seenBuddyIDs.insert(buddyID)
                 let buddy = tag.buddy
+                let sources = buddy.map { DiveBuddyAvatarChipPresentation.sources(for: $0) }
                 return TaggedBuddyRow(
                     buddyID: buddyID,
                     displayName: buddy?.displayName ?? "Buddy",
-                    profilePhoto: buddy?.profilePhoto,
+                    profilePhoto: sources?.localProfilePhoto,
+                    photoURL: sources?.photoURL,
                     showsGoDiveUserPin: buddy.map(DiveBuddyFriendLinkPresentation.isLinkedFriend) ?? false
                 )
             }

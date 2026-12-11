@@ -3,6 +3,7 @@ import SwiftUI
 /// Avatar-first trip buddy grid cell — top-aligned within **`LazyVGrid`** rows so profile images line up.
 struct TripDetailBuddyAvatarGridCell: View {
     let profilePhoto: Data?
+    var photoURL: String? = nil
     let displayName: String
     /// Accent label under the name (e.g. **You**). Empty hides the row.
     var subtitle: String = ""
@@ -20,6 +21,7 @@ struct TripDetailBuddyAvatarGridCell: View {
         VStack(spacing: AppTheme.Spacing.sm) {
             ProfileAvatarView(
                 profilePhoto: profilePhoto,
+                photoURL: photoURL,
                 diameter: avatarDiameter,
                 iconFont: .title2,
                 placeholderInitials: DiveBuddyPresentation.initials(from: displayName)

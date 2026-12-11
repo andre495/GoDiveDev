@@ -66,6 +66,7 @@ struct TripShareCardView: View {
                     VStack(spacing: AppTheme.Spacing.sm) {
                         ProfileAvatarView(
                             profilePhoto: member.profilePhoto,
+                            photoURL: member.photoURL,
                             diameter: TripShareCardPresentation.avatarDiameter,
                             iconFont: .title,
                             placeholderInitials: DiveBuddyPresentation.initials(from: member.displayName)

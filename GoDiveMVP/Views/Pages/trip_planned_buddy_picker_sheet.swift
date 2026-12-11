@@ -89,11 +89,10 @@ struct TripPlannedBuddyPickerSheet: View {
                                     accessibilityValueUnselected: "Not on this trip",
                                     onTap: { toggleBuddy(buddy) },
                                     leading: {
-                                        ProfileAvatarView(
-                                            profilePhoto: buddy.profilePhoto,
+                                        ResolvedBuddyAvatarView(
+                                            buddy: buddy,
                                             diameter: TaggingSheetSelectionPresentation.leadingArtDiameter,
-                                            iconFont: .callout,
-                                            placeholderInitials: DiveBuddyPresentation.initials(from: buddy.displayName)
+                                            iconFont: .callout
                                         )
                                     }
                                 )

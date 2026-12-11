@@ -25,6 +25,7 @@ struct TripPlannedBuddyMember: Sendable, Identifiable {
     let id: UUID
     let displayName: String
     let profilePhoto: Data?
+    var photoURL: String? = nil
     let isOwner: Bool
     var showsGoDiveUserPin: Bool = false
     var shareChrome: TripBuddyTripShareChrome = .none
@@ -35,6 +36,7 @@ extension TripPlannedBuddyMember: Equatable {
         lhs.id == rhs.id
             && lhs.displayName == rhs.displayName
             && lhs.profilePhoto == rhs.profilePhoto
+            && lhs.photoURL == rhs.photoURL
             && lhs.isOwner == rhs.isOwner
             && lhs.showsGoDiveUserPin == rhs.showsGoDiveUserPin
             && lhs.shareChrome == rhs.shareChrome
@@ -91,10 +93,12 @@ enum TripDetailPlannedBuddyPresentation: Sendable {
             )
         }
         members.append(contentsOf: plannedBuddies.map { buddy in
-            TripPlannedBuddyMember(
+            let sources = DiveBuddyAvatarChipPresentation.sources(for: buddy)
+            return TripPlannedBuddyMember(
                 id: buddy.id,
                 displayName: buddy.displayName,
-                profilePhoto: buddy.profilePhoto,
+                profilePhoto: sources.localProfilePhoto,
+                photoURL: sources.photoURL,
                 isOwner: false,
                 showsGoDiveUserPin: DiveBuddyFriendLinkPresentation.isLinkedFriend(buddy),
                 shareChrome: shareChrome(for: buddy, trip: trip)

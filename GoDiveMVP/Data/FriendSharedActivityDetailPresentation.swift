@@ -401,9 +401,8 @@ enum FriendSharedActivityDetailPresentation: Sendable {
         var showsGoDiveUserPin: Bool
     }
 
-    /// Maps shared **`taggedBuddies`** to display rows, substituting local name/photo when
-    /// **`linkedFirebaseUID`** matches a roster buddy on this device. Falls back to
-    /// **`linkedPhotoURL`** / **`avatarLookup`** so linked GoDive friends still show avatars.
+    /// Maps shared **`taggedBuddies`** to display rows. A roster match supplies the local name.
+    /// The avatar follows **`DiveBuddyAvatarChipPresentation`** (GoDive profile image, then upload, then contact).
     nonisolated static func mapTaggedBuddyDisplayRows(
         from dive: GoDiveSharedDiveProjectionMapping.FriendVisibleDive,
         localRoster: [DiveBuddy],

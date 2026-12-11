@@ -40,7 +40,14 @@ struct BuddyFeedAvatarLookup: Equatable, Sendable {
             guard let uid = DiveBuddyFriendLinkPresentation.linkedFirebaseUID(for: buddy) else {
                 continue
             }
-            if let photo = buddy.profilePhoto, !photo.isEmpty {
+            let fallback = DiveBuddyAvatarChipPresentation.sources(
+                profilePhoto: buddy.profilePhoto,
+                linkedPhotoURL: nil,
+                firebaseUID: uid,
+                userUploadedProfilePhoto: buddy.userUploadedProfilePhoto,
+                contactsIdentifier: buddy.contactsIdentifier
+            )
+            if let photo = fallback.localProfilePhoto, !photo.isEmpty {
                 locals[uid] = photo
             }
             if let url = trimmedNonEmpty(buddy.linkedPhotoURL) {
@@ -119,34 +126,30 @@ struct BuddyFeedAvatarLookup: Equatable, Sendable {
         ].joined(separator: "#")
     }
 
-    /// Prefer local Profile / roster bytes; otherwise friend-graph / self remote URL.
+    /// GoDive profile image first (local JPEG for the signed-in diver, otherwise the network URL).
     nonisolated func resolved(forFirebaseUID rawUID: String?) -> BuddyFeedResolvedAvatar {
         guard let uid = Self.trimmedNonEmpty(rawUID) else {
             return BuddyFeedResolvedAvatar(photoURL: nil, localProfilePhoto: nil)
         }
         if let current = currentFirebaseUID, uid == current {
-            // Profile JPEG is the source of truth for "me" on Buddy Feed / comments.
             if let local = currentLocalProfilePhoto, !local.isEmpty {
                 return BuddyFeedResolvedAvatar(photoURL: nil, localProfilePhoto: local)
+            }
+            if let url = Self.trimmedNonEmpty(currentRemotePhotoURL ?? friendPhotoURLByUID[uid]) {
+                return BuddyFeedResolvedAvatar(photoURL: url, localProfilePhoto: nil)
             }
             if let rosterLocal = localProfilePhotoByUID[uid], !rosterLocal.isEmpty {
                 return BuddyFeedResolvedAvatar(photoURL: nil, localProfilePhoto: rosterLocal)
             }
-            return BuddyFeedResolvedAvatar(
-                photoURL: currentRemotePhotoURL ?? friendPhotoURLByUID[uid],
-                localProfilePhoto: nil
-            )
+            return BuddyFeedResolvedAvatar(photoURL: nil, localProfilePhoto: nil)
+        }
+        if let url = Self.trimmedNonEmpty(friendPhotoURLByUID[uid]) {
+            return BuddyFeedResolvedAvatar(photoURL: url, localProfilePhoto: nil)
         }
         if let rosterLocal = localProfilePhotoByUID[uid], !rosterLocal.isEmpty {
-            return BuddyFeedResolvedAvatar(
-                photoURL: friendPhotoURLByUID[uid],
-                localProfilePhoto: rosterLocal
-            )
+            return BuddyFeedResolvedAvatar(photoURL: nil, localProfilePhoto: rosterLocal)
         }
-        return BuddyFeedResolvedAvatar(
-            photoURL: friendPhotoURLByUID[uid],
-            localProfilePhoto: nil
-        )
+        return BuddyFeedResolvedAvatar(photoURL: nil, localProfilePhoto: nil)
     }
 
     /// Merge a seed lookup with a freshly built session/friends lookup (keeps seed friend URLs when fetch is empty).

@@ -180,11 +180,10 @@ struct SnorkelMediaBuddyTagPickerSheet: View {
                         accessibilityValueUnselected: "Not tagged on this photo",
                         onTap: { toggleTag(buddy) },
                         leading: {
-                            ProfileAvatarView(
-                                profilePhoto: buddy.profilePhoto,
+                            ResolvedBuddyAvatarView(
+                                buddy: buddy,
                                 diameter: TaggingSheetSelectionPresentation.leadingArtDiameter,
-                                iconFont: .callout,
-                                placeholderInitials: DiveBuddyPresentation.initials(from: buddy.displayName)
+                                iconFont: .callout
                             )
                         }
                     )

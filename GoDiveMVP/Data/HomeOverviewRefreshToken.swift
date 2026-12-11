@@ -28,6 +28,7 @@ enum HomeOverviewRefreshToken {
             hasher.combine(tag.diveActivityID)
             hasher.combine(tag.displayName)
             hasher.combine(ProfileAvatarImageCachePresentation.cacheKey(for: tag.profilePhoto ?? Data()))
+            hasher.combine(tag.photoURL ?? "")
         }
         return hasher.finalize()
     }
@@ -61,6 +62,7 @@ enum HomeOverviewRefreshToken {
                     $0.diveActivityID.uuidString,
                     $0.displayName,
                     ProfileAvatarImageCachePresentation.cacheKey(for: $0.profilePhoto ?? Data()),
+                    $0.photoURL ?? "",
                 ].joined(separator: ":")
             }
             .joined(separator: "|")
@@ -95,6 +97,7 @@ enum HomeOverviewRefreshToken {
             hasher.combine(tag.buddyID)
             hasher.combine(tag.displayName)
             hasher.combine(ProfileAvatarImageCachePresentation.cacheKey(for: tag.profilePhoto ?? Data()))
+            hasher.combine(tag.photoURL ?? "")
         }
         return hasher.finalize()
     }

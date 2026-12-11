@@ -181,6 +181,7 @@ struct GlobalSearchResultSpeciesArtwork: View {
 
 struct GlobalSearchResultAvatarArtwork: View {
     let profilePhoto: Data?
+    var photoURL: String? = nil
     let initials: String
     var showsGoDiveUserPin: Bool = false
 
@@ -189,6 +190,7 @@ struct GlobalSearchResultAvatarArtwork: View {
     var body: some View {
         ProfileAvatarView(
             profilePhoto: profilePhoto,
+            photoURL: photoURL,
             diameter: diameter,
             iconFont: .caption,
             placeholderInitials: initials,

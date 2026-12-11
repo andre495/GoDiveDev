@@ -7,6 +7,7 @@ struct TripShareCardMember: Sendable, Equatable, Identifiable {
     let profilePhoto: Data?
     let subtitle: String
     let usesAccentSubtitle: Bool
+    var photoURL: String? = nil
 }
 
 enum TripShareCardPresentation: Sendable {
@@ -87,13 +88,15 @@ enum TripShareCardPresentation: Sendable {
                 )
             )
         }
-        members.append(contentsOf: plannedBuddies.map {
-            TripShareCardMember(
-                id: $0.id,
-                displayName: $0.displayName,
-                profilePhoto: $0.profilePhoto,
+        members.append(contentsOf: plannedBuddies.map { buddy in
+            let sources = DiveBuddyAvatarChipPresentation.sources(for: buddy)
+            return TripShareCardMember(
+                id: buddy.id,
+                displayName: buddy.displayName,
+                profilePhoto: sources.localProfilePhoto,
                 subtitle: TripDetailPlannedBuddyPresentation.buddySubtitle,
-                usesAccentSubtitle: false
+                usesAccentSubtitle: false,
+                photoURL: sources.photoURL
             )
         })
         return members
@@ -125,12 +128,16 @@ enum TripShareCardPresentation: Sendable {
         let ownerID = owner?.id
         members.append(contentsOf: taggedBuddies.compactMap { summary in
             guard summary.buddyID != ownerID else { return nil }
+            let sources = rosterBuddiesByID[summary.buddyID].map {
+                DiveBuddyAvatarChipPresentation.sources(for: $0)
+            }
             return TripShareCardMember(
                 id: summary.buddyID,
                 displayName: summary.displayName,
-                profilePhoto: rosterBuddiesByID[summary.buddyID]?.profilePhoto,
+                profilePhoto: sources?.localProfilePhoto,
                 subtitle: DiveTripPresentation.tripBuddyTaggedDiveCountLabel(count: summary.diveCount),
-                usesAccentSubtitle: true
+                usesAccentSubtitle: true,
+                photoURL: sources?.photoURL
             )
         })
         return members

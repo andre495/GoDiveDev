@@ -89,7 +89,7 @@ Your local **dive buddy** roster and **GoDive friends** appear in one list. Frie
 
 ### Roster
 
-Each buddy shows name, optional photo, and **dives together** count. Tap **+** to open the blue **New buddy** sheet (**Cancel** / **Done**; optional Contacts link).
+Each buddy shows a name, an avatar, and a **dives together** count. The avatar is their GoDive profile photo when they have one (saved on this device so it does not download again). If they are not a GoDive user, or they have no profile photo, it is a photo you added for them, then a photo from a matched contact, then their initials. Tap **+** to open the blue **New buddy** sheet (**Cancel** / **Done**; optional Contacts link).
 
 ### Buddy detail
 

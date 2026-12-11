@@ -78,6 +78,10 @@ enum DiveBuddyRosterMerge {
            let photo = source.profilePhoto, !photo.isEmpty {
             target.profilePhoto = photo
         }
+        if (target.userUploadedProfilePhoto == nil || target.userUploadedProfilePhoto?.isEmpty == true),
+           let photo = source.userUploadedProfilePhoto, !photo.isEmpty {
+            target.userUploadedProfilePhoto = photo
+        }
         if target.contactsIdentifier == nil, let contactsID = source.contactsIdentifier {
             target.contactsIdentifier = contactsID
         }

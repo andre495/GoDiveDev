@@ -260,6 +260,7 @@ enum AppSwiftDataDualStoreMigrator {
                 owner: (buddy.ownerProfileID ?? buddy.owner?.id).flatMap { profilesByID[$0] }
             )
             copy.featuredTaggedMediaPhotoID = buddy.featuredTaggedMediaPhotoID
+            copy.userUploadedProfilePhoto = buddy.userUploadedProfilePhoto
             destination.insert(copy)
             buddiesByID[copy.id] = copy
             result.totalInsertedCount += 1

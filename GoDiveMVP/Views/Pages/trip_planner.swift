@@ -143,11 +143,13 @@ struct TripPlannerView: View {
                         )
                         let buddyStrip = TripPlannerPresentation.buddyAvatarStrip(
                             buddies: DiveTripPlannedBuddyLinking.plannedBuddies(for: trip).map { buddy in
-                                TripPlannerListBuddyAvatar(
+                                let sources = DiveBuddyAvatarChipPresentation.sources(for: buddy)
+                                return TripPlannerListBuddyAvatar(
                                     id: buddy.id,
                                     displayName: buddy.displayName,
-                                    profilePhoto: buddy.profilePhoto,
-                                    showsGoDiveUserPin: DiveBuddyFriendLinkPresentation.isLinkedFriend(buddy)
+                                    profilePhoto: sources.localProfilePhoto,
+                                    showsGoDiveUserPin: DiveBuddyFriendLinkPresentation.isLinkedFriend(buddy),
+                                    photoURL: sources.photoURL
                                 )
                             }
                         )

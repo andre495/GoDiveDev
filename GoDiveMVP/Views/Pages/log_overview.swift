@@ -50,7 +50,9 @@ struct LogOverviewView: View {
                 HomeBuddyRosterRefreshToken.BuddyRow(
                     id: $0.id,
                     displayName: $0.displayName,
-                    profilePhoto: $0.profilePhoto
+                    profilePhoto: $0.profilePhoto,
+                    userUploadedProfilePhoto: $0.userUploadedProfilePhoto,
+                    linkedPhotoURL: $0.linkedPhotoURL
                 )
             }
         )

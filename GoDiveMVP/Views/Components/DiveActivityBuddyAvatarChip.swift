@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Avatar with first-name caption for a dive buddy on overview / details.
-/// Loads local roster JPEG when present, otherwise the linked / friend-graph Storage URL.
+/// Shows the winning image from **`DiveBuddyAvatarChipPresentation`** (GoDive profile, upload, or contact).
 struct DiveActivityBuddyAvatarChip: View {
     let displayName: String
     let profilePhoto: Data?

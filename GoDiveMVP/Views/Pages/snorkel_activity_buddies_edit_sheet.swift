@@ -176,11 +176,10 @@ struct SnorkelActivityBuddiesEditSheet: View {
                         accessibilityValueUnselected: "Not on this snorkel",
                         onTap: { toggleBuddyOnSnorkel(buddy) },
                         leading: {
-                            ProfileAvatarView(
-                                profilePhoto: buddy.profilePhoto,
+                            ResolvedBuddyAvatarView(
+                                buddy: buddy,
                                 diameter: TaggingSheetSelectionPresentation.leadingArtDiameter,
-                                iconFont: .callout,
-                                placeholderInitials: DiveBuddyPresentation.initials(from: buddy.displayName)
+                                iconFont: .callout
                             )
                         }
                     )

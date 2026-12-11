@@ -21,6 +21,10 @@ enum HomeBuddyRosterRefreshToken {
             hasher.combine(buddy.id)
             hasher.combine(buddy.displayName)
             hasher.combine(ProfileAvatarImageCachePresentation.cacheKey(for: buddy.profilePhoto ?? Data()))
+            hasher.combine(
+                ProfileAvatarImageCachePresentation.cacheKey(for: buddy.userUploadedProfilePhoto ?? Data())
+            )
+            hasher.combine(buddy.linkedPhotoURL ?? "")
         }
         return hasher.finalize()
     }
@@ -29,5 +33,7 @@ enum HomeBuddyRosterRefreshToken {
         let id: UUID
         let displayName: String
         let profilePhoto: Data?
+        var userUploadedProfilePhoto: Data? = nil
+        var linkedPhotoURL: String? = nil
     }
 }

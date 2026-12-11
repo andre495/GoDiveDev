@@ -1012,13 +1012,16 @@ struct GoDiveFriendsMiscTests {
                     )
                 )
             }
-            @Test func diveBuddyAvatarChip_sourcesPreferLocalThenLinkedURLThenLookup() {
-                let jpeg = Data([0xFF, 0xD8, 0xFF, 0x01])
+            @Test func diveBuddyAvatarChip_sourcesPreferGoDiveThenUploadThenContact() {
+                let upload = Data([0xFF, 0xD8, 0xFF, 0x01])
+                let contact = Data([0xFF, 0xD8, 0xFF, 0x02])
+                let selfJPEG = Data([0xFF, 0xD8, 0xFF, 0x03])
                 let linkedURL = "https://firebasestorage.googleapis.com/v0/b/t/o/linked.jpg?alt=media"
                 let graphURL = "https://firebasestorage.googleapis.com/v0/b/t/o/graph.jpg?alt=media"
                 let lookup = BuddyFeedAvatarLookup.make(
                     currentFirebaseUID: "uid-me",
-                    currentLocalProfilePhoto: nil,
+                    currentLocalProfilePhoto: selfJPEG,
+                    currentRemotePhotoURL: "https://firebasestorage.googleapis.com/v0/b/t/o/stale.jpg?alt=media",
                     friends: [
                         GoDiveFriendGraphService.friendEdge(
                             friendUID: "uid-graph",
@@ -1028,31 +1031,66 @@ struct GoDiveFriendsMiscTests {
                     ]
                 )
 
-                let localFirst = DiveBuddyAvatarChipPresentation.sources(
-                    profilePhoto: jpeg,
+                let goDiveWins = DiveBuddyAvatarChipPresentation.sources(
+                    profilePhoto: contact,
                     linkedPhotoURL: linkedURL,
                     firebaseUID: "uid-graph",
-                    lookup: lookup
+                    lookup: lookup,
+                    userUploadedProfilePhoto: upload,
+                    contactsIdentifier: "contact-1"
                 )
-                #expect(localFirst.localProfilePhoto == jpeg)
-                #expect(localFirst.photoURL == nil)
+                #expect(goDiveWins.localProfilePhoto == nil)
+                #expect(goDiveWins.photoURL == graphURL)
 
-                let linkedFallback = DiveBuddyAvatarChipPresentation.sources(
-                    profilePhoto: nil,
+                let linkedWhenGraphMissing = DiveBuddyAvatarChipPresentation.sources(
+                    profilePhoto: upload,
                     linkedPhotoURL: linkedURL,
-                    firebaseUID: "uid-graph",
-                    lookup: lookup
+                    firebaseUID: "uid-other"
                 )
-                #expect(linkedFallback.localProfilePhoto == nil)
-                #expect(linkedFallback.photoURL == linkedURL)
+                #expect(linkedWhenGraphMissing.localProfilePhoto == nil)
+                #expect(linkedWhenGraphMissing.photoURL == linkedURL)
 
-                let graphFallback = DiveBuddyAvatarChipPresentation.sources(
-                    profilePhoto: nil,
-                    linkedPhotoURL: nil,
-                    firebaseUID: "uid-graph",
-                    lookup: lookup
+                let goDiveWithoutPhotoUsesUpload = DiveBuddyAvatarChipPresentation.sources(
+                    profilePhoto: contact,
+                    firebaseUID: "uid-nophoto",
+                    userUploadedProfilePhoto: upload,
+                    contactsIdentifier: "contact-1"
                 )
-                #expect(graphFallback.photoURL == graphURL)
+                #expect(goDiveWithoutPhotoUsesUpload.localProfilePhoto == upload)
+                #expect(goDiveWithoutPhotoUsesUpload.photoURL == nil)
+
+                let uploadBeatsContact = DiveBuddyAvatarChipPresentation.sources(
+                    profilePhoto: contact,
+                    userUploadedProfilePhoto: upload,
+                    contactsIdentifier: "contact-1"
+                )
+                #expect(uploadBeatsContact.localProfilePhoto == upload)
+                #expect(uploadBeatsContact.photoURL == nil)
+
+                let contactOnly = DiveBuddyAvatarChipPresentation.sources(
+                    profilePhoto: contact,
+                    contactsIdentifier: "contact-1"
+                )
+                #expect(contactOnly.localProfilePhoto == contact)
+                #expect(contactOnly.photoURL == nil)
+
+                let legacyUpload = DiveBuddyAvatarChipPresentation.sources(profilePhoto: upload)
+                #expect(legacyUpload.localProfilePhoto == upload)
+                #expect(legacyUpload.photoURL == nil)
+
+                let signedIn = DiveBuddyAvatarChipPresentation.sources(
+                    profilePhoto: contact,
+                    linkedPhotoURL: linkedURL,
+                    firebaseUID: "uid-me",
+                    lookup: lookup,
+                    contactsIdentifier: "contact-1"
+                )
+                #expect(signedIn.localProfilePhoto == selfJPEG)
+                #expect(signedIn.photoURL == nil)
+
+                let initials = DiveBuddyAvatarChipPresentation.sources(profilePhoto: nil)
+                #expect(initials.localProfilePhoto == nil)
+                #expect(initials.photoURL == nil)
             }
             @Test @MainActor func activityFriendShareConfiguration_inheritsGlobalDefaultsUntilConfigured() {
                 let dive = DiveActivity(

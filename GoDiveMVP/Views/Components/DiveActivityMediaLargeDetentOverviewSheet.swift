@@ -313,11 +313,10 @@ struct DiveActivityMediaLargeDetentOverviewContent: View {
             Button {
                 buddyDetailCover = BuddyDetailCover(buddy: buddy)
             } label: {
-                ProfileAvatarView(
-                    profilePhoto: buddy.profilePhoto,
+                ResolvedBuddyAvatarView(
+                    buddy: buddy,
                     diameter: LinkedMediaTaggedBuddiesSheetPresentation.avatarDiameter,
-                    iconFont: .title2,
-                    placeholderInitials: DiveBuddyPresentation.initials(from: buddy.displayName)
+                    iconFont: .title2
                 )
                 .goDiveUserAvatarPin(
                     shows: DiveBuddyFriendLinkPresentation.isLinkedFriend(buddy),
