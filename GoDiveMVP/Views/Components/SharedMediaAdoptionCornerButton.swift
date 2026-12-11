@@ -1,18 +1,24 @@
 import SwiftUI
 
-/// Corner checkbox on someone else's shared media. Checked means the item is on your activity.
-struct SharedMediaAdoptionCornerButton: View {
+/// Label under the activity tab menu. Grey until the item is on your activity, then blue.
+struct SharedMediaAdoptionButton: View {
     var isOn: Bool
     var accessibilityIdentifier: String
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                .appToolbarIconButtonLabel()
+            Text(isOn ? "Added to your activity" : "Add to your activity")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(isOn ? Color.white : AppTheme.Colors.secondaryText)
+                .padding(.horizontal, AppTheme.Spacing.md)
+                .padding(.vertical, AppTheme.Spacing.sm)
+                .background(
+                    isOn ? AppTheme.Colors.accent : AppTheme.Colors.surfaceMuted,
+                    in: Capsule()
+                )
         }
-        .appStandaloneIconButtonStyle()
-        .foregroundStyle(isOn ? AppTheme.Colors.accent : .white)
+        .buttonStyle(.plain)
         .accessibilityLabel(isOn ? "Added to your activity" : "Add to your activity")
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier(accessibilityIdentifier)

@@ -41,6 +41,7 @@ struct FriendSharedDiveDetailView: View {
     /// Landscape Media: tab picker follows play/pause chrome. Back stays.
     @State private var showsLandscapeMediaNavigationMenu = true
     @State private var adoptedMediaIDs: Set<String> = []
+    @State private var matchedOwnActivityID: UUID?
 
     private var currentUID: String? {
         GoDiveFirestoreUserProfileMapping.loadCachedFirebaseUID()
@@ -53,11 +54,32 @@ struct FriendSharedDiveDetailView: View {
         )
     }
 
-    /// Tagged buddies can add the poster's media onto their own activity. The poster does not.
+    /// Buddy tag plus your own matched log. A match without a tag stays closed.
     private var canAdoptSharedMedia: Bool {
         let posterUID = friendUID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let viewerUID = currentUID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return showsTaggedYou && !posterUID.isEmpty && posterUID != viewerUID
+        return SharedMediaAdoption.showsAddControl(
+            isTaggedOnActivity: showsTaggedYou && !posterUID.isEmpty && posterUID != viewerUID,
+            hasMatchedOwnActivity: matchedOwnActivityID != nil
+        )
+    }
+
+    private var isFriendMediaTabSelected: Bool {
+        switch dive.resolvedActivityKind {
+        case .scubaDive:
+            selectedDiveTab == .camera
+        case .snorkel:
+            selectedSnorkelTab == .camera
+        }
+    }
+
+    private var selectedSharedMediaItem: FriendSharedMediaPresentation.DisplayItem? {
+        let items = friendSharedMediaDisplayItems
+        if let selectedMediaPreviewID,
+           let item = items.first(where: { $0.mediaID == selectedMediaPreviewID }) {
+            return item
+        }
+        return items.first
     }
 
     /// One-shot: Map remounts on tab return must not re-open comments.
@@ -114,10 +136,7 @@ struct FriendSharedDiveDetailView: View {
                 selectedMediaID: $selectedMediaPreviewID,
                 onOpenActivity: { _ in
                     isFriendSharedMediaFullscreenPresented = false
-                },
-                showsAdoptSharedMediaControl: canAdoptSharedMedia,
-                adoptedMediaIDs: adoptedMediaIDs,
-                onToggleAdoptSharedMedia: toggleAdoptedSharedMedia
+                }
             )
         }
         .onChange(of: overviewSheetDetent) { oldDetent, newDetent in
@@ -179,10 +198,26 @@ struct FriendSharedDiveDetailView: View {
     }
 
     private func refreshAdoptedMediaIDs() {
-        guard canAdoptSharedMedia,
+        guard showsTaggedYou,
               let posterUID = friendUID?.trimmingCharacters(in: .whitespacesAndNewlines),
-              let ownerID = AccountSession.shared.currentProfile?.id
+              !posterUID.isEmpty,
+              posterUID != currentUID?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let ownerID = AccountSession.shared.currentProfile?.id,
+              let sharedStart = dive.startTime
         else {
+            matchedOwnActivityID = nil
+            adoptedMediaIDs = []
+            return
+        }
+        matchedOwnActivityID = SharedMediaAdoptionStore.matchedActivityID(
+            sharedStart: sharedStart,
+            siteName: dive.siteName,
+            activityKind: dive.resolvedActivityKind,
+            sourceActivityID: dive.id,
+            ownerProfileID: ownerID,
+            modelContext: modelContext
+        )
+        guard matchedOwnActivityID != nil else {
             adoptedMediaIDs = []
             return
         }
@@ -216,7 +251,7 @@ struct FriendSharedDiveDetailView: View {
             source: source,
             activityKind: dive.resolvedActivityKind,
             sharedStart: sharedStart,
-            sharedDurationMinutes: dive.durationMinutes ?? 0,
+            siteName: dive.siteName,
             ownerProfileID: ownerID,
             owner: AccountSession.shared.currentProfile,
             modelContext: modelContext
@@ -416,10 +451,7 @@ struct FriendSharedDiveDetailView: View {
                                     detent: overviewSheetDetent,
                                     bottomSafeInset: bottomSafeInset
                                 ),
-                            onOpenFullscreen: { openFriendSharedMediaFullscreen() },
-                            showsAdoptSharedMediaControl: canAdoptSharedMedia,
-                            adoptedMediaIDs: adoptedMediaIDs,
-                            onToggleAdoptSharedMedia: toggleAdoptedSharedMedia
+                            onOpenFullscreen: { openFriendSharedMediaFullscreen() }
                         )
                         .ignoresSafeArea()
                     }
@@ -916,10 +948,7 @@ struct FriendSharedDiveDetailView: View {
                                     detent: overviewSheetDetent,
                                     bottomSafeInset: bottomSafeInset
                                 ),
-                            onOpenFullscreen: { openFriendSharedMediaFullscreen() },
-                            showsAdoptSharedMediaControl: canAdoptSharedMedia,
-                            adoptedMediaIDs: adoptedMediaIDs,
-                            onToggleAdoptSharedMedia: toggleAdoptedSharedMedia
+                            onOpenFullscreen: { openFriendSharedMediaFullscreen() }
                         )
                     }
                 }
@@ -1088,15 +1117,27 @@ struct FriendSharedDiveDetailView: View {
 
     private func topChrome<Center: View>(@ViewBuilder center: () -> Center) -> some View {
         GlassEffectContainer {
-            ZStack {
-                HStack {
-                    SecondaryDestinationBackButton()
-                    Spacer(minLength: 0)
+            VStack(spacing: AppTheme.Spacing.sm) {
+                ZStack {
+                    HStack {
+                        SecondaryDestinationBackButton()
+                        Spacer(minLength: 0)
+                    }
+                    center()
+                        .landscapeMediaNavigationMenuChrome(isVisible: showsLandscapeMediaNavigationMenu)
                 }
-                center()
-                    .landscapeMediaNavigationMenuChrome(isVisible: showsLandscapeMediaNavigationMenu)
+                .frame(maxWidth: .infinity)
+
+                if isFriendMediaTabSelected,
+                   canAdoptSharedMedia,
+                   let item = selectedSharedMediaItem {
+                    SharedMediaAdoptionButton(
+                        isOn: adoptedMediaIDs.contains(item.mediaID),
+                        accessibilityIdentifier: "FriendSharedDiveDetail.Media.AddToYourActivity.\(item.mediaID)",
+                        action: { toggleAdoptedSharedMedia(item) }
+                    )
+                }
             }
-            .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, AppTheme.Spacing.md)
         .padding(.top, AppTheme.Spacing.sm)
@@ -1144,9 +1185,6 @@ struct FriendSharedActivityMediaHeroView: View {
     var bottomContentMargin: CGFloat = 0
     var captureOverlayBottomInset: CGFloat = 0
     var onOpenFullscreen: (() -> Void)? = nil
-    var showsAdoptSharedMediaControl = false
-    var adoptedMediaIDs: Set<String> = []
-    var onToggleAdoptSharedMedia: ((FriendSharedMediaPresentation.DisplayItem) -> Void)? = nil
 
     @State private var isPlaybackPausedByUser = false
     @State private var showsPlaybackChrome = true
@@ -1220,19 +1258,6 @@ struct FriendSharedActivityMediaHeroView: View {
 
             if showsLandscapeGridStyleChrome, isMediaTabSelected {
                 landscapeGridStyleChromeOverlay
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            if showsAdoptSharedMediaControl,
-               let item = selectedItem,
-               let onToggleAdoptSharedMedia {
-                SharedMediaAdoptionCornerButton(
-                    isOn: adoptedMediaIDs.contains(item.mediaID),
-                    accessibilityIdentifier: "FriendSharedDiveDetail.Media.AddToYourActivity.\(item.mediaID)",
-                    action: { onToggleAdoptSharedMedia(item) }
-                )
-                .padding(.top, topObstructionHeight + AppTheme.Spacing.sm)
-                .padding(.trailing, AppTheme.Spacing.md)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

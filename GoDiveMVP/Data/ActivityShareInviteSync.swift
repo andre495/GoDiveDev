@@ -343,6 +343,7 @@ enum ActivityShareInviteSync {
         }
         return uploaded.map {
             ActivityShareInviteMapping.MediaRef(
+                mediaID: $0.mediaID,
                 kind: $0.kind.rawValue,
                 thumbnailURL: $0.thumbnailURL,
                 contentURL: $0.contentURL

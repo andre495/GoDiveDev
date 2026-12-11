@@ -21,9 +21,6 @@ struct FriendSharedMediaFullscreenView: View {
     @Binding var selectedMediaID: String?
     /// Opens the owning shared activity (profile grid). Nil still shows the activity chip.
     var onOpenActivity: ((GoDiveSharedDiveProjectionMapping.FriendVisibleDive) -> Void)? = nil
-    var showsAdoptSharedMediaControl = false
-    var adoptedMediaIDs: Set<String> = []
-    var onToggleAdoptSharedMedia: ((FriendSharedMediaPresentation.DisplayItem) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -328,15 +325,6 @@ struct FriendSharedMediaFullscreenView: View {
                         .accessibilityHidden(true)
                 }
 
-                if showsAdoptSharedMediaControl,
-                   let item = selectedItem,
-                   let onToggleAdoptSharedMedia {
-                    SharedMediaAdoptionCornerButton(
-                        isOn: adoptedMediaIDs.contains(item.mediaID),
-                        accessibilityIdentifier: "FriendSharedDiveDetail.Media.AddToYourActivity.\(item.mediaID)",
-                        action: { onToggleAdoptSharedMedia(item) }
-                    )
-                }
             }
             .padding(.horizontal, AppTheme.Spacing.md)
             .padding(.top, topRowOffset)

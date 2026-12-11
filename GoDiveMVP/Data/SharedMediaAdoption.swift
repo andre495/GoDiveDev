@@ -3,14 +3,10 @@ import SwiftData
 
 /// A tagged buddy's pointer to media that still belongs to the original poster.
 ///
-/// The poster's Photos pointer stays on their activity. Checking the corner box on that
-/// shared activity inserts a second row on the buddy's own dive or snorkel. The new row
-/// stores the poster's identity and the shared media URLs. It does not copy the file
-/// into the buddy's Photos library.
+/// The poster's Photos pointer stays on their activity. Adding a shared item inserts a
+/// second row on the buddy's own matching dive or snorkel. That row stores the poster's
+/// identity and the shared media URLs. It does not copy the file into the buddy's Photos library.
 enum SharedMediaAdoption: Sendable {
-
-    /// How far a buddy's logged start may sit from the shared activity when the time windows do not overlap.
-    nonisolated static let matchingStartWindow: TimeInterval = 6 * 60 * 60
 
     struct Source: Equatable, Sendable {
         var ownerFirebaseUID: String
@@ -33,7 +29,17 @@ enum SharedMediaAdoption: Sendable {
     struct ActivityCandidate: Equatable, Sendable {
         var id: UUID
         var startTime: Date
-        var durationMinutes: Int
+        var siteName: String?
+        /// Accepted “did not record” copy of this same source. Not a recording they made.
+        var isSharedCopyOfSource: Bool = false
+    }
+
+    /// Tagged buddy with their own matched log. A match without a tag does not unlock the control.
+    nonisolated static func showsAddControl(
+        isTaggedOnActivity: Bool,
+        hasMatchedOwnActivity: Bool
+    ) -> Bool {
+        isTaggedOnActivity && hasMatchedOwnActivity
     }
 
     nonisolated static func isAdoptedPointer(
@@ -63,37 +69,60 @@ enum SharedMediaAdoption: Sendable {
         )
     }
 
-    /// Overlapping logged activities win. Otherwise the closest start inside **`matchingStartWindow`**.
+    /// The viewer's own log that **`ActivityGroupMatching`** groups with the poster's activity.
+    /// Copies received from this same share are skipped.
     nonisolated static func destinationActivityID(
         sharedStart: Date,
-        sharedDurationMinutes: Int,
+        siteName: String?,
+        activityKind: FriendSharedActivityKind,
+        sourceActivityID: String,
         candidates: [ActivityCandidate]
     ) -> UUID? {
-        guard !candidates.isEmpty else { return nil }
-        let sharedEnd = sharedStart.addingTimeInterval(seconds(fromMinutes: sharedDurationMinutes))
-        let overlapping = candidates.filter { candidate in
-            let candidateEnd = candidate.startTime.addingTimeInterval(
-                seconds(fromMinutes: candidate.durationMinutes)
-            )
-            return candidate.startTime < sharedEnd && sharedStart < candidateEnd
-        }
-        let pool = overlapping.isEmpty
-            ? candidates.filter {
-                abs($0.startTime.timeIntervalSince(sharedStart)) <= matchingStartWindow
+        let kind: ActivityGroupMatching.Kind = activityKind == .snorkel ? .snorkel : .dive
+        let friendID = "poster-\(sourceActivityID)"
+        let friend = ActivityGroupMatching.Participant(
+            id: friendID,
+            activityDocumentID: sourceActivityID,
+            ownerKey: "poster",
+            displayName: "Poster",
+            isViewer: false,
+            kind: kind,
+            start: sharedStart,
+            siteName: siteName,
+            locationName: nil,
+            optedOut: false
+        )
+        let viewers: [ActivityGroupMatching.Participant] = candidates
+            .filter { !$0.isSharedCopyOfSource }
+            .map { candidate in
+                let listID = kind == .snorkel
+                    ? ActivityGroupMatching.viewerSnorkelID(candidate.id)
+                    : ActivityGroupMatching.viewerDiveID(candidate.id)
+                return ActivityGroupMatching.Participant(
+                    id: listID,
+                    activityDocumentID: candidate.id.uuidString,
+                    ownerKey: ActivityGroupMatching.viewerOwnerKey,
+                    displayName: "You",
+                    isViewer: true,
+                    kind: kind,
+                    start: candidate.startTime,
+                    siteName: candidate.siteName,
+                    locationName: nil,
+                    optedOut: false
+                )
             }
-            : overlapping
-        return pool.min { lhs, rhs in
-            let left = abs(lhs.startTime.timeIntervalSince(sharedStart))
-            let right = abs(rhs.startTime.timeIntervalSince(sharedStart))
-            if left == right {
-                return lhs.id.uuidString < rhs.id.uuidString
+        guard let group = ActivityGroupMatching.matchedGroups(from: viewers + [friend]).first(where: {
+            $0.participants.contains { $0.id == friendID }
+        }) else { return nil }
+        let match = group.participants
+            .filter(\.isViewer)
+            .min { lhs, rhs in
+                let left = abs(lhs.start.timeIntervalSince(sharedStart))
+                let right = abs(rhs.start.timeIntervalSince(sharedStart))
+                if left == right { return lhs.id < rhs.id }
+                return left < right
             }
-            return left < right
-        }?.id
-    }
-
-    nonisolated private static func seconds(fromMinutes minutes: Int) -> TimeInterval {
-        TimeInterval(max(minutes, 0) * 60)
+        return match.flatMap { UUID(uuidString: $0.activityDocumentID) }
     }
 
     nonisolated private static func normalized(_ raw: String) -> String {
@@ -151,12 +180,58 @@ enum SharedMediaAdoptionStore {
     /// Returns **`true`** when the requested state is now stored.
     /// Adding returns **`false`** when the buddy has no matching activity.
     @discardableResult
+    static func matchedActivityID(
+        sharedStart: Date,
+        siteName: String?,
+        activityKind: FriendSharedActivityKind,
+        sourceActivityID: String,
+        ownerProfileID: UUID,
+        modelContext: ModelContext
+    ) -> UUID? {
+        switch activityKind {
+        case .scubaDive:
+            let owned = (try? fetchDives(ownerProfileID: ownerProfileID, modelContext: modelContext)) ?? []
+            let candidates = owned.map {
+                SharedMediaAdoption.ActivityCandidate(
+                    id: $0.id,
+                    startTime: $0.startTime,
+                    siteName: $0.siteName,
+                    isSharedCopyOfSource: $0.sharedFromSourceActivityID == sourceActivityID
+                )
+            }
+            return SharedMediaAdoption.destinationActivityID(
+                sharedStart: sharedStart,
+                siteName: siteName,
+                activityKind: activityKind,
+                sourceActivityID: sourceActivityID,
+                candidates: candidates
+            )
+        case .snorkel:
+            let owned = (try? fetchSnorkels(ownerProfileID: ownerProfileID, modelContext: modelContext)) ?? []
+            let candidates = owned.map {
+                SharedMediaAdoption.ActivityCandidate(
+                    id: $0.id,
+                    startTime: $0.startTime,
+                    siteName: $0.siteName,
+                    isSharedCopyOfSource: $0.sharedFromSourceActivityID == sourceActivityID
+                )
+            }
+            return SharedMediaAdoption.destinationActivityID(
+                sharedStart: sharedStart,
+                siteName: siteName,
+                activityKind: activityKind,
+                sourceActivityID: sourceActivityID,
+                candidates: candidates
+            )
+        }
+    }
+
     static func setAdopted(
         _ adopted: Bool,
         source: SharedMediaAdoption.Source,
         activityKind: FriendSharedActivityKind,
         sharedStart: Date,
-        sharedDurationMinutes: Int,
+        siteName: String?,
         ownerProfileID: UUID,
         owner: UserProfile?,
         modelContext: ModelContext
@@ -169,7 +244,7 @@ enum SharedMediaAdoptionStore {
                 adopted,
                 source: normalizedSource,
                 sharedStart: sharedStart,
-                sharedDurationMinutes: sharedDurationMinutes,
+                siteName: siteName,
                 ownerProfileID: ownerProfileID,
                 owner: owner,
                 modelContext: modelContext
@@ -179,7 +254,7 @@ enum SharedMediaAdoptionStore {
                 adopted,
                 source: normalizedSource,
                 sharedStart: sharedStart,
-                sharedDurationMinutes: sharedDurationMinutes,
+                siteName: siteName,
                 ownerProfileID: ownerProfileID,
                 owner: owner,
                 modelContext: modelContext
@@ -203,7 +278,7 @@ enum SharedMediaAdoptionStore {
         _ adopted: Bool,
         source: SharedMediaAdoption.Source,
         sharedStart: Date,
-        sharedDurationMinutes: Int,
+        siteName: String?,
         ownerProfileID: UUID,
         owner: UserProfile?,
         modelContext: ModelContext
@@ -228,17 +303,13 @@ enum SharedMediaAdoptionStore {
             return true
         }
         if !existing.isEmpty { return true }
-        let candidates = owned.map {
-            SharedMediaAdoption.ActivityCandidate(
-                id: $0.id,
-                startTime: $0.startTime,
-                durationMinutes: $0.durationMinutes
-            )
-        }
-        guard let destinationID = SharedMediaAdoption.destinationActivityID(
+        guard let destinationID = matchedActivityID(
             sharedStart: sharedStart,
-            sharedDurationMinutes: sharedDurationMinutes,
-            candidates: candidates
+            siteName: siteName,
+            activityKind: .scubaDive,
+            sourceActivityID: source.activityID,
+            ownerProfileID: ownerProfileID,
+            modelContext: modelContext
         ), let dive = owned.first(where: { $0.id == destinationID }) else {
             return false
         }
@@ -264,7 +335,7 @@ enum SharedMediaAdoptionStore {
         _ adopted: Bool,
         source: SharedMediaAdoption.Source,
         sharedStart: Date,
-        sharedDurationMinutes: Int,
+        siteName: String?,
         ownerProfileID: UUID,
         owner: UserProfile?,
         modelContext: ModelContext
@@ -289,17 +360,13 @@ enum SharedMediaAdoptionStore {
             return true
         }
         if !existing.isEmpty { return true }
-        let candidates = owned.map {
-            SharedMediaAdoption.ActivityCandidate(
-                id: $0.id,
-                startTime: $0.startTime,
-                durationMinutes: $0.durationMinutes
-            )
-        }
-        guard let destinationID = SharedMediaAdoption.destinationActivityID(
+        guard let destinationID = matchedActivityID(
             sharedStart: sharedStart,
-            sharedDurationMinutes: sharedDurationMinutes,
-            candidates: candidates
+            siteName: siteName,
+            activityKind: .snorkel,
+            sourceActivityID: source.activityID,
+            ownerProfileID: ownerProfileID,
+            modelContext: modelContext
         ), let snorkel = owned.first(where: { $0.id == destinationID }) else {
             return false
         }

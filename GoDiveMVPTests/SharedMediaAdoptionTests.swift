@@ -10,58 +10,60 @@ import Testing
 
 struct SharedMediaAdoptionTests {
 
-    @Test func destination_prefersOverlappingActivity() {
+    @Test func destination_matchesATaggedBuddysOwnLogAtTheSameSite() {
         let sharedStart = Date(timeIntervalSince1970: 1_000_000)
-        let overlapping = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
-        let closerButSeparate = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+        let own = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+        let otherSite = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
         let match = SharedMediaAdoption.destinationActivityID(
             sharedStart: sharedStart,
-            sharedDurationMinutes: 45,
+            siteName: "Blue Corner",
+            activityKind: .scubaDive,
+            sourceActivityID: "poster-dive",
             candidates: [
-                .init(
-                    id: closerButSeparate,
-                    startTime: sharedStart.addingTimeInterval(-30 * 60),
-                    durationMinutes: 20
-                ),
-                .init(
-                    id: overlapping,
-                    startTime: sharedStart.addingTimeInterval(20 * 60),
-                    durationMinutes: 40
-                ),
+                .init(id: otherSite, startTime: sharedStart, siteName: "Reef"),
+                .init(id: own, startTime: sharedStart.addingTimeInterval(4 * 60), siteName: "Blue Corner"),
             ]
         )
-        #expect(match == overlapping)
+        #expect(match == own)
     }
 
-    @Test func destination_usesClosestStartInsideTheMatchWindow() {
+    @Test func destination_returnsNilWhenStartsAreOutsideTheMatchWindow() {
         let sharedStart = Date(timeIntervalSince1970: 2_000_000)
-        let near = UUID(uuidString: "00000000-0000-0000-0000-000000000003")!
-        let far = UUID(uuidString: "00000000-0000-0000-0000-000000000004")!
         let match = SharedMediaAdoption.destinationActivityID(
             sharedStart: sharedStart,
-            sharedDurationMinutes: 0,
-            candidates: [
-                .init(id: far, startTime: sharedStart.addingTimeInterval(5 * 60 * 60), durationMinutes: 0),
-                .init(id: near, startTime: sharedStart.addingTimeInterval(30 * 60), durationMinutes: 0),
-            ]
-        )
-        #expect(match == near)
-    }
-
-    @Test func destination_returnsNilOutsideTheMatchWindow() {
-        let sharedStart = Date(timeIntervalSince1970: 3_000_000)
-        let match = SharedMediaAdoption.destinationActivityID(
-            sharedStart: sharedStart,
-            sharedDurationMinutes: 40,
+            siteName: "Blue Corner",
+            activityKind: .scubaDive,
+            sourceActivityID: "poster-dive",
             candidates: [
                 .init(
                     id: UUID(),
-                    startTime: sharedStart.addingTimeInterval(7 * 60 * 60),
-                    durationMinutes: 30
+                    startTime: sharedStart.addingTimeInterval(20 * 60),
+                    siteName: "Blue Corner"
                 ),
             ]
         )
         #expect(match == nil)
+    }
+
+    @Test func destination_ignoresTheDidNotRecordCopyOfTheSameActivity() {
+        let sharedStart = Date(timeIntervalSince1970: 3_000_000)
+        let copy = UUID(uuidString: "00000000-0000-0000-0000-000000000003")!
+        let match = SharedMediaAdoption.destinationActivityID(
+            sharedStart: sharedStart,
+            siteName: nil,
+            activityKind: .scubaDive,
+            sourceActivityID: "poster-dive",
+            candidates: [
+                .init(id: copy, startTime: sharedStart, siteName: nil, isSharedCopyOfSource: true),
+            ]
+        )
+        #expect(match == nil)
+    }
+
+    @Test func showsAddControl_requiresATagAndAMatchedLog() {
+        #expect(SharedMediaAdoption.showsAddControl(isTaggedOnActivity: true, hasMatchedOwnActivity: true))
+        #expect(!SharedMediaAdoption.showsAddControl(isTaggedOnActivity: false, hasMatchedOwnActivity: true))
+        #expect(!SharedMediaAdoption.showsAddControl(isTaggedOnActivity: true, hasMatchedOwnActivity: false))
     }
 
     @Test @MainActor func displayItem_readsTheOriginalPostersSharedMedia() {
@@ -127,7 +129,7 @@ struct SharedMediaAdoptionTests {
             source: source,
             activityKind: .scubaDive,
             sharedStart: start,
-            sharedDurationMinutes: 45,
+            siteName: nil,
             ownerProfileID: owner.id,
             owner: owner,
             modelContext: context
@@ -138,7 +140,7 @@ struct SharedMediaAdoptionTests {
             source: source,
             activityKind: .scubaDive,
             sharedStart: start,
-            sharedDurationMinutes: 45,
+            siteName: nil,
             ownerProfileID: owner.id,
             owner: owner,
             modelContext: context
@@ -166,7 +168,7 @@ struct SharedMediaAdoptionTests {
             source: source,
             activityKind: .scubaDive,
             sharedStart: start,
-            sharedDurationMinutes: 45,
+            siteName: nil,
             ownerProfileID: owner.id,
             owner: owner,
             modelContext: context
@@ -213,12 +215,83 @@ struct SharedMediaAdoptionTests {
             ),
             activityKind: .scubaDive,
             sharedStart: start,
-            sharedDurationMinutes: 40,
+            siteName: nil,
             ownerProfileID: owner.id,
             owner: owner,
             modelContext: context
         )
         #expect(!added)
         #expect(dive.mediaPhotos.isEmpty)
+    }
+
+    @Test @MainActor func accept_attachesSharedMediaWhenTheShareIncludesIt() throws {
+        let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
+        let context = container.mainContext
+        let owner = UserProfile(appleUserIdentifier: "recipient", displayName: "Recipient")
+        context.insert(owner)
+        try context.save()
+
+        let start = Date(timeIntervalSince1970: 6_000_000)
+        let payload = ActivityShareInviteMapping.Payload(
+            activityKind: .scubaDive,
+            sourceActivityID: "poster-dive",
+            startTime: start,
+            timeZoneOffsetSeconds: 0,
+            durationMinutes: 40,
+            maxDepthMeters: 18,
+            averageDepthMeters: nil,
+            bottomTimeSeconds: nil,
+            siteName: "Blue Corner",
+            locationName: nil,
+            entryLatitude: nil,
+            entryLongitude: nil,
+            waterTempAvgCelsius: nil,
+            waterTempMinCelsius: nil,
+            waterTempMaxCelsius: nil,
+            diveVisibilityRaw: nil,
+            diveCurrentStrengthRaw: nil,
+            surfaceCondition: nil,
+            entryType: nil,
+            diveWaterTypeRaw: nil,
+            swimDistanceMeters: nil,
+            activityTagNames: [],
+            sightings: [],
+            notes: nil,
+            media: [
+                ActivityShareInviteMapping.MediaRef(
+                    mediaID: "clip-9",
+                    kind: "video",
+                    thumbnailURL: "https://thumb.example/clip.jpg",
+                    contentURL: "https://content.example/clip.mp4"
+                ),
+            ],
+            shareNotes: false,
+            shareMedia: true,
+            profileTrackBase64: nil,
+            swimTrackBase64: nil
+        )
+        let invite = ActivityShareInviteMapping.InviteSnapshot(
+            inviteID: "invite-1",
+            sharerUID: "poster",
+            sharerDisplayName: "Alex",
+            status: .pending,
+            payload: payload,
+            createdAt: start,
+            updatedAt: nil
+        )
+        let createdID = try ActivityShareInviteMaterializer.accept(
+            invite: invite,
+            owner: owner,
+            modelContext: context
+        )
+        let dives = try context.fetch(FetchDescriptor<DiveActivity>())
+        let dive = try #require(dives.first { $0.id == createdID })
+        #expect(dive.mediaPhotos.count == 1)
+        let pointer = try #require(dive.mediaPhotos.first)
+        #expect(pointer.photosLocalIdentifier.isEmpty)
+        #expect(pointer.sourceOwnerFirebaseUID == "poster")
+        #expect(pointer.sourceActivityID == "poster-dive")
+        #expect(pointer.sourceMediaID == "clip-9")
+        #expect(pointer.resolvedMediaKind == .video)
     }
 }

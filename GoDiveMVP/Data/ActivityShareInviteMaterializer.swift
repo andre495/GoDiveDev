@@ -103,6 +103,7 @@ enum ActivityShareInviteMaterializer {
         )
         attachSightings(payload.sightings, start: payload.startTime, dive: activity, modelContext: modelContext)
         attachTags(payload.activityTagNames, owner: owner, dive: activity, modelContext: modelContext)
+        attachSharedMedia(invite, dive: activity, modelContext: modelContext)
         return activity.id
     }
 
@@ -135,6 +136,7 @@ enum ActivityShareInviteMaterializer {
         modelContext.insert(activity)
         attachSightings(payload.sightings, start: payload.startTime, snorkel: activity, modelContext: modelContext)
         attachTags(payload.activityTagNames, owner: owner, snorkel: activity, modelContext: modelContext)
+        attachSharedMedia(invite, snorkel: activity, modelContext: modelContext)
         return activity.id
     }
 
@@ -164,6 +166,52 @@ enum ActivityShareInviteMaterializer {
         activity.sharedFromMediaJSON = invite.payload.shareMedia
             ? ActivityShareInviteMapping.mediaJSON(invite.payload.media)
             : nil
+    }
+
+    /// Photos and videos chosen in the “did not record” share settings, as pointers to the poster’s media.
+    private static func attachSharedMedia(
+        _ invite: ActivityShareInviteMapping.InviteSnapshot,
+        dive: DiveActivity? = nil,
+        snorkel: SnorkelActivity? = nil,
+        modelContext: ModelContext
+    ) {
+        guard invite.payload.shareMedia else { return }
+        let payload = invite.payload
+        for (index, item) in payload.media.enumerated() {
+            let trimmedID = item.mediaID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let mediaID = trimmedID.isEmpty ? "\(payload.sourceActivityID)-\(index)" : trimmedID
+            let kind: DiveMediaKind = item.kind == FriendSharedMediaKind.video.rawValue ? .video : .image
+            if let dive {
+                let row = DiveMediaPhoto(
+                    sortOrder: index,
+                    mediaKind: kind,
+                    capturedAt: payload.startTime,
+                    sourceOwnerFirebaseUID: invite.sharerUID,
+                    sourceActivityID: payload.sourceActivityID,
+                    sourceMediaID: mediaID,
+                    sourceThumbnailURL: item.thumbnailURL ?? "",
+                    sourceContentURL: item.contentURL ?? "",
+                    dive: dive
+                )
+                dive.mediaPhotos.append(row)
+                modelContext.insert(row)
+            }
+            if let snorkel {
+                let row = SnorkelMediaPhoto(
+                    sortOrder: index,
+                    mediaKind: kind,
+                    capturedAt: payload.startTime,
+                    sourceOwnerFirebaseUID: invite.sharerUID,
+                    sourceActivityID: payload.sourceActivityID,
+                    sourceMediaID: mediaID,
+                    sourceThumbnailURL: item.thumbnailURL ?? "",
+                    sourceContentURL: item.contentURL ?? "",
+                    snorkelActivity: snorkel
+                )
+                snorkel.mediaPhotos.append(row)
+                modelContext.insert(row)
+            }
+        }
     }
 
     private static func coordinate(_ payload: ActivityShareInviteMapping.Payload) -> DiveCoordinate? {

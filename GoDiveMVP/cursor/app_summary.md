@@ -74,7 +74,7 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 | **`DiveProfilePoint`** | Per-sample depth/time series — **local store only**; full track also in compressed **`profileTrackData`** for sync |
 | **`SnorkelActivity`** | Snorkel summary; swim track compressed in **`swimTrackData`**; profile points local |
 | **`SnorkelProfilePoint`** | Snorkel GPS/HR samples — local store |
-| **`DiveBuddy`** / **`DiveBuddyTag`** | Roster + per-dive tags; friends link via **`linkedFirebaseUID`** |
+| **`DiveBuddy`** / **`DiveBuddyTag`** | Roster + per-dive tags; friends link via **`linkedFirebaseUID`**. Avatars use a cached GoDive profile photo when one exists, then a photo you added, then a matched contact photo, then initials. |
 | **`DiveMediaPhoto`** | PhotoKit pointer + optional preview JPEG + cloud identifier — not full bytes |
 | **`DiveSite`** | Catalog / user site; linked from dives on import |
 | **`UserDiveSite`** | Synced snapshot for Explore My Sites |
@@ -124,7 +124,7 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 
 - **Invites:** QR / **`links.godiveios.com/invite/{token}`**; 24h **`friendInvites`**; mutual **`friendships`**.
 - **Buddy feed:** Firestore **`sharedDives`** projections; Me \| Buddies pager on Logbook; likes, comments, @mentions. Post headers name tagged divers under the friend (“with Alex” or “with Alex and 2 others”) and show a relative time only for recent posts. On Buddies, two or more friends who logged the same type within 10 minutes at one site collapse into one expandable section; the header stays visible and your own log does not create the group. A trip’s All list still groups you with friends on one card. From the Buddies sheet you can share a snapshot with a GoDive friend who did not record it; they are tagged on your activity as invited until they accept, then shared, and the copy is in their log only after they accept (no air, heart rate, or second community sighting). The comments sheet previews likers (“Alex and 3 others liked your dive”) and expands to the full list; on your activity the like icon opens that sheet.
-- **Shared activity detail:** Map shows tagged species as Marine Life chips. Map and Tank omit the tagged-you line; Tank also omits Shared by. When you are tagged, a corner checkbox on each photo or video adds a pointer to your matching dive or snorkel. The original stays on their activity.
+- **Shared activity detail:** Map shows tagged species as Marine Life chips. Map and Tank omit the tagged-you line; Tank also omits Shared by. A buddy tag plus your own matched log shows **Add to your activity** under the media tabs. A “did not record” share includes photos and videos only when that share’s media setting is on. A match without a tag does not offer the button.
 - **Friend profile:** shared stats, activities, media — read-only; distinct from local **`ViewDiveBuddyDetails`**.
 - **Owner sharing:** Settings master toggle + per-activity **Activity Settings** (activity / media / private notes). Dive settings also show read-only source and import above delete. New activities default sharing off with optional publish checkpoint banner.
 - **Push:** FCM for invite accepted and buddy activity shared (batched, deduped server-side).

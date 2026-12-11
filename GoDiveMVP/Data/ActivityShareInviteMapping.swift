@@ -37,6 +37,7 @@ enum ActivityShareInviteMapping: Sendable {
     }
 
     struct MediaRef: Equatable, Sendable, Codable {
+        var mediaID: String? = nil
         var kind: String
         var thumbnailURL: String?
         var contentURL: String?
@@ -189,6 +190,7 @@ enum ActivityShareInviteMapping: Sendable {
         if payload.shareMedia {
             let media = Array(payload.media.prefix(maxMedia)).map { item -> [String: Any] in
                 var row: [String: Any] = ["kind": item.kind]
+                if let mediaID = trimmed(item.mediaID) { row["mediaId"] = mediaID }
                 if let thumbnail = trimmed(item.thumbnailURL) { row["thumbnailURL"] = thumbnail }
                 if let content = trimmed(item.contentURL) { row["contentURL"] = content }
                 return row
@@ -230,6 +232,7 @@ enum ActivityShareInviteMapping: Sendable {
         let media = (data["media"] as? [[String: Any]])?.compactMap { row -> MediaRef? in
             guard let kind = trimmed(row["kind"] as? String) else { return nil }
             return MediaRef(
+                mediaID: trimmed(row["mediaId"] as? String),
                 kind: kind,
                 thumbnailURL: trimmed(row["thumbnailURL"] as? String),
                 contentURL: trimmed(row["contentURL"] as? String)
