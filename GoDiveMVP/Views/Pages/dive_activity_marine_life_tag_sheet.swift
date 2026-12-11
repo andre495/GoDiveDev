@@ -37,6 +37,7 @@ struct DiveActivityMarineLifeTagPickerSheet: View {
     var body: some View {
         ActivityMarineLifeTagCatalogBrowser(
             snapshots: catalogCache.snapshots,
+            catalogByUUID: catalogByUUID,
             searchableTextByUUID: catalogCache.searchableTextByUUID,
             hasLoadedCatalog: hasLoadedCatalog,
             taggedUUIDs: effectiveTaggedUUIDs,

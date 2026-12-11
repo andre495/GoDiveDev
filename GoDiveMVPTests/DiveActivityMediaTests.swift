@@ -3069,6 +3069,57 @@ struct DiveActivityMediaTests {
                 #expect(FieldGuideTaxonomy.categories.count == 7)
             }
 
+            @Test func activityMarineLifeTagCatalogBrowse_openingSpecies_keepsBrowsePath() {
+                let summary = FieldGuideCategorySummary(
+                    categoryID: "fishes",
+                    speciesCount: 1,
+                    subcategoryCounts: ["groupers": 1]
+                )
+                let browse: [ActivityMarineLifeTagBrowseRoute] = [.category(summary)]
+                let opened = ActivityMarineLifeTagCatalogBrowsePresentation.pathOpeningSpecies(
+                    browse,
+                    marineLifeUUID: "marine-life-grouper"
+                )
+                #expect(opened == browse + [.speciesDetail("marine-life-grouper")])
+                #expect(ActivityMarineLifeTagCatalogBrowsePresentation.showsTagPickerChrome(path: []))
+                #expect(ActivityMarineLifeTagCatalogBrowsePresentation.showsTagPickerChrome(path: browse))
+                #expect(
+                    ActivityMarineLifeTagCatalogBrowsePresentation.showsTagPickerChrome(path: opened) == false
+                )
+                let returned = Array(opened.dropLast())
+                #expect(returned == browse)
+                #expect(ActivityMarineLifeTagCatalogBrowsePresentation.showsTagPickerChrome(path: returned))
+                #expect(
+                    ActivityMarineLifeTagCatalogBrowsePresentation.showsTagPickerChrome(
+                        path: opened + [.activityDetail(UUID()), .diveSite(UUID())]
+                    ) == false
+                )
+                #expect(
+                    ActivityMarineLifeTagCatalogBrowsePresentation.selectionAccessibilityLabel(
+                        commonName: "French Angelfish",
+                        isSelected: false
+                    ) == "Select French Angelfish"
+                )
+                #expect(
+                    ActivityMarineLifeTagCatalogBrowsePresentation.selectionAccessibilityLabel(
+                        commonName: "  ",
+                        isSelected: true
+                    ) == "Deselect species"
+                )
+                #expect(
+                    ActivityMarineLifeTagCatalogBrowsePresentation.selectionAccessibilityIdentifier(
+                        prefix: "DiveActivityMarineLifeTagPicker",
+                        rowKind: "Species",
+                        marineLifeUUID: "marine-life-grouper"
+                    ) == "DiveActivityMarineLifeTagPicker.Species.marine-life-grouper.Selection"
+                )
+                #expect(ActivityMarineLifeTagCatalogBrowsePresentation.selectionControlTapDimension == 44)
+                #expect(
+                    ActivityMarineLifeTagCatalogBrowsePresentation.openSpeciesAccessibilityHint
+                        == "Shows species details"
+                )
+            }
+
             @Test func activityMarineLifeTagCatalogBrowse_emptySearchCopy_matchesSearchTab() {
                 #expect(ActivityMarineLifeTagCatalogBrowsePresentation.emptySearchTitle == "No Results")
                 #expect(

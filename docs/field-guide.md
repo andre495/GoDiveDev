@@ -37,7 +37,7 @@ From a dive’s **Media** tab:
 
 1. Open the current photo or video.  
 2. Tap **fish** (marine life) on the sheet toolbar (or **+** on the marine life overview).  
-3. Open a category, then a group, and tap a species to stage a tag. Search at the bottom of the sheet finds a species by name. The same sheet opens from **+** on **Marine Life** on the map.  
+3. Open a category, then a group. Tap the checkmark to stage a tag, or tap the name or photo to open the species and come back with your choices kept. Search at the bottom of the sheet finds a species by name. The same sheet opens from **+** on **Marine Life** on the map.  
 4. Tap **Done** (upper right) to save. **×** (upper left) or swipe the sheet down to close without applying staged tags.
 
 Tagged species appear on the media carousel, in dive overview chips, on Home highlights, and in Field Guide **tagged dives** / **tagged media** for that species.

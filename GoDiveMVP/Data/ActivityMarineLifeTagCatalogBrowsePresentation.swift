@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Field Guide hierarchy + Search-style result rows for every marine-life tag sheet.
@@ -8,6 +9,11 @@ enum ActivityMarineLifeTagCatalogBrowsePresentation: Sendable {
     nonisolated static let searchPlaceholder = FieldGuideSpeciesSearchEnvironment.searchPlaceholder
     nonisolated static let emptySearchTitle = "No Results"
     nonisolated static let noSpeciesInGroupMessage = "No species cataloged in this group yet."
+    nonisolated static let missingSpeciesMessage = "This species is no longer in the catalog."
+    nonisolated static let openSpeciesAccessibilityHint = "Shows species details"
+    nonisolated static let selectionControlAccessibilityIdentifierSuffix = "Selection"
+    /// Minimum tap target for the trailing selected badge. The rest of the card opens the species page.
+    nonisolated static let selectionControlTapDimension: CGFloat = 44
 
     struct SearchRow: Identifiable, Equatable, Sendable {
         var id: String { marineLifeUUID }
@@ -97,12 +103,49 @@ enum ActivityMarineLifeTagCatalogBrowsePresentation: Sendable {
         add("Abundance", snapshot.abundance, snippet: true)
         return fields
     }
+
+    /// Browse and search keep the bottom search field. A pushed species, dive, or site page hides it
+    /// so Back returns to the picker with the in-progress selection set still on the sheet.
+    nonisolated static func showsTagPickerChrome(path: [ActivityMarineLifeTagBrowseRoute]) -> Bool {
+        guard let last = path.last else { return true }
+        switch last {
+        case .category, .subcategory:
+            return true
+        case .speciesDetail, .activityDetail, .diveSite:
+            return false
+        }
+    }
+
+    nonisolated static func pathOpeningSpecies(
+        _ path: [ActivityMarineLifeTagBrowseRoute],
+        marineLifeUUID: String
+    ) -> [ActivityMarineLifeTagBrowseRoute] {
+        path + [.speciesDetail(marineLifeUUID)]
+    }
+
+    nonisolated static func selectionAccessibilityIdentifier(
+        prefix: String,
+        rowKind: String,
+        marineLifeUUID: String
+    ) -> String {
+        "\(prefix).\(rowKind).\(marineLifeUUID).\(selectionControlAccessibilityIdentifierSuffix)"
+    }
+
+    nonisolated static func selectionAccessibilityLabel(commonName: String, isSelected: Bool) -> String {
+        let trimmed = commonName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = trimmed.isEmpty ? "species" : trimmed
+        return isSelected ? "Deselect \(title)" : "Select \(title)"
+    }
 }
 
 /// Drill-down route inside a marine-life tag sheet.
 enum ActivityMarineLifeTagBrowseRoute: Hashable, Sendable {
     case category(FieldGuideCatalogIndex.CategorySummary)
     case subcategory(FieldGuideCatalogIndex.SubcategoryBrowsePayload)
+    /// Pushed on the tag sheet’s stack so Back returns to the picker without dropping pending tags.
+    case speciesDetail(String)
+    case activityDetail(UUID)
+    case diveSite(UUID)
 }
 
 /// Every marine-life tag sheet uses the same Field Guide browser. Photo sheets and map sheets

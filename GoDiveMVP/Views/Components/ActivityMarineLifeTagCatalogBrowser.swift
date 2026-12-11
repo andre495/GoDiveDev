@@ -1,9 +1,14 @@
+import SwiftData
 import SwiftUI
 
 /// **Tag marine life** browser shared by activity and photo sheets: Field Guide category hub,
 /// subcategory drill-down, species mosaic, and a bottom search field whose matches use Search’s compact list.
+/// The selection badge toggles a tag. The rest of the card pushes the species page on this sheet.
 struct ActivityMarineLifeTagCatalogBrowser: View {
+    @Environment(AccountSession.self) private var accountSession
+
     let snapshots: [MarineLifeCatalogSnapshot]
+    let catalogByUUID: [String: MarineLife]
     let searchableTextByUUID: [String: String]
     let hasLoadedCatalog: Bool
     let taggedUUIDs: Set<String>
@@ -29,6 +34,10 @@ struct ActivityMarineLifeTagCatalogBrowser: View {
 
     private var isFiltering: Bool {
         FieldGuideMarineLifeSearch.isFiltering(query: searchText)
+    }
+
+    private var showsTagPickerChrome: Bool {
+        ActivityMarineLifeTagCatalogBrowsePresentation.showsTagPickerChrome(path: path)
     }
 
     private var browseIndexToken: String {
@@ -59,18 +68,46 @@ struct ActivityMarineLifeTagCatalogBrowser: View {
                         browsePage(title: payload.title, showsBack: true) {
                             speciesContent(payload)
                         }
+                    case .speciesDetail(let marineLifeUUID):
+                        ActivityMarineLifeTagSpeciesDetailDestination(
+                            marineLifeUUID: marineLifeUUID,
+                            catalogSpecies: catalogByUUID[marineLifeUUID],
+                            onOpenDive: { path.append(.activityDetail($0)) }
+                        )
+                    case .activityDetail(let activityID):
+                        OwnerDiveActivityDestinationView(activityID: activityID) {
+                            path.removeAll {
+                                if case .activityDetail(let routeID) = $0 { return routeID == activityID }
+                                return false
+                            }
+                        }
+                    case .diveSite(let siteID):
+                        ExploreDiveSiteDetailHost(
+                            siteID: siteID,
+                            ownerProfileID: accountSession.currentProfile?.id,
+                            onOpenDive: { path.append(.activityDetail($0)) }
+                        )
                     }
                 }
             }
+            .environment(\.openCatalogMarineLifeDetail) { marineLifeUUID in
+                openSpeciesDetail(marineLifeUUID)
+            }
+            .environment(\.openCatalogDiveSiteDetail) { siteID in
+                isSearchFocused.wrappedValue = false
+                path.append(.diveSite(siteID))
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            TaggingSheetBottomSearchChrome(
-                searchText: $searchText,
-                isSearchFocused: isSearchFocused,
-                placeholder: ActivityMarineLifeTagCatalogBrowsePresentation.searchPlaceholder,
-                searchFieldAccessibilityIdentifier: searchFieldAccessibilityIdentifier,
-                cancelAccessibilityIdentifier: searchCancelAccessibilityIdentifier
-            )
+            if showsTagPickerChrome {
+                TaggingSheetBottomSearchChrome(
+                    searchText: $searchText,
+                    isSearchFocused: isSearchFocused,
+                    placeholder: ActivityMarineLifeTagCatalogBrowsePresentation.searchPlaceholder,
+                    searchFieldAccessibilityIdentifier: searchFieldAccessibilityIdentifier,
+                    cancelAccessibilityIdentifier: searchCancelAccessibilityIdentifier
+                )
+            }
         }
         .accessibilityIdentifier(rootAccessibilityIdentifier)
         .task(id: browseIndexToken) {
@@ -247,38 +284,44 @@ struct ActivityMarineLifeTagCatalogBrowser: View {
                 LazyVGrid(columns: columns, spacing: AppTheme.Spacing.md) {
                     ForEach(payload.species, id: \.uuid) { entry in
                         let isTagged = taggedUUIDs.contains(entry.uuid)
-                        Button {
-                            onToggleSpecies(entry.uuid)
-                        } label: {
-                            FieldGuideSpeciesMosaicCard(
-                                entry: entry,
-                                unitSystem: unitSystem,
-                                accent: accent
-                            )
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .stroke(isTagged ? accent : Color.clear, lineWidth: 2)
-                            }
-                            .overlay(alignment: .topTrailing) {
-                                Image(
-                                    systemName: TaggingSheetSelectionPresentation.selectionSystemName(
-                                        isSelected: isTagged
-                                    )
+                        ZStack(alignment: .topTrailing) {
+                            Button {
+                                openSpeciesDetail(entry.uuid)
+                            } label: {
+                                FieldGuideSpeciesMosaicCard(
+                                    entry: entry,
+                                    unitSystem: unitSystem,
+                                    accent: accent
                                 )
-                                .font(.title3)
-                                .foregroundStyle(isTagged ? AppTheme.Colors.tabSelected : Color.white)
-                                .padding(6)
-                                .background(.ultraThinMaterial, in: Circle())
-                                .padding(8)
-                                .accessibilityHidden(true)
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .stroke(isTagged ? accent : Color.clear, lineWidth: 2)
+                                }
                             }
+                            .buttonStyle(.plain)
+                            .frame(maxWidth: .infinity, alignment: .top)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(entry.commonName)
+                            .accessibilityHint(
+                                ActivityMarineLifeTagCatalogBrowsePresentation.openSpeciesAccessibilityHint
+                            )
+                            .accessibilityIdentifier("\(accessibilityPrefix).Species.\(entry.uuid)")
+
+                            ActivityMarineLifeTagSpeciesSelectionControl(
+                                isSelected: isTagged,
+                                commonName: entry.commonName,
+                                unselectedForeground: .white,
+                                showsMaterialBadge: true,
+                                accessibilityIdentifier: ActivityMarineLifeTagCatalogBrowsePresentation
+                                    .selectionAccessibilityIdentifier(
+                                        prefix: accessibilityPrefix,
+                                        rowKind: "Species",
+                                        marineLifeUUID: entry.uuid
+                                    ),
+                                action: { onToggleSpecies(entry.uuid) }
+                            )
+                            .padding(8)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(entry.commonName)
-                        .accessibilityValue(isTagged ? "Tagged" : "Not tagged")
-                        .accessibilityAddTraits(isTagged ? .isSelected : [])
-                        .accessibilityIdentifier("\(accessibilityPrefix).Species.\(entry.uuid)")
                     }
                 }
                 .listRowInsets(AppScrollUnderHeaderListLayout.horizontalRowInsets)
@@ -320,32 +363,52 @@ struct ActivityMarineLifeTagCatalogBrowser: View {
             List {
                 ForEach(searchRows) { row in
                     let isTagged = taggedUUIDs.contains(row.marineLifeUUID)
-                    Button {
-                        onToggleSpecies(row.marineLifeUUID)
-                    } label: {
-                        GlobalSearchResultListRow(
-                            title: row.title,
-                            subtitle: row.subtitle,
-                            matchReasons: row.matchReasons,
-                            titleForeground: AppTheme.Colors.textPrimary,
-                            subtitleForeground: AppTheme.Colors.secondaryText,
-                            separatorForeground: AppTheme.Colors.textPrimary.opacity(
-                                GlobalSearchResultListRowLayout.separatorOpacity
-                            ),
-                            matchReasonForeground: AppTheme.Colors.secondaryText,
-                            trailingSymbolName: TaggingSheetSelectionPresentation.selectionSystemName(
-                                isSelected: isTagged
-                            ),
-                            trailingSymbolIsActive: isTagged
-                        ) {
-                            GlobalSearchResultSpeciesArtwork(snapshot: row.snapshot)
+                    let separatorForeground = AppTheme.Colors.textPrimary.opacity(
+                        GlobalSearchResultListRowLayout.separatorOpacity
+                    )
+                    VStack(spacing: 0) {
+                        GlobalSearchResultListRowHairline(foreground: separatorForeground)
+                        HStack(alignment: .center, spacing: 0) {
+                            Button {
+                                openSpeciesDetail(row.marineLifeUUID)
+                            } label: {
+                                GlobalSearchResultListRow(
+                                    title: row.title,
+                                    subtitle: row.subtitle,
+                                    matchReasons: row.matchReasons,
+                                    titleForeground: AppTheme.Colors.textPrimary,
+                                    subtitleForeground: AppTheme.Colors.secondaryText,
+                                    separatorForeground: separatorForeground,
+                                    matchReasonForeground: AppTheme.Colors.secondaryText,
+                                    showsTopHairline: false
+                                ) {
+                                    GlobalSearchResultSpeciesArtwork(snapshot: row.snapshot)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityHint(
+                                ActivityMarineLifeTagCatalogBrowsePresentation.openSpeciesAccessibilityHint
+                            )
+                            .accessibilityIdentifier(
+                                "\(accessibilityPrefix).SearchResult.\(row.marineLifeUUID)"
+                            )
+
+                            ActivityMarineLifeTagSpeciesSelectionControl(
+                                isSelected: isTagged,
+                                commonName: row.title,
+                                unselectedForeground: AppTheme.Colors.secondaryText,
+                                showsMaterialBadge: false,
+                                accessibilityIdentifier: ActivityMarineLifeTagCatalogBrowsePresentation
+                                    .selectionAccessibilityIdentifier(
+                                        prefix: accessibilityPrefix,
+                                        rowKind: "SearchResult",
+                                        marineLifeUUID: row.marineLifeUUID
+                                    ),
+                                action: { onToggleSpecies(row.marineLifeUUID) }
+                            )
                         }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(row.title)
-                    .accessibilityValue(isTagged ? "Tagged" : "Not tagged")
-                    .accessibilityAddTraits(isTagged ? .isSelected : [])
-                    .accessibilityIdentifier("\(accessibilityPrefix).SearchResult.\(row.marineLifeUUID)")
                     .listRowSeparator(.hidden)
                     .listSectionSeparator(.hidden)
                     .listRowBackground(Color.clear)
@@ -367,6 +430,14 @@ struct ActivityMarineLifeTagCatalogBrowser: View {
             .scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("\(accessibilityPrefix).SearchResults")
         }
+    }
+
+    private func openSpeciesDetail(_ marineLifeUUID: String) {
+        isSearchFocused.wrappedValue = false
+        path = ActivityMarineLifeTagCatalogBrowsePresentation.pathOpeningSpecies(
+            path,
+            marineLifeUUID: marineLifeUUID
+        )
     }
 
     @MainActor
@@ -456,6 +527,128 @@ private extension View {
                     accessibilityIdentifier: DiveMarineLifeTagPickerPresentation.doneAccessibilityIdentifier,
                     title: DiveMarineLifeTagPickerPresentation.doneButtonTitle
                 )
+            }
+        }
+    }
+}
+
+/// Trailing badge on a marine-life tag card. Only this control changes the pending selection.
+private struct ActivityMarineLifeTagSpeciesSelectionControl: View {
+    let isSelected: Bool
+    let commonName: String
+    let unselectedForeground: Color
+    let showsMaterialBadge: Bool
+    let accessibilityIdentifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(
+                systemName: TaggingSheetSelectionPresentation.selectionSystemName(isSelected: isSelected)
+            )
+            .font(.title3)
+            .foregroundStyle(isSelected ? AppTheme.Colors.tabSelected : unselectedForeground)
+            .padding(showsMaterialBadge ? 6 : 0)
+            .background {
+                if showsMaterialBadge {
+                    Circle().fill(.ultraThinMaterial)
+                }
+            }
+            .frame(
+                width: ActivityMarineLifeTagCatalogBrowsePresentation.selectionControlTapDimension,
+                height: ActivityMarineLifeTagCatalogBrowsePresentation.selectionControlTapDimension,
+                alignment: showsMaterialBadge ? .topTrailing : .trailing
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+            ActivityMarineLifeTagCatalogBrowsePresentation.selectionAccessibilityLabel(
+                commonName: commonName,
+                isSelected: isSelected
+            )
+        )
+        .accessibilityValue(isSelected ? "Tagged" : "Not tagged")
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityIdentifier(accessibilityIdentifier)
+    }
+}
+
+/// Species page pushed from the tag sheet. Pending tags stay on the sheet underneath.
+private struct ActivityMarineLifeTagSpeciesDetailDestination: View {
+    let marineLifeUUID: String
+    let catalogSpecies: MarineLife?
+    let onOpenDive: (UUID) -> Void
+
+    @Environment(\.modelContext) private var modelContext
+    @Environment(AccountSession.self) private var accountSession
+    @State private var resolvedCatalogSpecies: MarineLife?
+    @State private var userSpecies: UserMarineLife?
+    @State private var didResolveUserSpecies = false
+
+    var body: some View {
+        let species = catalogSpecies ?? resolvedCatalogSpecies
+        Group {
+            if let species {
+                FieldGuideMarineLifeDetailView(
+                    species: species,
+                    ownerProfileID: accountSession.currentProfile?.id,
+                    onOpenDive: onOpenDive
+                )
+            } else if let userSpecies {
+                FieldGuideMarineLifeDetailView(
+                    species: userSpecies,
+                    ownerProfileID: accountSession.currentProfile?.id,
+                    onOpenDive: onOpenDive
+                )
+            } else if didResolveUserSpecies {
+                ActivityMarineLifeTagPushedFallbackPage(
+                    message: ActivityMarineLifeTagCatalogBrowsePresentation.missingSpeciesMessage
+                )
+            } else {
+                ActivityMarineLifeTagPushedFallbackPage(message: nil)
+            }
+        }
+        .task(id: marineLifeUUID) {
+            guard catalogSpecies == nil else { return }
+            resolvedCatalogSpecies = try? AppSwiftDataLogicalUniqueness.existingMarineLife(
+                uuid: marineLifeUUID,
+                modelContext: modelContext
+            )
+            if resolvedCatalogSpecies == nil {
+                userSpecies = try? AppSwiftDataLogicalUniqueness.existingUserMarineLife(
+                    uuid: marineLifeUUID,
+                    modelContext: modelContext
+                )
+            }
+            didResolveUserSpecies = true
+        }
+    }
+}
+
+/// Back affordance while a pushed tag-sheet page is loading or the species row is gone.
+private struct ActivityMarineLifeTagPushedFallbackPage: View {
+    let message: String?
+
+    var body: some View {
+        AppHeaderlessPage {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    SecondaryDestinationBackButton()
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, AppTheme.Spacing.md)
+                .padding(.top, AppTheme.Spacing.sm)
+
+                if let message {
+                    Text(message)
+                        .foregroundStyle(AppTheme.Colors.secondaryText)
+                        .padding()
+                } else {
+                    GoDiveRotateLoadingIndicator()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                Spacer(minLength: 0)
             }
         }
     }

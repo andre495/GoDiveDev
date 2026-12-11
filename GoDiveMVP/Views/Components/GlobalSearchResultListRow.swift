@@ -42,11 +42,15 @@ struct GlobalSearchResultListRow<Leading: View>: View {
     /// Trailing selection glyph for pickers. Search results omit it.
     var trailingSymbolName: String? = nil
     var trailingSymbolIsActive: Bool = false
+    /// Tag-sheet rows draw one hairline across the title and the separate selection control.
+    var showsTopHairline: Bool = true
     @ViewBuilder let leading: () -> Leading
 
     var body: some View {
         VStack(spacing: 0) {
-            GlobalSearchResultListRowHairline(foreground: separatorForeground)
+            if showsTopHairline {
+                GlobalSearchResultListRowHairline(foreground: separatorForeground)
+            }
 
             HStack(alignment: .center, spacing: GlobalSearchResultListRowLayout.rowContentSpacing) {
                 leading()
