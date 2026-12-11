@@ -38,6 +38,8 @@ struct FriendSharedDiveDetailView: View {
     @State private var panelScrollRequest: DiveOverviewPanelScrollRequest?
     @State private var didConsumeScrollToTaggedBuddies = false
     @State private var didConsumeOpenCommentsOnAppear = false
+    /// Landscape Media: tab picker follows play/pause chrome. Back stays.
+    @State private var showsLandscapeMediaNavigationMenu = true
 
     private var currentUID: String? {
         GoDiveFirestoreUserProfileMapping.loadCachedFirebaseUID()
@@ -91,6 +93,9 @@ struct FriendSharedDiveDetailView: View {
         }
         .environment(\.diveOverviewPanelScrollRequest, panelScrollRequest)
         .hidesBottomTabBarWhenPushed()
+        .onPreferenceChange(LandscapeMediaNavigationMenuVisibilityKey.self) { isVisible in
+            showsLandscapeMediaNavigationMenu = isVisible
+        }
         .accessibilityIdentifier("FriendSharedDiveDetail.Root")
         .fullScreenCover(isPresented: $isFriendSharedMediaFullscreenPresented) {
             FriendSharedMediaFullscreenView(
@@ -1014,11 +1019,13 @@ struct FriendSharedDiveDetailView: View {
                     Spacer(minLength: 0)
                 }
                 center()
+                    .landscapeMediaNavigationMenuChrome(isVisible: showsLandscapeMediaNavigationMenu)
             }
             .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, AppTheme.Spacing.md)
         .padding(.top, AppTheme.Spacing.sm)
+        .animation(.easeInOut(duration: 0.18), value: showsLandscapeMediaNavigationMenu)
         .zIndex(1_000)
         .allowsHitTesting(true)
     }
@@ -1135,6 +1142,14 @@ struct FriendSharedActivityMediaHeroView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .preference(
+            key: LandscapeMediaNavigationMenuVisibilityKey.self,
+            value: DiveActivityMediaPresentation.showsLandscapeMediaNavigationMenu(
+                isLandscape: isLandscape,
+                isMediaTabSelected: isMediaTabSelected,
+                showsPlaybackChrome: showsPlaybackChrome
+            )
+        )
         .accessibilityIdentifier("FriendSharedDiveDetail.MediaBackground")
         .onAppear { syncSelectionToMedia() }
         .onChange(of: mediaIDsSignature) { _, _ in

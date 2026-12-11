@@ -119,6 +119,14 @@ struct ActivityMediaBackgroundView<Media: PhotoLibraryMediaRow>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .preference(
+            key: LandscapeMediaNavigationMenuVisibilityKey.self,
+            value: DiveActivityMediaPresentation.showsLandscapeMediaNavigationMenu(
+                isLandscape: isLandscape,
+                isMediaTabSelected: isMediaTabSelected,
+                showsPlaybackChrome: showsPlaybackChrome
+            )
+        )
         .accessibilityElement(children: .contain)
         .accessibilityLabel(backgroundAccessibilityLabel)
         .accessibilityIdentifier("DiveActivity.MediaBackground")
@@ -499,3 +507,21 @@ struct ActivityMediaBackgroundView<Media: PhotoLibraryMediaRow>: View {
 
 typealias DiveActivityMediaBackgroundView = ActivityMediaBackgroundView<DiveMediaPhoto>
 typealias SnorkelActivityMediaBackgroundView = ActivityMediaBackgroundView<SnorkelMediaPhoto>
+
+/// Published by the landscape media hero so the activity back row can drop the tab picker and trailing menu.
+enum LandscapeMediaNavigationMenuVisibilityKey: PreferenceKey {
+    static var defaultValue: Bool { true }
+
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = nextValue()
+    }
+}
+
+extension View {
+    /// Fades tab-picker / trailing menu chrome that follows landscape play/pause visibility.
+    func landscapeMediaNavigationMenuChrome(isVisible: Bool) -> some View {
+        opacity(isVisible ? 1 : 0)
+            .allowsHitTesting(isVisible)
+            .accessibilityHidden(!isVisible)
+    }
+}

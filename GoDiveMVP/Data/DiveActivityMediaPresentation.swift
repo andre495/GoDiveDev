@@ -122,6 +122,18 @@ enum DiveActivityMediaPresentation: Sendable {
         isLandscape && hasMedia
     }
 
+    /// Landscape **Media** hides the tab picker and trailing menu with play/pause chrome. The back button stays.
+    nonisolated static func showsLandscapeMediaNavigationMenu(
+        isLandscape: Bool,
+        isMediaTabSelected: Bool,
+        showsPlaybackChrome: Bool
+    ) -> Bool {
+        if isLandscape && isMediaTabSelected {
+            return showsPlaybackChrome
+        }
+        return true
+    }
+
     /// Breathing room between the capture oval and the top edge of the overview sheet.
     nonisolated static let captureOverlayClearanceAboveSheet: CGFloat = 10
 

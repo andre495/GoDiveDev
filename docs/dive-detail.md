@@ -97,7 +97,7 @@ Rotate your phone sideways on dive detail:
 
 - **Map** fills the screen interactively; the sheet hides.
 - **Tank** shows a wide depth chart with media markers on the profile.
-- **Media** uses a full-bleed pager.
+- **Media** uses a full-bleed pager. Tap the picture to hide the tab picker, the more menu, and the playback controls; **Back** stays. Tap again to bring them back. Snorkel and a friend’s shared activity do the same.
 
 Portrait returns the sheet layout.
 

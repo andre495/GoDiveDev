@@ -65,6 +65,8 @@ struct ViewSingleSnorkelActivity: View {
     @State private var buddyTagMediaID: UUID?
     @State private var fishialIdentifyMediaID: UUID?
     @State private var showsFriendShareSettings = false
+    /// Landscape Media: tab picker and trailing menu follow play/pause chrome. Back stays.
+    @State private var showsLandscapeMediaNavigationMenu = true
     @State private var showsMapStatsEditSheet = false
     @State private var showsMapNotesEditSheet = false
     @State private var showsMapBuddiesEditSheet = false
@@ -83,6 +85,9 @@ struct ViewSingleSnorkelActivity: View {
                 activityTopChrome
                     .zIndex(1_000)
                 mediaImportOverlayIfNeeded
+            }
+            .onPreferenceChange(LandscapeMediaNavigationMenuVisibilityKey.self) { isVisible in
+                showsLandscapeMediaNavigationMenu = isVisible
             }
         }
         .diveActivityLandscapeOrientation()
@@ -230,17 +235,20 @@ struct ViewSingleSnorkelActivity: View {
                     SecondaryDestinationBackButton()
                     Spacer(minLength: 0)
                     activityFriendShareEditButton
+                        .landscapeMediaNavigationMenuChrome(isVisible: showsLandscapeMediaNavigationMenu)
                 }
                 SnorkelActivityIconTabBar(
                     selection: $selectedActivityTab,
                     onSelect: selectSnorkelActivityTab
                 )
+                .landscapeMediaNavigationMenuChrome(isVisible: showsLandscapeMediaNavigationMenu)
             }
             .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, AppTheme.Spacing.md)
         .padding(.top, AppTheme.Spacing.sm)
         .animation(nil, value: overviewSheetDetent)
+        .animation(.easeInOut(duration: 0.18), value: showsLandscapeMediaNavigationMenu)
     }
 
     private var activityFriendShareEditButton: some View {

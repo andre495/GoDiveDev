@@ -101,6 +101,8 @@ struct ViewSingleActivity: View {
     /// Guards redundant focus application within a single appear cycle when media is already loaded.
     @State private var didApplyInitialMediaFocus = false
     @State private var showsFriendShareSettings = false
+    /// Landscape Media: tab picker and trailing menu follow play/pause chrome. Back stays.
+    @State private var showsLandscapeMediaNavigationMenu = true
     /// Local-first publish checkpoint banner — pending + friends + global share (detent gated in overlay).
     @State private var showsPublishCheckpointBanner = false
     @State private var publishCheckpointBannerExitDirection =
@@ -143,6 +145,9 @@ struct ViewSingleActivity: View {
 
                 activityTopChrome
                     .zIndex(1_000)
+            }
+            .onPreferenceChange(LandscapeMediaNavigationMenuVisibilityKey.self) { isVisible in
+                showsLandscapeMediaNavigationMenu = isVisible
             }
             .overlay {
                 mediaImportOverlayIfNeeded
@@ -697,15 +702,18 @@ struct ViewSingleActivity: View {
                     SecondaryDestinationBackButton(onWillDismiss: requestOverviewMapTeardown)
                     Spacer(minLength: 0)
                     activityFriendShareEditButton
+                        .landscapeMediaNavigationMenuChrome(isVisible: showsLandscapeMediaNavigationMenu)
                 }
 
                 activityIconTabBar
+                    .landscapeMediaNavigationMenuChrome(isVisible: showsLandscapeMediaNavigationMenu)
             }
             .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, AppTheme.Spacing.md)
         .padding(.top, AppTheme.Spacing.sm)
         .animation(nil, value: overviewSheetDetent)
+        .animation(.easeInOut(duration: 0.18), value: showsLandscapeMediaNavigationMenu)
         .allowsHitTesting(true)
     }
 

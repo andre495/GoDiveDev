@@ -2282,6 +2282,37 @@ struct DiveActivityMediaTests {
             )
         }
 
+        @Test func diveActivityMediaPresentation_landscapeNavigationMenu_hidesWithPlaybackChrome() {
+            #expect(
+                DiveActivityMediaPresentation.showsLandscapeMediaNavigationMenu(
+                    isLandscape: true,
+                    isMediaTabSelected: true,
+                    showsPlaybackChrome: true
+                )
+            )
+            #expect(
+                !DiveActivityMediaPresentation.showsLandscapeMediaNavigationMenu(
+                    isLandscape: true,
+                    isMediaTabSelected: true,
+                    showsPlaybackChrome: false
+                )
+            )
+            #expect(
+                DiveActivityMediaPresentation.showsLandscapeMediaNavigationMenu(
+                    isLandscape: false,
+                    isMediaTabSelected: true,
+                    showsPlaybackChrome: false
+                )
+            )
+            #expect(
+                DiveActivityMediaPresentation.showsLandscapeMediaNavigationMenu(
+                    isLandscape: true,
+                    isMediaTabSelected: false,
+                    showsPlaybackChrome: false
+                )
+            )
+        }
+
         @Test func diveActivityMediaPresentation_captureOverlayBottomInset_sitsAboveSheetAtMinimized() {
             let layoutHeight: CGFloat = 800
             let bottomSafeInset: CGFloat = 34
