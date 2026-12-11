@@ -34,6 +34,66 @@ struct MediaMomentaryPinchZoomTests {
                 bounds: .zero
             ) == .center
         )
+        #expect(MediaMomentaryPinchZoom.unitAnchor(x: 1.4, y: -0.2) == MediaMomentaryPinchZoom.Anchor(x: 1, y: 0))
+        #expect(MediaMomentaryPinchZoom.magnifiedScale(baseline: 2, magnification: 2) == 4)
+        #expect(MediaMomentaryPinchZoom.magnifiedScale(baseline: 2, magnification: 0.1) == 1)
+    }
+
+    @Test func mediaMomentaryPinchZoom_holdsThePinchUntilItReturnsToIdentity() {
+        let bounds = CGSize(width: 200, height: 100)
+        let baseline = MediaMomentaryPinchZoom.PinchBaseline(
+            scale: 1,
+            offset: .zero,
+            anchor: MediaMomentaryPinchZoom.Anchor(x: 1, y: 0.5)
+        )
+        let zoomed = MediaMomentaryPinchZoom.transform(
+            baseline: baseline,
+            magnification: 2,
+            bounds: bounds
+        )
+        let anchorX = (baseline.anchor.x - 0.5) * bounds.width
+        let before = anchorX * baseline.scale + baseline.offset.width
+        let after = anchorX * zoomed.scale + zoomed.offset.width
+        #expect(zoomed.scale == 2)
+        #expect(zoomed.holdsZoom)
+        #expect(before == after)
+        #expect(
+            MediaMomentaryPinchZoom.settled(zoomed) == zoomed
+        )
+
+        let held = MediaMomentaryPinchZoom.transform(
+            baseline: MediaMomentaryPinchZoom.PinchBaseline(
+                scale: zoomed.scale,
+                offset: zoomed.offset,
+                anchor: MediaMomentaryPinchZoom.Anchor(x: 0, y: 0.5)
+            ),
+            magnification: 1,
+            bounds: bounds
+        )
+        #expect(held == zoomed)
+
+        let panned = MediaMomentaryPinchZoom.panned(
+            zoomed.offset,
+            translation: CGSize(width: 1_000, height: -1_000),
+            scale: zoomed.scale,
+            bounds: bounds
+        )
+        let maxX = (zoomed.scale - 1) * bounds.width / 2
+        let maxY = (zoomed.scale - 1) * bounds.height / 2
+        #expect(panned.width == maxX)
+        #expect(panned.height == -maxY)
+
+        let released = MediaMomentaryPinchZoom.transform(
+            baseline: MediaMomentaryPinchZoom.PinchBaseline(
+                scale: zoomed.scale,
+                offset: zoomed.offset,
+                anchor: .center
+            ),
+            magnification: 0.2,
+            bounds: bounds
+        )
+        #expect(released == .identity)
+        #expect(MediaMomentaryPinchZoom.settled(released) == .identity)
     }
 
     @Test func mediaMomentaryPinchZoom_releaseSuppressesTheTrailingDrag() {

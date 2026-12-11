@@ -101,7 +101,7 @@ Tap a buddy for:
 
 On a buddy who is **not** already a GoDive friend, a blue **+** sits on the lower-right of their avatar (slightly overlapping the circle). Tap it to create a share link and open Messages — if that buddy is linked to a phone contact, the message goes to their number; otherwise the recipient field stays empty so you can pick who to send it to.
 
-Tap a dive or photo to open dive detail or full-screen media. In full-screen media, pinch to zoom a photo or a playing video — it snaps back when you let go. The Home-style dive chip (lower left) opens the dive; **buddy** and **fish** share one glass control (lower right) and turn blue when that media is tagged. Tap **⋯** (upper right) to edit the buddy — change name and photo, **Connect to Contact** / **Change contact**, or **Disconnect contact**.
+Tap a dive or photo to open dive detail or full-screen media. In full-screen media, pinch to zoom a photo or a playing video — the zoom stays when you let go. Drag to look around, and pinch back out to swipe or close. The Home-style dive chip (lower left) opens the dive; **buddy** and **fish** share one glass control (lower right) and turn blue when that media is tagged. Tap **⋯** (upper right) to edit the buddy — change name and photo, **Connect to Contact** / **Change contact**, or **Disconnect contact**.
 
 ### Tag buddies on a dive
 

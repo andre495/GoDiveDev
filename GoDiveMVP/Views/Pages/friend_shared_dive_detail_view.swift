@@ -1150,6 +1150,9 @@ struct FriendSharedActivityMediaHeroView: View {
 
     @State private var isPlaybackPausedByUser = false
     @State private var showsPlaybackChrome = true
+    @State private var landscapePinchSession = MediaMomentaryPinchZoomSession()
+    @State private var isLandscapePinchActive = false
+    @State private var isLandscapeZoomHeld = false
 
     private var showsBackgroundMedia: Bool {
         DiveActivityMediaPresentation.showsBackgroundPhotos(for: sheetDetent)
@@ -1261,18 +1264,7 @@ struct FriendSharedActivityMediaHeroView: View {
     }
 
     private var landscapeMediaPager: some View {
-        Group {
-            if showsLandscapeGridStyleChrome {
-                mediaPager
-                    .simultaneousGesture(
-                        TapGesture().onEnded { _ in
-                            toggleLandscapePlaybackChrome()
-                        }
-                    )
-            } else {
-                mediaPager
-            }
-        }
+        mediaPager
     }
 
     private var mediaPager: some View {
@@ -1285,6 +1277,9 @@ struct FriendSharedActivityMediaHeroView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 0) {
                     ForEach(items) { item in
+                        let zoomEnabled = showsGridChrome
+                            && isMediaTabSelected
+                            && selectedMediaID == item.mediaID
                         FriendSharedActivityMediaHeroPageView(
                             item: item,
                             isVideoPlaybackActive: shouldPlayBackgroundVideo && selectedMediaID == item.mediaID,
@@ -1304,23 +1299,38 @@ struct FriendSharedActivityMediaHeroView: View {
                             heroFitFillProgress: heroProgress,
                             heroBandRect: heroBand
                         )
+                        .allowsHitTesting(!zoomEnabled)
                         .containerRelativeFrame(.horizontal, count: 1, span: 1, spacing: 0)
                         .frame(height: viewportSize.height)
                         .background(Color.black)
+                        .mediaMomentaryPinchZoom(
+                            isEnabled: zoomEnabled,
+                            session: landscapePinchSession,
+                            onActiveChange: { isLandscapePinchActive = $0 },
+                            onHeldChange: { isLandscapeZoomHeld = $0 },
+                            onSingleTap: zoomEnabled ? { toggleLandscapePlaybackChrome() } : nil
+                        )
                         .id(item.mediaID)
                     }
                 }
                 .scrollTargetLayout()
             }
             .scrollTargetBehavior(.paging)
+            .scrollDisabled(
+                showsGridChrome
+                    && isMediaTabSelected
+                    && (isLandscapePinchActive || isLandscapeZoomHeld)
+            )
             .scrollPosition(id: $selectedMediaID)
             .frame(width: viewportSize.width, height: viewportSize.height)
             .clipped()
             .contentShape(Rectangle())
-            .onTapGesture {
-                guard !showsLandscapeGridStyleChrome else { return }
-                onOpenFullscreen?()
-            }
+            .simultaneousGesture(
+                TapGesture().onEnded { _ in
+                    guard !showsGridChrome else { return }
+                    onOpenFullscreen?()
+                }
+            )
             .task(id: prefetchToken) {
                 await prefetchFriendSharedMedia()
             }

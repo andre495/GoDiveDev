@@ -52,6 +52,9 @@ struct ActivityMediaBackgroundView<Media: PhotoLibraryMediaRow>: View {
     @State private var pagerLayoutReaffirmTask: Task<Void, Never>?
     @State private var isPlaybackPausedByUser = false
     @State private var showsPlaybackChrome = true
+    @State private var landscapePinchSession = MediaMomentaryPinchZoomSession()
+    @State private var isLandscapePinchActive = false
+    @State private var isLandscapeZoomHeld = false
 
     private var showsMarineLifeTagButton: Bool {
         onTagMarineLife != nil
@@ -174,18 +177,7 @@ struct ActivityMediaBackgroundView<Media: PhotoLibraryMediaRow>: View {
     }
 
     private var landscapeMediaPager: some View {
-        Group {
-            if showsLandscapeGridStyleChrome {
-                mediaPager
-                    .simultaneousGesture(
-                        TapGesture().onEnded { _ in
-                            toggleLandscapePlaybackChrome()
-                        }
-                    )
-            } else {
-                mediaPager
-            }
-        }
+        mediaPager
     }
 
     private var mediaPager: some View {
@@ -198,6 +190,9 @@ struct ActivityMediaBackgroundView<Media: PhotoLibraryMediaRow>: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 0) {
                         ForEach(mediaItems, id: \.id) { item in
+                            let zoomEnabled = showsGridChrome
+                                && isMediaTabSelected
+                                && selectedMediaID == item.id
                             ActivityMediaItemView(
                                 media: item,
                                 timeZoneOffsetSeconds: timeZoneOffsetSeconds,
@@ -231,15 +226,28 @@ struct ActivityMediaBackgroundView<Media: PhotoLibraryMediaRow>: View {
                                 && isPlaybackPausedByUser
                                 && selectedMediaID == item.id
                         )
+                            .allowsHitTesting(!zoomEnabled)
                             .containerRelativeFrame(.horizontal, count: 1, span: 1, spacing: 0)
                             .frame(height: viewportSize.height)
                             .background(Color.black)
+                            .mediaMomentaryPinchZoom(
+                                isEnabled: zoomEnabled,
+                                session: landscapePinchSession,
+                                onActiveChange: { isLandscapePinchActive = $0 },
+                                onHeldChange: { isLandscapeZoomHeld = $0 },
+                                onSingleTap: zoomEnabled ? { toggleLandscapePlaybackChrome() } : nil
+                            )
                             .id(item.id)
                         }
                     }
                     .scrollTargetLayout()
                 }
                 .scrollTargetBehavior(.paging)
+                .scrollDisabled(
+                    showsGridChrome
+                        && isMediaTabSelected
+                        && (isLandscapePinchActive || isLandscapeZoomHeld)
+                )
                 .scrollPosition(id: $selectedMediaID)
                 .frame(width: viewportSize.width, height: viewportSize.height)
                 .clipped()

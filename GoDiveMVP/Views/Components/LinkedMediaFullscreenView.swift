@@ -288,7 +288,8 @@ struct LinkedMediaFullscreenView: View {
                     .mediaMomentaryPinchZoom(
                         isEnabled: !isTagSheetPresented,
                         session: pinchSession,
-                        before: interactionGesture(containerSize: containerSize)
+                        before: interactionGesture(containerSize: containerSize),
+                        resetToken: selectedMediaID.map(AnyHashable.init)
                     ) { active in
                         guard active else { return }
                         horizontalDragTranslation = 0
