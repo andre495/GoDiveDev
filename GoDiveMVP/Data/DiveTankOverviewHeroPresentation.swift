@@ -95,9 +95,10 @@ enum DiveTankOverviewHeroPresentation: Sendable {
     /// Depth + gas stroke / dark underfill opacity while collapsing from **large** (fades out early on pull-down).
     nonisolated static func profileStrokeAndUnderfillOpacity(
         sheetDetent: DiveActivityOverviewDetent,
-        collapseProgress: CGFloat
+        collapseProgress: CGFloat,
+        isLandscape: Bool = false
     ) -> CGFloat {
-        if sheetDetent == .minimized {
+        if isLandscape || sheetDetent == .minimized {
             return 1
         }
         let t = min(1, max(0, collapseProgress))
@@ -128,11 +129,16 @@ enum DiveTankOverviewHeroPresentation: Sendable {
     }
 
     /// Depth + gas polylines draw progressively when entering **minimized**.
+    /// Landscape always shows the finished stroke — rotation cancels the portrait trim.
     nonisolated static func profileLineRevealProgress(
         sheetDetent: DiveActivityOverviewDetent,
-        minimizedRevealProgress: CGFloat
+        minimizedRevealProgress: CGFloat,
+        isLandscape: Bool = false
     ) -> CGFloat {
-        sheetDetent == .minimized ? min(1, max(0, minimizedRevealProgress)) : 1
+        if isLandscape {
+            return 1
+        }
+        return sheetDetent == .minimized ? min(1, max(0, minimizedRevealProgress)) : 1
     }
 
     /// Water top-half fade after snap to **minimized** (**0** = full water, **1** = top half gone).

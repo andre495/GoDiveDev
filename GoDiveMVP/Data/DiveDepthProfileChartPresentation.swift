@@ -48,6 +48,12 @@ enum DiveDepthProfileChartPresentation: Sendable {
     /// Gas-line plot uses one averaged sample per interval; scrub still reads every raw point.
     nonisolated static let pressureLineDownsampleIntervalSeconds: Double = 5
 
+    /// Fully revealed strokes skip `.trim`. A rotation resize with animations disabled
+    /// otherwise keeps the presentation trim at 0 and the line never paints.
+    nonisolated static func drawsUntrimmedProfileStroke(revealProgress: CGFloat) -> Bool {
+        revealProgress >= 0.999
+    }
+
     nonisolated static func depthAxisMaximumMeters(
         dataMaxMeters: Double,
         hintMeters: Double = 0

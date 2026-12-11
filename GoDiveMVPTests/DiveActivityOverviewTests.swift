@@ -1534,6 +1534,13 @@ struct DiveActivityOverviewTests {
                     collapseProgress: 1
                 ) == 1
             )
+            #expect(
+                DiveTankOverviewHeroPresentation.profileStrokeAndUnderfillOpacity(
+                    sheetDetent: .large,
+                    collapseProgress: 1,
+                    isLandscape: true
+                ) == 1
+            )
             #expect(DiveTankOverviewHeroPresentation.profileStrokeFadeCompleteCollapseProgress == 0.22)
         }
 
@@ -1703,6 +1710,18 @@ struct DiveActivityOverviewTests {
                     minimizedRevealProgress: 0.25
                 ) == 0.25
             )
+            #expect(
+                DiveTankOverviewHeroPresentation.profileLineRevealProgress(
+                    sheetDetent: .minimized,
+                    minimizedRevealProgress: 0,
+                    isLandscape: true
+                ) == 1
+            )
+        }
+
+        @Test func diveDepthProfileChartPresentation_drawsUntrimmedProfileStroke_whenFullyRevealed() {
+            #expect(DiveDepthProfileChartPresentation.drawsUntrimmedProfileStroke(revealProgress: 1))
+            #expect(!DiveDepthProfileChartPresentation.drawsUntrimmedProfileStroke(revealProgress: 0.5))
         }
 
         @Test func diveTankOverviewHeroPresentation_large_portraitProfileChart_inHeroBand() {

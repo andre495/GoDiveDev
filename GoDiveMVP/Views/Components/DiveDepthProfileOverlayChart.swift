@@ -553,6 +553,41 @@ private struct DiveDepthProfileWaterFillPlotLayer: View, Equatable {
     }
 }
 
+/// Gas stroke built in the view’s layout rect. A pre-baked `Path.trim` stays empty when
+/// rotation resizes the plot with animations disabled.
+private struct DiveDepthProfileGasLineShape: Shape {
+    var samples: [DiveDepthProfilePressureSample]
+    var viewport: DiveDepthProfileChartViewport
+    var axisMaxDepth: Double
+    var minDepthMeters: Double
+    var maxDepthMeters: Double
+    var minPressurePSI: Double
+    var maxPressurePSI: Double
+    var topBufferFraction: Double
+    var horizontalEdgeBufferFraction: CGFloat
+    var reveal: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let full = DiveDepthProfileChartPresentation.pressureProfileLinePath(
+            samples: samples,
+            in: rect,
+            viewport: viewport,
+            axisMaxDepthMeters: axisMaxDepth,
+            minDepthMeters: minDepthMeters,
+            maxDepthMeters: maxDepthMeters,
+            minPressurePSI: minPressurePSI,
+            maxPressurePSI: maxPressurePSI,
+            topBufferFraction: topBufferFraction,
+            horizontalEdgeBufferFraction: horizontalEdgeBufferFraction
+        )
+        let clamped = min(1, max(reveal, 0))
+        guard !DiveDepthProfileChartPresentation.drawsUntrimmedProfileStroke(revealProgress: clamped) else {
+            return full
+        }
+        return full.trimmedPath(from: 0, to: clamped)
+    }
+}
+
 /// Depth / gas / underfill layers that do not depend on scrub index or the collapse stroke fade
 /// (opacity is applied by the caller so drags never rebuild the O(n) paths).
 private struct DiveDepthProfileStaticPlotLayer: View, Equatable {
@@ -622,22 +657,22 @@ private struct DiveDepthProfileStaticPlotLayer: View, Equatable {
             )
             .offset(x: rect.minX, y: rect.minY)
 
-            // Depth stays flattened for drag perf. The gas stroke is a live trim: drawingGroup
-            // drops it when the hero scale/position snaps on rotation (animations disabled).
             depthPolyline
                 .drawingGroup()
 
+            mediaMarkerLayer
+                .opacity(Double(lineReveal))
+        }
+        .frame(width: rect.width, height: rect.height)
+        // Above the flattened depth stroke. `.trim` on that layer stays at 0 after rotation.
+        .overlay(alignment: .topLeading) {
             if showsGasOverlay, let pressureScale {
                 pressurePolyline(
                     pressureSamples: linePressureSamples,
                     pressureScale: pressureScale
                 )
             }
-
-            mediaMarkerLayer
-                .opacity(Double(lineReveal))
         }
-        .frame(width: rect.width, height: rect.height)
         .position(x: rect.midX, y: rect.midY)
         .clipShape(Rectangle())
     }
@@ -663,23 +698,24 @@ private struct DiveDepthProfileStaticPlotLayer: View, Equatable {
         pressureSamples: [DiveDepthProfilePressureSample],
         pressureScale: PressureScale
     ) -> some View {
-        DiveDepthProfileChartPresentation.pressureProfileLinePath(
+        DiveDepthProfileGasLineShape(
             samples: pressureSamples,
-            in: rect,
             viewport: viewport,
-            axisMaxDepthMeters: axisMaxDepth,
+            axisMaxDepth: axisMaxDepth,
             minDepthMeters: pressureScale.minDepthMeters,
             maxDepthMeters: pressureScale.maxDepthMeters,
             minPressurePSI: pressureScale.minPressurePSI,
             maxPressurePSI: pressureScale.maxPressurePSI,
             topBufferFraction: topBufferFraction,
-            horizontalEdgeBufferFraction: horizontalEdgeBufferFraction
+            horizontalEdgeBufferFraction: horizontalEdgeBufferFraction,
+            reveal: lineReveal
         )
-        .trim(from: 0, to: lineReveal)
         .stroke(
             AppTheme.Colors.tankGasAccent,
             style: StrokeStyle(lineWidth: 2.25, lineCap: .round, lineJoin: .round)
         )
+        .frame(width: rect.width, height: rect.height, alignment: .topLeading)
+        .allowsHitTesting(false)
     }
 
     private var mediaMarkerLayer: some View {

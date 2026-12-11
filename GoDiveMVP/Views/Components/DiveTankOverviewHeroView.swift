@@ -84,7 +84,8 @@ struct DiveTankOverviewHeroView: View {
     private var profileStrokeAndUnderfillOpacity: CGFloat {
         DiveTankOverviewHeroPresentation.profileStrokeAndUnderfillOpacity(
             sheetDetent: sheetDetent,
-            collapseProgress: collapseProgress
+            collapseProgress: collapseProgress,
+            isLandscape: isLandscape
         )
     }
 
@@ -167,7 +168,8 @@ struct DiveTankOverviewHeroView: View {
     private var chartProfileLineRevealProgress: CGFloat {
         DiveTankOverviewHeroPresentation.profileLineRevealProgress(
             sheetDetent: sheetDetent,
-            minimizedRevealProgress: profileLineRevealProgress
+            minimizedRevealProgress: profileLineRevealProgress,
+            isLandscape: isLandscape
         )
     }
 
@@ -279,8 +281,6 @@ struct DiveTankOverviewHeroView: View {
                         ),
                         onScrubCalloutChange: { scrubCallout = $0 }
                     )
-                    // Resolve plot strokes before scale/position so rotation doesn't drop the gas line.
-                    .geometryGroup()
                     .frame(width: chartBaseFrame.width, height: chartBaseFrame.height)
                     .scaleEffect(x: 1, y: chartTransform.scaleY, anchor: .center)
                     .position(x: chartBaseFrame.midX, y: chartTransform.centerY)
