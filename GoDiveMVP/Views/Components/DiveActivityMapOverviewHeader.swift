@@ -13,6 +13,7 @@ struct DiveActivityMapOverviewHeader: View {
     let siteTitle: String
     let linkedCatalogSiteID: UUID?
     var onOpenLinkedSite: (() -> Void)?
+    var onEditActivityName: (() -> Void)?
     let regionCountryLine: String?
     let dateDashTimeLine: String
     /// When set, shows buddy avatar + name above the site title and moves activity identity to the site row.
@@ -46,19 +47,10 @@ struct DiveActivityMapOverviewHeader: View {
                     .foregroundStyle(AppTheme.Colors.secondaryText)
                     .accessibilityIdentifier("DiveOverview.SharedFrom")
             }
-            if usesBuddyOwnerHeader {
-                siteTitleWithTrailingIdentity
-            } else {
-                if showsIdentityLeadingRow {
-                    identityLeadingRow
-                }
-
-                DiveActivityLinkedSiteTitle(
-                    title: siteTitle,
-                    linkedCatalogSiteID: linkedCatalogSiteID,
-                    onOpenLinkedSite: onOpenLinkedSite
-                )
+            if !usesBuddyOwnerHeader, showsIdentityLeadingRow {
+                identityLeadingRow
             }
+            siteTitleRow
 
             if let regionCountryLine, !regionCountryLine.isEmpty {
                 Text(regionCountryLine)
@@ -73,11 +65,7 @@ struct DiveActivityMapOverviewHeader: View {
                 .multilineTextAlignment(.leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            onTapNonOwnerContent?()
-        }
-        .accessibilityElement(children: .combine)
+        .modifier(DiveOverviewNonOwnerTapModifier(onTap: onTapNonOwnerContent))
     }
 
     private var usesBuddyOwnerHeader: Bool {
@@ -90,18 +78,30 @@ struct DiveActivityMapOverviewHeader: View {
         identityLeadingSymbolName != nil || diveNumberChip != nil
     }
 
-    private var siteTitleWithTrailingIdentity: some View {
+    private var siteTitleRow: some View {
         HStack(alignment: .center, spacing: AppTheme.Spacing.sm) {
             DiveActivityLinkedSiteTitle(
                 title: siteTitle,
                 linkedCatalogSiteID: linkedCatalogSiteID,
-                onOpenLinkedSite: onOpenLinkedSite
+                onOpenLinkedSite: onOpenLinkedSite,
+                onEditActivityName: onEditActivityName,
+                showsEditButton: !usesBuddyOwnerHeader
             )
 
-            if showsIdentityLeadingRow {
+            if usesBuddyOwnerHeader, showsIdentityLeadingRow {
                 identityTrailingCluster
             }
+
+            if usesBuddyOwnerHeader, showsActivityNameEditButton, let onEditActivityName {
+                ActivityNameEditButton(action: onEditActivityName)
+            }
         }
+    }
+
+    private var showsActivityNameEditButton: Bool {
+        DiveActivityOverviewPresentation.siteTitleLinksToCatalogOverview(
+            linkedCatalogSiteID: linkedCatalogSiteID
+        ) && onEditActivityName != nil
     }
 
     @ViewBuilder
@@ -239,5 +239,23 @@ struct DiveActivityMapOverviewHeader: View {
                     }
             }
             .accessibilityLabel("Dive number \(title)")
+    }
+}
+
+/// Friend minimized headers expand on tap. Own activities leave the site title as its own button.
+private struct DiveOverviewNonOwnerTapModifier: ViewModifier {
+    var onTap: (() -> Void)?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let onTap {
+            content
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onTap)
+                .accessibilityElement(children: .combine)
+        } else {
+            content
+                .accessibilityElement(children: .contain)
+        }
     }
 }

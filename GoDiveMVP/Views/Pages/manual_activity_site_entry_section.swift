@@ -12,6 +12,8 @@ enum ManualActivitySiteField: Hashable {
 struct ManualActivitySiteEntrySection: View {
     var accessibilityPrefix: String
     var footerText: String
+    var sectionTitle: String = "Site"
+    var nameFieldPrompt: String = "Site name"
     var catalogSites: [ManualSnorkelCatalogSite]
 
     @Binding var siteQuery: String
@@ -80,7 +82,7 @@ struct ManualActivitySiteEntrySection: View {
 
     var body: some View {
         Section {
-            TextField("Site name", text: $siteQuery)
+            TextField(nameFieldPrompt, text: $siteQuery)
                 .focused(focusedField, equals: .siteName)
                 .textInputAutocapitalization(.words)
                 .submitLabel(.done)
@@ -243,7 +245,7 @@ struct ManualActivitySiteEntrySection: View {
                 .accessibilityIdentifier("\(accessibilityPrefix).SiteMapPreview")
             }
         } header: {
-            Text("Site")
+            Text(sectionTitle)
         } footer: {
             Text(footerText)
         }

@@ -11,6 +11,21 @@ enum SnorkelActivityOverviewPresentation {
         )
     }
 
+    nonisolated static func siteHeaderTitle(
+        siteName: String?,
+        startTime: Date,
+        timeZoneOffsetSeconds: Int?
+    ) -> String {
+        DiveActivityOverviewPresentation.siteHeaderTitle(
+            siteName: siteName,
+            fallback: DiveActivityOverviewPresentation.untitledActivityTitle(
+                kind: .snorkel,
+                startTime: startTime,
+                timeZoneOffsetSeconds: timeZoneOffsetSeconds
+            )
+        )
+    }
+
     nonisolated static func mapOverviewStatsLayout(
         durationMinutes: Int,
         swimDistanceMeters: Double?,

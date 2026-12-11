@@ -30,6 +30,7 @@ struct DiveActivityTankCollapsedSummary: View {
         .accessibilityLabel(
             "\(titleText), \(dateText), dive \(diveNumberText), start \(startPressureText), end \(endPressureText)"
         )
+        .diveOverviewCollapsedExpandOnTap()
     }
 
     private func summaryChip(label: String, value: String) -> some View {

@@ -38,6 +38,7 @@ struct ActivityPhotosPanelContent<Media: PhotoLibraryMediaRow>: View {
     var siteTitle: String? = nil
     var linkedCatalogSiteID: UUID? = nil
     var onOpenLinkedSite: (() -> Void)? = nil
+    var onEditActivityName: (() -> Void)? = nil
     var regionCountryLine: String? = nil
     var dateDashTimeLine: String? = nil
     @Binding var mediaPickerItems: [PhotosPickerItem]
@@ -219,6 +220,7 @@ struct ActivityPhotosPanelContent<Media: PhotoLibraryMediaRow>: View {
                 siteTitle: siteTitle,
                 linkedCatalogSiteID: linkedCatalogSiteID,
                 onOpenLinkedSite: onOpenLinkedSite,
+                onEditActivityName: onEditActivityName,
                 regionCountryLine: regionCountryLine,
                 dateDashTimeLine: dateDashTimeLine
             )

@@ -2,6 +2,21 @@ import CoreGraphics
 import Foundation
 import SwiftData
 
+/// Dive vs snorkel for the untitled activity name.
+enum ActivityUntitledNameKind: Sendable, Equatable {
+    case dive
+    case snorkel
+
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        switch (lhs, rhs) {
+        case (.dive, .dive), (.snorkel, .snorkel):
+            return true
+        default:
+            return false
+        }
+    }
+}
+
 /// Map overview stat icons — top-level for **nonisolated** **`Equatable`** (Swift 6).
 enum DiveActivityMapOverviewStatIcon: Sendable, Equatable {
     case clock
@@ -27,6 +42,35 @@ enum DiveActivityOverviewPresentation: Sendable {
     nonisolated static func siteHeaderTitle(siteName: String?, fallback: String) -> String {
         let trimmed = siteName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmed.isEmpty ? fallback : trimmed
+    }
+
+    /// Untitled dive or snorkel — **New Dive 12/11** / **New Snorkel 12/11** from the activity’s local start date.
+    nonisolated static func untitledActivityTitle(
+        kind: ActivityUntitledNameKind,
+        startTime: Date,
+        timeZoneOffsetSeconds: Int?
+    ) -> String {
+        let noun = kind == .snorkel ? "Snorkel" : "Dive"
+        let monthDay = monthDayLabel(
+            startTime: startTime,
+            timeZoneOffsetSeconds: timeZoneOffsetSeconds
+        )
+        return "New \(noun) \(monthDay)"
+    }
+
+    /// Numeric month/day in the activity timezone (**12/11**, **1/5**).
+    nonisolated static func monthDayLabel(
+        startTime: Date,
+        timeZoneOffsetSeconds: Int?
+    ) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = DiveActivityTimePresentation.resolvedTimeZone(
+            forOffsetSeconds: timeZoneOffsetSeconds
+        )
+        formatter.dateFormat = "M/d"
+        return formatter.string(from: startTime)
     }
 
     /// **`true`** when the overview title should open **`ExploreDiveSiteDetailView`** (linked catalog site only).

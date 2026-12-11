@@ -67,6 +67,7 @@ struct ViewSingleSnorkelActivity: View {
     @State private var showsFriendShareSettings = false
     /// Landscape Media: tab picker and trailing menu follow play/pause chrome. Back stays.
     @State private var showsLandscapeMediaNavigationMenu = true
+    @State private var showsActivitySiteEditSheet = false
     @State private var showsMapStatsEditSheet = false
     @State private var showsMapNotesEditSheet = false
     @State private var showsMapBuddiesEditSheet = false
@@ -171,6 +172,14 @@ struct ViewSingleSnorkelActivity: View {
                 activity: activity,
                 onDeleted: { dismiss() }
             )
+        }
+        .sheet(isPresented: $showsActivitySiteEditSheet) {
+            ActivitySiteEditSheet(
+                initialSiteName: siteHeaderTitle,
+                initialSiteID: activity.diveSiteID
+            ) { change in
+                applyActivitySiteEdit(change)
+            }
         }
         .sheet(isPresented: $showsMapStatsEditSheet) {
             SnorkelActivityMapStatsEditSheet(
@@ -531,7 +540,11 @@ struct ViewSingleSnorkelActivity: View {
     }
 
     private var siteHeaderTitle: String {
-        SnorkelActivityOverviewPresentation.siteHeaderTitle(siteName: activity.resolvedSiteName)
+        SnorkelActivityOverviewPresentation.siteHeaderTitle(
+            siteName: activity.resolvedSiteName,
+            startTime: activity.startTime,
+            timeZoneOffsetSeconds: activity.timeZoneOffsetSeconds
+        )
     }
 
     private var mapCollapsedSummary: some View {
@@ -540,6 +553,7 @@ struct ViewSingleSnorkelActivity: View {
             titleText: siteHeaderTitle,
             linkedCatalogSiteID: activity.diveSiteID,
             onOpenLinkedSite: openLinkedDiveSiteOverview,
+            onEditActivityName: presentActivitySiteEditor,
             diveNumberText: "Snorkel",
             maxDepthText: formatDepth(activity.maxDepthMeters),
             swimDistanceText: formattedSwimDistance(activity.swimDistanceMeters),
@@ -616,6 +630,7 @@ struct ViewSingleSnorkelActivity: View {
             siteTitle: siteHeaderTitle,
             linkedCatalogSiteID: activity.diveSiteID,
             onOpenLinkedSite: openLinkedDiveSiteOverview,
+            onEditActivityName: presentActivitySiteEditor,
             regionCountryLine: overviewMapHeaderRegionCountryLine,
             onEditStats: { showsMapStatsEditSheet = true },
             onEditNotes: { showsMapNotesEditSheet = true },
@@ -633,6 +648,7 @@ struct ViewSingleSnorkelActivity: View {
             siteTitle: siteHeaderTitle,
             linkedCatalogSiteID: activity.diveSiteID,
             onOpenLinkedSite: openLinkedDiveSiteOverview,
+            onEditActivityName: presentActivitySiteEditor,
             regionCountryLine: overviewMapHeaderRegionCountryLine,
             dateDashTimeLine: DiveActivityOverviewPresentation.startDateDashTimeLine(
                 startTime: activity.startTime,
@@ -745,6 +761,7 @@ struct ViewSingleSnorkelActivity: View {
             siteTitle: siteHeaderTitle,
             linkedCatalogSiteID: activity.diveSiteID,
             onOpenLinkedSite: openLinkedDiveSiteOverview,
+            onEditActivityName: presentActivitySiteEditor,
             regionCountryLine: overviewMapHeaderRegionCountryLine,
             dateDashTimeLine: DiveActivityOverviewPresentation.startDateDashTimeLine(
                 startTime: activity.startTime,
@@ -980,6 +997,27 @@ struct ViewSingleSnorkelActivity: View {
     private func openLinkedDiveSiteOverview() {
         guard let siteID = activity.diveSiteID else { return }
         openCatalogDiveSiteDetail?(siteID)
+    }
+
+    private func presentActivitySiteEditor() {
+        showsActivitySiteEditSheet = true
+    }
+
+    private func applyActivitySiteEdit(_ change: ActivitySiteEditChange) {
+        guard change != .unchanged else { return }
+        do {
+            try ActivitySiteEdit.apply(change, to: activity, modelContext: modelContext)
+        } catch {
+            return
+        }
+        let persisted = activity
+        let context = modelContext
+        Task { @MainActor in
+            await OntologySiteReportContributionSync.syncAfterSnorkelPersisted(
+                snorkel: persisted,
+                modelContext: context
+            )
+        }
     }
 
     private func formatDepth(_ meters: Double?) -> String {

@@ -25,6 +25,7 @@ struct SnorkelHeartRateCollapsedSummary: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .diveOverviewCollapsedExpandOnTap()
     }
 
     private func summaryChip(label: String, value: String) -> some View {

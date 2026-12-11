@@ -104,27 +104,21 @@ struct DiveActivityOverviewSheetContent<CollapsedSummary: View, PanelContent: Vi
             }
 
             if showsCollapsedSummaryOverlay {
-                Group {
-                    if collapsedSummaryExpandsOnTap {
-                        Button {
-                            withAnimation(.diveOverviewPanelDetent) {
-                                selectedDetent = .large
+                collapsedSummary()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .environment(
+                        \.diveOverviewCollapsedExpand,
+                        collapsedSummaryExpandsOnTap
+                            ? {
+                                withAnimation(.diveOverviewPanelDetent) {
+                                    selectedDetent = .large
+                                }
                             }
-                        } label: {
-                            collapsedSummary()
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Expands dive details")
-                    } else {
-                        collapsedSummary()
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-                .padding(.top, DiveActivityOverviewPanelMetrics.panelContentTopPadding)
-                .padding(.horizontal, AppTheme.Spacing.md)
-                .padding(.bottom, AppTheme.Spacing.md)
+                            : nil
+                    )
+                    .padding(.top, DiveActivityOverviewPanelMetrics.panelContentTopPadding)
+                    .padding(.horizontal, AppTheme.Spacing.md)
+                    .padding(.bottom, AppTheme.Spacing.md)
             }
         }
         .animation(nil, value: selectedDetent)

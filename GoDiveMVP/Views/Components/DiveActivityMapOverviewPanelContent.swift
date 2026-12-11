@@ -10,6 +10,7 @@ struct DiveActivityMapOverviewPanelContent: View {
     let siteTitle: String
     let linkedCatalogSiteID: UUID?
     let onOpenLinkedSite: () -> Void
+    var onEditActivityName: (() -> Void)? = nil
     let regionCountryLine: String?
     let onEditSection: (DiveActivityEditableCatalog.Section) -> Void
     let onManageEquipment: () -> Void
@@ -177,6 +178,7 @@ struct DiveActivityMapOverviewPanelContent: View {
             siteTitle: siteTitle,
             linkedCatalogSiteID: linkedCatalogSiteID,
             onOpenLinkedSite: onOpenLinkedSite,
+            onEditActivityName: onEditActivityName,
             regionCountryLine: regionCountryLine,
             dateDashTimeLine: DiveActivityOverviewPresentation.startDateDashTimeLine(
                 startTime: activity.startTime,

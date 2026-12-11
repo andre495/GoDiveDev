@@ -15,6 +15,11 @@ private struct DiveOverviewPanelScrollRequestKey: EnvironmentKey {
     static let defaultValue: DiveOverviewPanelScrollRequest? = nil
 }
 
+/// Minimized overview: expand the sheet from taps that are not the site-title button.
+private struct DiveOverviewCollapsedExpandKey: EnvironmentKey {
+    static let defaultValue: (() -> Void)? = nil
+}
+
 extension EnvironmentValues {
     var diveOverviewPanelHeightFraction: CGFloat {
         get { self[DiveOverviewPanelHeightFractionKey.self] }
@@ -24,6 +29,38 @@ extension EnvironmentValues {
     var diveOverviewPanelScrollRequest: DiveOverviewPanelScrollRequest? {
         get { self[DiveOverviewPanelScrollRequestKey.self] }
         set { self[DiveOverviewPanelScrollRequestKey.self] = newValue }
+    }
+
+    var diveOverviewCollapsedExpand: (() -> Void)? {
+        get { self[DiveOverviewCollapsedExpandKey.self] }
+        set { self[DiveOverviewCollapsedExpandKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Expands a minimized overview when that action is installed. No-op on the site-title button.
+    func diveOverviewCollapsedExpandOnTap(enabled: Bool = true) -> some View {
+        modifier(DiveOverviewCollapsedExpandOnTapModifier(enabled: enabled))
+    }
+}
+
+private struct DiveOverviewCollapsedExpandOnTapModifier: ViewModifier {
+    var enabled: Bool = true
+    @Environment(\.diveOverviewCollapsedExpand) private var expand
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled, let expand {
+            Button(action: expand) {
+                content
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Expands dive details")
+        } else {
+            content
+        }
     }
 }
 

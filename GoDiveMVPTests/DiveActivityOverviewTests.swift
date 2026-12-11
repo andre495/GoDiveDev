@@ -2155,6 +2155,49 @@ struct DiveActivityOverviewTests {
             )
         }
 
+        @Test func untitledActivityTitle_usesMonthDayOfTheActivity() {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+            let december = calendar.date(
+                from: DateComponents(year: 2026, month: 12, day: 11, hour: 2)
+            )!
+            #expect(
+                DiveActivityOverviewPresentation.untitledActivityTitle(
+                    kind: .dive,
+                    startTime: december,
+                    timeZoneOffsetSeconds: 0
+                ) == "New Dive 12/11"
+            )
+            #expect(
+                DiveActivityOverviewPresentation.untitledActivityTitle(
+                    kind: .snorkel,
+                    startTime: december,
+                    timeZoneOffsetSeconds: 0
+                ) == "New Snorkel 12/11"
+            )
+            #expect(
+                DiveActivityOverviewPresentation.untitledActivityTitle(
+                    kind: .dive,
+                    startTime: december,
+                    timeZoneOffsetSeconds: -8 * 3600
+                ) == "New Dive 12/10"
+            )
+            #expect(
+                SnorkelActivityOverviewPresentation.siteHeaderTitle(
+                    siteName: nil,
+                    startTime: december,
+                    timeZoneOffsetSeconds: 0
+                ) == "New Snorkel 12/11"
+            )
+            #expect(
+                SnorkelActivityOverviewPresentation.siteHeaderTitle(
+                    siteName: "Hanauma Bay",
+                    startTime: december,
+                    timeZoneOffsetSeconds: 0
+                ) == "Hanauma Bay"
+            )
+        }
+
         @Test func snorkelActivityOverviewPresentation_siteHeaderTitle_usesNewSnorkelActivityWhenUntitled() {
             #expect(
                 SnorkelActivityOverviewPresentation.siteHeaderTitle(siteName: "Hanauma Bay") == "Hanauma Bay"

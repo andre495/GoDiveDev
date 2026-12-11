@@ -5,6 +5,7 @@ struct SnorkelHeartRateOverviewPanelContent: View {
     let siteTitle: String
     let linkedCatalogSiteID: UUID?
     let onOpenLinkedSite: (() -> Void)?
+    var onEditActivityName: (() -> Void)? = nil
     let regionCountryLine: String?
     let dateDashTimeLine: String
     @Binding var overviewSheetDetent: DiveActivityOverviewDetent
@@ -23,6 +24,7 @@ struct SnorkelHeartRateOverviewPanelContent: View {
                     siteTitle: siteTitle,
                     linkedCatalogSiteID: linkedCatalogSiteID,
                     onOpenLinkedSite: onOpenLinkedSite,
+                    onEditActivityName: onEditActivityName,
                     regionCountryLine: regionCountryLine,
                     dateDashTimeLine: dateDashTimeLine,
                     sharedFromLine: sharedFromLine

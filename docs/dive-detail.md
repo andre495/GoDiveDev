@@ -27,7 +27,8 @@ Drag the grabber or sheet edge to change size. Switching tabs resets the sheet t
 ## Map tab
 
 - Shows a map pin at the dive location when coordinates exist.
-- If the dive is linked to a catalog **dive site**, the site name appears under the dive number; tap it to open that site in Explore. When region and country are known, the subtitle shows a country flag before the place line (for example 🇺🇸 Midway, Utah, United States).
+- With no site, the title is **New Dive 12/11** (month and day of the dive). A snorkel with no site uses **New Snorkel 12/11**. Tap that name to type your own, choose a catalog site, or create one. Leave the name blank to go back to the default.
+- If the dive is linked to a catalog **dive site**, that site name is the title. Tap it to open the site in Explore. An **⋯** on the right of the name opens the same sheet, so you can rename the dive or change the site. When region and country are known, the subtitle shows a country flag before the place line (for example 🇺🇸 Midway, Utah, United States).
 - **Medium** and **large** detents show the stats box (max depth, average depth, surface interval, dive time), **Dive Conditions**, buddies, notes, and **Tags**. Tap **⋯** (top trailing on the stats box) to change dive metrics when editable.
 - At the **large** detent, a **Weather** section (when the dive has map coordinates) shows conditions from **Apple Weather** for around entry time — temperature, condition, humidity, wind, and the day’s high/low. **Imported** dives and snorkels capture weather at import time and show it instantly when you reopen the dive; older dives without a stored snapshot still load live from Apple Weather. Dives before August 2021 show a short explanation instead. Apple’s weather attribution appears under the card.
 - If the dive has a location hint but no linked site, GoDive may prompt you to add or match a dive site.

@@ -9,6 +9,7 @@ struct SnorkelActivityMapOverviewPanelContent: View {
     let siteTitle: String
     let linkedCatalogSiteID: UUID?
     let onOpenLinkedSite: () -> Void
+    var onEditActivityName: (() -> Void)? = nil
     let regionCountryLine: String?
     let onEditStats: () -> Void
     let onEditNotes: () -> Void
@@ -163,6 +164,7 @@ struct SnorkelActivityMapOverviewPanelContent: View {
             siteTitle: siteTitle,
             linkedCatalogSiteID: linkedCatalogSiteID,
             onOpenLinkedSite: onOpenLinkedSite,
+            onEditActivityName: onEditActivityName,
             regionCountryLine: regionCountryLine,
             dateDashTimeLine: DiveActivityOverviewPresentation.startDateDashTimeLine(
                 startTime: activity.startTime,

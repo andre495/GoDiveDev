@@ -6,6 +6,7 @@ struct DiveActivityOverviewCollapsedSummary: View {
     let titleText: String
     let linkedCatalogSiteID: UUID?
     var onOpenLinkedSite: (() -> Void)?
+    var onEditActivityName: (() -> Void)?
     let diveNumberText: String
     let maxDepthText: String
     var swimDistanceText: String? = nil
@@ -13,36 +14,65 @@ struct DiveActivityOverviewCollapsedSummary: View {
     var sharedFromLine: String? = nil
 
     var body: some View {
+        if siteTitleIsInteractive {
+            summaryStack(siteTitleIsButton: true)
+                .accessibilityElement(children: .contain)
+        } else {
+            summaryStack(siteTitleIsButton: false)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(collapsedSummaryAccessibilityLabel)
+                .diveOverviewCollapsedExpandOnTap()
+        }
+    }
+
+    private func summaryStack(siteTitleIsButton: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let sharedFromLine, !sharedFromLine.isEmpty {
                 Text(verbatim: sharedFromLine)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(AppTheme.Colors.secondaryText)
                     .accessibilityIdentifier("DiveOverview.SharedFrom")
+                    .diveOverviewCollapsedExpandOnTap(enabled: siteTitleIsButton)
             }
-            DiveActivityLinkedSiteTitle(
-                title: titleText,
-                linkedCatalogSiteID: linkedCatalogSiteID,
-                font: .headline.weight(.semibold),
-                onOpenLinkedSite: onOpenLinkedSite
-            )
+            siteTitle(isButton: siteTitleIsButton)
 
-            Text(dateText)
-                .font(.subheadline)
-                .foregroundStyle(AppTheme.Colors.tabUnselected)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(dateText)
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.Colors.tabUnselected)
 
-            HStack(spacing: AppTheme.Spacing.sm) {
-                summaryChip(label: "Dive", value: diveNumberText)
-                if let swimDistanceText {
-                    summaryChip(label: "Distance", value: swimDistanceText)
+                HStack(spacing: AppTheme.Spacing.sm) {
+                    summaryChip(label: "Dive", value: diveNumberText)
+                    if let swimDistanceText {
+                        summaryChip(label: "Distance", value: swimDistanceText)
+                    }
+                    summaryChip(label: "Depth", value: maxDepthText)
+                    summaryChip(label: "Time", value: durationText)
                 }
-                summaryChip(label: "Depth", value: maxDepthText)
-                summaryChip(label: "Time", value: durationText)
             }
+            .diveOverviewCollapsedExpandOnTap(enabled: siteTitleIsButton)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(collapsedSummaryAccessibilityLabel)
+    }
+
+    private func siteTitle(isButton: Bool) -> some View {
+        DiveActivityLinkedSiteTitle(
+            title: titleText,
+            linkedCatalogSiteID: linkedCatalogSiteID,
+            font: .headline.weight(.semibold),
+            onOpenLinkedSite: isButton ? onOpenLinkedSite : nil,
+            onEditActivityName: isButton ? onEditActivityName : nil
+        )
+    }
+
+    private var siteTitleIsInteractive: Bool {
+        let linked = DiveActivityOverviewPresentation.siteTitleLinksToCatalogOverview(
+            linkedCatalogSiteID: linkedCatalogSiteID
+        )
+        if linked {
+            return onOpenLinkedSite != nil || onEditActivityName != nil
+        }
+        return onEditActivityName != nil
     }
 
     private var collapsedSummaryAccessibilityLabel: String {

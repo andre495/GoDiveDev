@@ -77,6 +77,7 @@ struct ViewSingleActivity: View {
     @State private var overviewMapTeardownRequested = false
     @State private var showsMapSitePromptDialog = false
     @State private var showsAddDiveSiteSheet = false
+    @State private var showsActivitySiteEditSheet = false
     @State private var mapSitePromptUserDeclined = false
     @State private var editingSectionContext: DiveActivitySectionEditContext?
     @State private var showsMapNotesEditSheet = false
@@ -257,6 +258,14 @@ struct ViewSingleActivity: View {
                 }
             } message: {
                 Text(DiveActivityMapSitePrompt.dialogMessage)
+            }
+            .sheet(isPresented: $showsActivitySiteEditSheet) {
+                ActivitySiteEditSheet(
+                    initialSiteName: overviewSiteHeaderTitle,
+                    initialSiteID: activity.diveSiteID
+                ) { change in
+                    applyActivitySiteEdit(change)
+                }
             }
             .sheet(isPresented: $showsAddDiveSiteSheet) {
                 DiveSiteAddSheet(
@@ -1798,6 +1807,7 @@ struct ViewSingleActivity: View {
             siteTitle: overviewSiteHeaderTitle,
             linkedCatalogSiteID: linkedCatalogSiteID,
             onOpenLinkedSite: openLinkedDiveSiteOverview,
+            onEditActivityName: presentActivitySiteEditor,
             regionCountryLine: overviewMapHeaderRegionCountryLine,
             dateDashTimeLine: DiveActivityOverviewPresentation.startDateDashTimeLine(
                 startTime: activity.startTime,
@@ -2038,6 +2048,7 @@ struct ViewSingleActivity: View {
             siteTitle: overviewSiteHeaderTitle,
             linkedCatalogSiteID: linkedCatalogSiteID,
             onOpenLinkedSite: openLinkedDiveSiteOverview,
+            onEditActivityName: presentActivitySiteEditor,
             regionCountryLine: overviewMapHeaderRegionCountryLine,
             dateDashTimeLine: DiveActivityOverviewPresentation.startDateDashTimeLine(
                 startTime: activity.startTime,
@@ -2058,7 +2069,11 @@ struct ViewSingleActivity: View {
     private var overviewSiteHeaderTitle: String {
         DiveActivityOverviewPresentation.siteHeaderTitle(
             siteName: activity.resolvedSiteName,
-            fallback: DiveActivityOverviewPresentation.newDiveActivitySiteTitle
+            fallback: DiveActivityOverviewPresentation.untitledActivityTitle(
+                kind: .dive,
+                startTime: activity.startTime,
+                timeZoneOffsetSeconds: activity.timeZoneOffsetSeconds
+            )
         )
     }
 
@@ -2071,12 +2086,34 @@ struct ViewSingleActivity: View {
         openCatalogDiveSiteDetail?(siteID)
     }
 
+    private func presentActivitySiteEditor() {
+        showsActivitySiteEditSheet = true
+    }
+
+    private func applyActivitySiteEdit(_ change: ActivitySiteEditChange) {
+        guard change != .unchanged else { return }
+        do {
+            try ActivitySiteEdit.apply(change, to: activity, modelContext: modelContext)
+        } catch {
+            return
+        }
+        let persisted = activity
+        let context = modelContext
+        Task { @MainActor in
+            await OntologySiteReportContributionSync.syncAfterDivePersisted(
+                dive: persisted,
+                modelContext: context
+            )
+        }
+    }
+
     private var overviewCollapsedSummary: some View {
         DiveActivityOverviewCollapsedSummary(
             dateText: activity.formattedStartDateOnly(),
             titleText: overviewSiteHeaderTitle,
             linkedCatalogSiteID: linkedCatalogSiteID,
             onOpenLinkedSite: openLinkedDiveSiteOverview,
+            onEditActivityName: presentActivitySiteEditor,
             diveNumberText: activity.diveNumberPlainLabel,
             maxDepthText: formatDepth(activity.maxDepthMeters),
             durationText: "\(activity.durationMinutes) min",
@@ -2151,6 +2188,7 @@ struct ViewSingleActivity: View {
             siteTitle: overviewSiteHeaderTitle,
             linkedCatalogSiteID: linkedCatalogSiteID,
             onOpenLinkedSite: openLinkedDiveSiteOverview,
+            onEditActivityName: presentActivitySiteEditor,
             regionCountryLine: overviewMapHeaderRegionCountryLine,
             onEditSection: { section in
                 editingSectionContext = DiveActivitySectionEditContext(
