@@ -73,6 +73,44 @@ struct ActivityGroupMatchingTests {
         #expect(feed.isEmpty)
     }
 
+    @Test func buddyFeedGroupsOnlyWhenMultipleFriendsMatch() {
+        var viewer = person("viewer", "You", start: 0, site: "Blue Corner")
+        viewer.isViewer = true
+        viewer.ownerKey = ActivityGroupMatching.viewerOwnerKey
+        let alex = person("a", "Alex", start: 2, site: "Blue Corner")
+        let jordan = person("b", "Jordan", start: 4, site: "Blue Corner")
+
+        let youAndOneFriend = ActivityGroupMatching.feed(
+            participants: [viewer, alex],
+            groupsRequireMultipleFriends: true
+        )
+        #expect(youAndOneFriend == [.single(alex.id)])
+
+        let twoFriends = ActivityGroupMatching.feed(
+            participants: [alex, jordan],
+            groupsRequireMultipleFriends: true
+        )
+        guard case .group(let friendsOnly) = twoFriends.first else {
+            Issue.record("Expected a friend group")
+            return
+        }
+        #expect(friendsOnly.participants.map(\.ownerKey) == ["a", "b"])
+        #expect(friendsOnly.headerLine == "Alex and Jordan recorded a dive")
+        #expect(!friendsOnly.includesViewer)
+
+        let youAndTwoFriends = ActivityGroupMatching.feed(
+            participants: [viewer, alex, jordan],
+            groupsRequireMultipleFriends: true
+        )
+        guard case .group(let withoutViewer) = youAndTwoFriends.first else {
+            Issue.record("Expected a friend group")
+            return
+        }
+        #expect(youAndTwoFriends.count == 1)
+        #expect(withoutViewer.participants.map(\.ownerKey) == ["a", "b"])
+        #expect(!withoutViewer.includesViewer)
+    }
+
     @Test func optedOutPersonDropsOutAndDoesNotBridge() {
         var middle = person("b", "Jordan", start: 9, site: "Blue Corner")
         middle.optedOut = true

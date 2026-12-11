@@ -33,12 +33,13 @@ struct LogbookView: View {
     @State private var buddyFeedFriends: [GoDiveFriendGraphService.FriendEdge] = []
     @State private var isBuddyFeedLoading = false
     @State private var buddyFeedLoadGeneration = 0
-    @State private var activityGroupOptOutRevision = 0
     @State private var pendingActivityShareInvites: [ActivityShareInviteMapping.InviteSnapshot] = []
 
     private var buddyFeedEntries: [ActivityGroupMatching.FeedEntry] {
-        let _ = activityGroupOptOutRevision
-        return ActivityGroupMatching.feed(participants: buddyFeedGroupingParticipants)
+        return ActivityGroupMatching.feed(
+            participants: buddyFeedGroupingParticipants,
+            groupsRequireMultipleFriends: true
+        )
     }
 
     private var buddyFeedVisibleEntries: [ActivityGroupMatching.FeedEntry] {
@@ -676,7 +677,6 @@ struct LogbookView: View {
             onBuddyFeedOpenTaggedBuddies: openBuddyFeedTaggedBuddies,
             onBuddyFeedRefresh: refreshBuddyFeed,
             onBuddyFeedLoadMore: loadMoreBuddyFeedRowsIfNeeded,
-            onLeaveActivityGroup: leaveActivityGroup,
             pendingActivityShareInvite: pendingActivityShareInvites.first { $0.status == .pending },
             onAcceptActivityShareInvite: acceptActivityShareInvite,
             onDeclineActivityShareInvite: declineActivityShareInvite
@@ -773,17 +773,6 @@ struct LogbookView: View {
         // Push deep-link (or a newer refresh) may have bumped the generation — keep that state.
         guard generation == buddyFeedLoadGeneration else { return }
         applyBuddyFeedSnapshot(snapshot)
-    }
-
-    @MainActor
-    private func leaveActivityGroup(_ group: ActivityGroupMatching.Group) {
-        let ids = group.participants.filter(\.isViewer).map(\.activityDocumentID)
-        ActivityGroupOptOutStore.leave(activityIDs: ids)
-        activityGroupOptOutRevision += 1
-        let ownerUID = GoDiveFirebaseAuthSession.currentFirebaseUID()
-        Task {
-            await ActivityGroupOptOutSync.publish(activityIDs: ids, ownerUID: ownerUID)
-        }
     }
 
     @MainActor
@@ -1165,7 +1154,6 @@ private struct LogbookListSurface: View, Equatable {
     let onBuddyFeedOpenTaggedBuddies: (LogbookBuddyFeedPresentation.Row) -> Void
     let onBuddyFeedRefresh: () async -> Void
     let onBuddyFeedLoadMore: () -> Void
-    let onLeaveActivityGroup: (ActivityGroupMatching.Group) -> Void
     let pendingActivityShareInvite: ActivityShareInviteMapping.InviteSnapshot?
     let onAcceptActivityShareInvite: (ActivityShareInviteMapping.InviteSnapshot) async -> String?
     let onDeclineActivityShareInvite: (ActivityShareInviteMapping.InviteSnapshot) async -> Void
@@ -1400,16 +1388,14 @@ private struct LogbookListSurface: View, Equatable {
     private func buddyFeedEntryRow(_ entry: ActivityGroupMatching.FeedEntry, index: Int) -> some View {
         switch entry {
         case .group(let group):
-            ActivityGroupCardView(group: group) { participant in
-                if let diveID = ActivityGroupMatching.parseViewerDiveID(participant.id) {
-                    onOpenDive(diveID)
-                } else if let snorkelID = ActivityGroupMatching.parseViewerSnorkelID(participant.id) {
-                    onOpenSnorkel(snorkelID)
-                } else if let row = buddyFeedRowsByID[participant.id] {
-                    onOpenBuddyActivity(row)
+            BuddyFeedFriendMatchSection(group: group) {
+                VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
+                    ForEach(group.participants) { participant in
+                        if let row = buddyFeedRowsByID[participant.id] {
+                            buddyFeedTile(row)
+                        }
+                    }
                 }
-            } onLeave: {
-                onLeaveActivityGroup(group)
             }
             .listRowInsets(
                 EdgeInsets(
@@ -1421,6 +1407,9 @@ private struct LogbookListSurface: View, Equatable {
             )
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
+            .onAppear {
+                buddyFeedRowDidAppear(at: index)
+            }
         case .single(let id):
             if let row = buddyFeedRowsByID[id] {
                 buddyFeedSingleRow(row, index: index)
@@ -1438,6 +1427,23 @@ private struct LogbookListSurface: View, Equatable {
     }
 
     private func buddyFeedSingleRow(_ row: LogbookBuddyFeedPresentation.Row, index: Int) -> some View {
+        buddyFeedTile(row)
+            .listRowInsets(
+                EdgeInsets(
+                    top: 0,
+                    leading: AppTheme.Spacing.lg,
+                    bottom: AppTheme.Spacing.sm,
+                    trailing: AppTheme.Spacing.lg
+                )
+            )
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .onAppear {
+                buddyFeedRowDidAppear(at: index)
+            }
+    }
+
+    private func buddyFeedTile(_ row: LogbookBuddyFeedPresentation.Row) -> some View {
         LogbookBuddyFeedNavigableTile(
             row: row,
             avatarLookup: buddyFeedAvatarLookup,
@@ -1476,33 +1482,24 @@ private struct LogbookListSurface: View, Equatable {
         }
         .buttonStyle(.plain)
         .navigationLinkIndicatorVisibility(.hidden)
-        .listRowInsets(
-            EdgeInsets(
-                top: 0,
-                leading: AppTheme.Spacing.lg,
-                bottom: AppTheme.Spacing.sm,
-                trailing: AppTheme.Spacing.lg
+    }
+
+    private func buddyFeedRowDidAppear(at index: Int) {
+        FriendSharedMediaPresentation.warmVideoHeadersIfAllowed(
+            urls: FriendSharedMediaPresentation.buddyFeedVideoHeaderWarmupURLs(
+                rows: buddyFeedUpcomingSingleRows(from: index),
+                startIndex: 0,
+                count: 3
             )
         )
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.clear)
-        .onAppear {
-            FriendSharedMediaPresentation.warmVideoHeadersIfAllowed(
-                urls: FriendSharedMediaPresentation.buddyFeedVideoHeaderWarmupURLs(
-                    rows: buddyFeedUpcomingSingleRows(from: index),
-                    startIndex: 0,
-                    count: 3
-                )
-            )
-            guard buddyFeedHasMoreRows else { return }
-            guard LogbookBuddyFeedPresentation.shouldLoadNextPage(
-                rowIndex: index,
-                visibleRowCount: buddyFeedEntries.count,
-                totalRowCount: buddyFeedTotalRowCount,
-                displayedCount: buddyFeedEntries.count
-            ) else { return }
-            onBuddyFeedLoadMore()
-        }
+        guard buddyFeedHasMoreRows else { return }
+        guard LogbookBuddyFeedPresentation.shouldLoadNextPage(
+            rowIndex: index,
+            visibleRowCount: buddyFeedEntries.count,
+            totalRowCount: buddyFeedTotalRowCount,
+            displayedCount: buddyFeedEntries.count
+        ) else { return }
+        onBuddyFeedLoadMore()
     }
 
     private func logbookBuddyFeedList(topInset: CGFloat, bottomInset: CGFloat) -> some View {

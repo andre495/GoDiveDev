@@ -97,7 +97,7 @@ struct LogbookTripGroupedDivesView: View, Equatable {
     }
 }
 
-private struct LogbookTripGroupRail: View {
+struct LogbookTripGroupRail: View {
     let accentColor: Color
 
     var body: some View {

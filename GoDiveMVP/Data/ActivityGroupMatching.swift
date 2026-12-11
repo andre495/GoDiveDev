@@ -2,8 +2,8 @@ import Foundation
 
 /// Groups dives and snorkels that the viewer can already see when friends recorded the same outing.
 ///
-/// A group is two or more accepted friends (including the viewer) of the same activity type whose
-/// start times chain within 10 minutes. A missing site can join one named site. Two different site
+/// A group is two or more people of the same activity type whose start times chain within
+/// 10 minutes. Buddy Feed cards require two or more friends; the viewer’s own log does not create one. A missing site can join one named site. Two different site
 /// names stay separate groups, even when a no-site activity sits between them.
 enum ActivityGroupMatching: Sendable {
     nonisolated static let startWindow: TimeInterval = 10 * 60
@@ -159,12 +159,31 @@ enum ActivityGroupMatching: Sendable {
     }
 
     /// Newest first. Ungrouped viewer activities are omitted — they stay on Me.
-    nonisolated static func feed(participants: [Participant]) -> [FeedEntry] {
+    ///
+    /// When **`groupsRequireMultipleFriends`** is true (Buddy Feed), a card appears only when
+    /// two or more friends matched. The viewer’s own log does not create that card and is left off it.
+    nonisolated static func feed(
+        participants: [Participant],
+        groupsRequireMultipleFriends: Bool = false
+    ) -> [FeedEntry] {
         let clustered = cluster(participants)
         var timed: [(Date, String, FeedEntry)] = []
         timed.reserveCapacity(clustered.groups.count + clustered.singles.count)
         for group in clustered.groups {
-            timed.append((group.earliestStart, group.id, .group(group)))
+            if groupsRequireMultipleFriends {
+                let friends = group.participants.filter { !$0.isViewer }
+                let friendOwners = Set(friends.map(\.ownerKey))
+                if friendOwners.count >= 2 {
+                    let friendGroup = makeGroup(friends, kind: group.kind)
+                    timed.append((friendGroup.earliestStart, friendGroup.id, .group(friendGroup)))
+                } else {
+                    for friend in friends {
+                        timed.append((friend.start, friend.id, .single(friend.id)))
+                    }
+                }
+            } else {
+                timed.append((group.earliestStart, group.id, .group(group)))
+            }
         }
         for single in clustered.singles where !single.isViewer {
             timed.append((single.start, single.id, .single(single.id)))

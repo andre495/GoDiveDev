@@ -62,7 +62,7 @@ Per-activity choices override the global defaults for that entry once you change
 
 ## Buddy Feed posts
 
-On **Logbook → Buddies**, matching outings from you and your friends collapse into one card (same type, starts within 10 minutes, not two different named sites). Expand the card and tap a row to open that person’s activity. Every other shared activity looks like a social post. Tap the buddy’s **avatar or name** on a post (or on the shared activity details header) to open their friend profile.
+On **Logbook → Buddies**, two or more friends who logged the same type within 10 minutes (not two different named sites) collapse into one section. The header stays visible, with the same accent rail as a trip on your log. Expand it to see each friend’s activity, then tap one to open it. Your own log does not create that section; you and one friend still show as that friend’s post. Every other shared activity looks like a social post. Tap the buddy’s **avatar or name** on a post (or on the shared activity details header) to open their friend profile.
 
 - **Header** — your buddy’s avatar and name (tap either to open their profile). When other divers are tagged, a line under the name reads **with Alex**, or **with Alex and 2 others** (tap it to open the activity on **Map**, scrolled to **Buddies**). Recent posts show a short relative time (**5m**, **2h**, **3d**); older posts do not show a month and day in that corner.
 - **Hero** — their featured photo or video when shared, and/or the dive depth profile (or snorkel map). Swipe when both are available.
