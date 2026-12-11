@@ -95,8 +95,16 @@ enum HomeBuddyLeaderboardPresentation {
         }
     }
 
+    nonisolated static let togetherLine = "together"
+
+    /// Second line under the buddy name: **1 dive** or **N dives**.
     nonisolated static func diveCountLabel(count: Int) -> String {
         count == 1 ? "1 dive" : "\(count) dives"
+    }
+
+    /// Spoken form of the two lines under the name, e.g. **3 dives together**.
+    nonisolated static func togetherCountPhrase(diveCount: Int) -> String {
+        "\(diveCountLabel(count: diveCount)) \(togetherLine)"
     }
 }
 

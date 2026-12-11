@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// Shared Home stats + **Top buddies** tile heights for UI and **`HomeLifetimeStatsPanelLayout`**.
-/// With buddies: scroll content ≈ **340** pt (2×2 grid **200** + buddy **120** + gaps).
+/// With buddies: scroll content ≈ **368** pt (2×2 grid **200** + buddy **148** + gaps).
 enum HomeLifetimeStatsTilesLayout: Sendable {
 
     nonisolated static let gridSpacing: CGFloat = 20
@@ -11,7 +11,8 @@ enum HomeLifetimeStatsTilesLayout: Sendable {
 
     /// Fixed height for empty and populated highlight tiles (same shell either way).
     nonisolated static let statTileHeight: CGFloat = 90
-    nonisolated static let buddyTileHeight: CGFloat = 120
+    /// Room for avatar, name, count, and the **together** line.
+    nonisolated static let buddyTileHeight: CGFloat = 148
 
     /// Space above the lifetime summary line when it is pinned under the sheet seam (Home).
     /// Not the gap from seam on Home — that was historically inflated by vertical tile centering.

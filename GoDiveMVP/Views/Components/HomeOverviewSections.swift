@@ -2414,7 +2414,7 @@ struct HomeBuddyLeaderboardTile: View {
             return HomeBuddyLeaderboardPresentation.emptyAccessibilityLabel
         }
         let summaries = displayEntries.map { entry in
-            "\(DiveBuddyPresentation.firstName(from: entry.displayName)), \(HomeBuddyLeaderboardPresentation.diveCountLabel(count: entry.diveCount))"
+            "\(DiveBuddyPresentation.firstName(from: entry.displayName)), \(HomeBuddyLeaderboardPresentation.togetherCountPhrase(diveCount: entry.diveCount))"
         }
         return "Top buddies, " + summaries.joined(separator: "; ")
     }
@@ -2479,6 +2479,11 @@ private struct HomeBuddyLeaderboardPodiumSlot: View {
                     .foregroundStyle(AppTheme.Colors.mutedText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
+
+                Text(HomeBuddyLeaderboardPresentation.togetherLine)
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.Colors.mutedText)
+                    .lineLimit(1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
@@ -2491,7 +2496,7 @@ private struct HomeBuddyLeaderboardPodiumSlot: View {
 
     private var leaderboardSlotAccessibilityLabel: String {
         let base =
-            "\(DiveBuddyPresentation.firstName(from: entry.displayName)), rank \(entry.rank), \(HomeBuddyLeaderboardPresentation.diveCountLabel(count: entry.diveCount))"
+            "\(DiveBuddyPresentation.firstName(from: entry.displayName)), rank \(entry.rank), \(HomeBuddyLeaderboardPresentation.togetherCountPhrase(diveCount: entry.diveCount))"
         if entry.showsGoDiveUserPin {
             return "\(base), \(GoDiveUserAvatarPinPresentation.accessibilityLabel)"
         }

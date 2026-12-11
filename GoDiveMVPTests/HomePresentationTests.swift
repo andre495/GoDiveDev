@@ -2372,7 +2372,11 @@ struct HomePresentationTests {
         }
 
         @Test func homeLifetimeStatsTilesLayout_homePinsSummaryAboveCenteredTiles() {
-            let panelHeight: CGFloat = 400
+            let panelHeight = HomeLifetimeStatsTilesLayout.scrollContentHeight(
+                statRowCount: 2,
+                showsBuddyLeaderboard: true,
+                includesLifetimeSummaryHeader: true
+            ) + 40
             let summaryBand = HomeLifetimeStatsTilesLayout.lifetimeSummaryBandHeight()
             let tilesAvailable = HomeLifetimeStatsTilesLayout.homeCenteredTilesAvailableHeight(
                 panelHeight: panelHeight,
@@ -2493,9 +2497,9 @@ struct HomePresentationTests {
         }
 
         @Test func homeBuddyLeaderboardLayout_fitsHomeStatsPanelEstimate() {
-            #expect(HomeBuddyLeaderboardLayout.estimatedTileHeight == 120)
-            #expect(HomeLifetimeStatsTilesLayout.buddyTileHeight == 120)
-            #expect(HomeBuddyLeaderboardLayout.podiumRowHeight == 80)
+            #expect(HomeBuddyLeaderboardLayout.estimatedTileHeight == 148)
+            #expect(HomeLifetimeStatsTilesLayout.buddyTileHeight == 148)
+            #expect(HomeBuddyLeaderboardLayout.podiumRowHeight == 108)
             #expect(HomeBuddyLeaderboardLayout.avatarDiameter == 44)
             #expect(
                 HomeLifetimeStatsLayout.estimatedBuddyLeaderboardHeight
@@ -2503,7 +2507,7 @@ struct HomePresentationTests {
             )
             #expect(
                 HomeLifetimeStatsTilesLayout.scrollContentHeight(showsBuddyLeaderboard: true)
-                    == 340 + HomeLifetimeStatsTilesLayout.lifetimeSummaryBandHeight()
+                    == 368 + HomeLifetimeStatsTilesLayout.lifetimeSummaryBandHeight()
             )
         }
 
@@ -3028,6 +3032,13 @@ struct HomePresentationTests {
             #expect(HomeBuddyLeaderboardPresentation.displayEntries(from: []).isEmpty)
             #expect(HomeBuddyLeaderboardPresentation.displayEntries(from: [entry]).count == 1)
             #expect(HomeBuddyLeaderboardPresentation.emptySlotLabel == "—")
+        }
+
+        @Test func homeBuddyLeaderboard_subtitle_isDiveCountThenTogether() {
+            #expect(HomeBuddyLeaderboardPresentation.diveCountLabel(count: 1) == "1 dive")
+            #expect(HomeBuddyLeaderboardPresentation.diveCountLabel(count: 4) == "4 dives")
+            #expect(HomeBuddyLeaderboardPresentation.togetherLine == "together")
+            #expect(HomeBuddyLeaderboardPresentation.togetherCountPhrase(diveCount: 4) == "4 dives together")
         }
 
         @Test func homeLifetimeStatsLeaderboardPresentation_rankedDiveIDs_limitsToTenAndSorts() {
