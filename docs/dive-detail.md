@@ -69,7 +69,7 @@ If **Fishial** is configured in the app build, a **sparkles** control can sugges
 New activities stay **local only** until you publish them. If you have GoDive friends:
 
 - A bright blue **Share with Buddies?** banner sits just above the details sheet on **Map** (when the sheet is expanded). **Share** publishes to Buddy Feed; **Dismiss (×)** keeps the activity private. You can still share later from **Activity Settings**.
-- Tap **⋯** (top right) for **Activity Settings** — per-activity share, media, and private notes toggles, upload status, and **Delete dive** / **Delete snorkel** at the bottom.
+- Tap **⋯** (top right) for **Activity Settings** — per-activity share, media, and private notes toggles, upload status, a read-only **Source & import** section on dives, and **Delete dive** / **Delete snorkel** at the bottom.
 - After an activity is shared, the **Map** large detent shows the same **like** and **comment** row friends see (you can read and reply; you cannot like your own activity).
 - When editing **notes**, type **`@`** to mention a GoDive friend (autocomplete). Saving notes tags them on the activity if they are not already tagged.
 
@@ -110,4 +110,4 @@ Portrait returns the sheet layout.
 
 - **Manual dives** — most summary fields editable via section edit sheets.
 - **Imported dives** — source, import format, and source dive ID are read-only; many metrics from the file stay read-only.
-- **Operator** and **source & import** details appear at **large** detent on the tank tab.
+- **Operator** details appear at **large** detent on the tank tab. **Source & import** (source, source dive ID, and import format) is read-only at the bottom of **Activity Settings**, above delete.

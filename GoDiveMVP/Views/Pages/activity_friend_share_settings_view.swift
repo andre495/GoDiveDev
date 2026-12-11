@@ -24,6 +24,11 @@ struct DiveActivityFriendShareSettingsView: View {
                 ActivityFriendShareConfiguration.shareMediaEnabled(on: activity)
             },
             privateNotesText: { activity.notes },
+            sourceImportRows: ActivitySettingsPresentation.sourceImportRows(
+                source: activity.source,
+                sourceDiveId: activity.sourceDiveId,
+                rawImportVersion: activity.rawImportVersion
+            ),
             onPersist: persistDraft,
             onPerformDelete: performDelete,
             onDeleted: onDeleted
@@ -156,6 +161,7 @@ struct SnorkelActivityFriendShareSettingsView: View {
                 ActivityFriendShareConfiguration.shareMediaEnabled(on: activity)
             },
             privateNotesText: { activity.notes },
+            sourceImportRows: [],
             onPersist: persistDraft,
             onPerformDelete: performDelete,
             onDeleted: onDeleted
@@ -270,6 +276,7 @@ private struct ActivityFriendShareSettingsForm: View {
     let shouldPublish: () -> Bool
     let shareMediaEnabledForStatus: () -> Bool
     let privateNotesText: () -> String?
+    let sourceImportRows: [ActivitySettingsPresentation.SourceImportRow]
     let onPersist: () -> Void
     let onPerformDelete: (@escaping @MainActor @Sendable (Double) -> Void) async throws -> Void
     let onDeleted: () -> Void
@@ -315,6 +322,12 @@ private struct ActivityFriendShareSettingsForm: View {
                 }
                 .scrollIndicators(.visible)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+                if !sourceImportRows.isEmpty {
+                    sourceImportSection
+                        .padding(.horizontal, AppTheme.Spacing.lg)
+                        .padding(.top, AppTheme.Spacing.md)
+                }
 
                 activityDeleteSection
                     .padding(.horizontal, AppTheme.Spacing.lg)
@@ -449,6 +462,34 @@ private struct ActivityFriendShareSettingsForm: View {
             statusFooter
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var sourceImportSection: some View {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
+            Divider()
+
+            Text(ActivitySettingsPresentation.sourceImportSectionTitle)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppTheme.Colors.secondaryText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            ForEach(sourceImportRows) { row in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(row.label)
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.Colors.tabUnselected)
+                    Text(verbatim: row.value)
+                        .font(.body)
+                        .foregroundStyle(AppTheme.Colors.textPrimary)
+                        .multilineTextAlignment(.leading)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("ActivitySettings.SourceImport.\(row.id)")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ActivitySettings.SourceImport")
     }
 
     private var activityDeleteSection: some View {

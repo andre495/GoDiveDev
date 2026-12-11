@@ -93,7 +93,7 @@ On a dive import, you can choose whether to **create dive sites** from import da
 
 ## Delete an activity
 
-Open a dive or snorkel, tap **⋯** (upper right), then **Activity Settings**. **Delete dive** / **Delete snorkel** is pinned at the bottom of the sheet — confirm to remove the activity.
+Open a dive or snorkel, tap **⋯** (upper right), then **Activity Settings**. On a dive, read-only **Source & import** sits just above the bottom of the sheet. **Delete dive** / **Delete snorkel** is pinned at the bottom — confirm to remove the activity.
 
 - Deletion removes the activity from your log (SwiftData / private CloudKit), including profile samples, buddy tags, marine life sightings, media links, and trip links for dives.
 - Friend-shared copies are removed from Firebase when buddy sharing had published the activity.

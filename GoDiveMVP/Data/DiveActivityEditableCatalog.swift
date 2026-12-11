@@ -112,12 +112,6 @@ enum DiveActivityEditableCatalog: Sendable {
                     fieldIDs: [.diveOperatorName, .diveMasterName, .diveSignature],
                     requiresLargeDetent: true
                 ),
-                Section(
-                    id: "source",
-                    title: "Source & import",
-                    fieldIDs: [.source, .sourceDiveId, .rawImportVersion],
-                    requiresLargeDetent: true
-                ),
             ]
         }
     }

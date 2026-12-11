@@ -2695,22 +2695,29 @@ struct DiveActivityOverviewTests {
                 #expect(stored.first?.sourceDiveId == nil)
                 #expect(stored.first?.ownerProfileID == profile.id)
             }
-            @Test func diveActivityEditableCatalog_sourceAndImportFieldsAreNotEditable() {
+            @Test func diveActivityEditableCatalog_sourceAndImportFieldsAreNotOnTankTab() {
                 #expect(!DiveActivityEditableCatalog.isEditable(.source))
                 #expect(!DiveActivityEditableCatalog.isEditable(.sourceDiveId))
                 #expect(!DiveActivityEditableCatalog.isEditable(.rawImportVersion))
-                let activity = DiveActivity(
+                let tankIDs = DiveActivityEditableCatalog.sections(for: .tank, detent: .large).flatMap(\.fieldIDs)
+                #expect(!tankIDs.contains(.source))
+                #expect(!tankIDs.contains(.sourceDiveId))
+                #expect(!tankIDs.contains(.rawImportVersion))
+
+                let rows = ActivitySettingsPresentation.sourceImportRows(
                     source: .garminMK3,
-                    sourceDiveId: "fit-123",
-                    startTime: Date(),
-                    durationMinutes: 40,
-                    maxDepthMeters: 18,
+                    sourceDiveId: " fit-123 ",
                     rawImportVersion: "FIT 1.0"
                 )
-                let sourceSection = DiveActivityEditableCatalog.sections(for: .tank, detent: .large)
-                    .first { $0.id == "source" }!
-                #expect(DiveActivityEditableCatalog.editableFields(in: sourceSection, for: activity).isEmpty)
-                #expect(DiveActivityEditableCatalog.headerAction(for: sourceSection, activity: activity) == .none)
+                #expect(rows.map(\.label) == ["Source", "Source dive ID", "Import / format"])
+                #expect(rows.map(\.value) == ["Garmin MK3", "fit-123", "FIT 1.0"])
+
+                let manual = ActivitySettingsPresentation.sourceImportRows(
+                    source: .manual,
+                    sourceDiveId: "  ",
+                    rawImportVersion: nil
+                )
+                #expect(manual.map(\.value) == ["Manual", "—", "—"])
             }
             @Test func diveActivityEditableCatalog_sacAndRmvAreNotEditable() {
                 #expect(!DiveActivityEditableCatalog.isEditable(.avgSAC))
@@ -2810,7 +2817,6 @@ struct DiveActivityOverviewTests {
                 let gas = try #require(tankLarge.first { $0.id == "gas" })
                 let weights = try #require(tankLarge.first { $0.id == "weights" })
                 let operatorSection = try #require(tankLarge.first { $0.id == "operator" })
-                let source = try #require(tankLarge.first { $0.id == "source" })
 
                 #expect(
                     DiveActivityEditableCatalog.usesOverviewPanelModalEditor(
@@ -2821,7 +2827,7 @@ struct DiveActivityOverviewTests {
                 #expect(DiveActivityEditableCatalog.usesOverviewPanelModalEditor(section: gas))
                 #expect(DiveActivityEditableCatalog.usesOverviewPanelModalEditor(section: weights))
                 #expect(DiveActivityEditableCatalog.usesOverviewPanelModalEditor(section: operatorSection))
-                #expect(!DiveActivityEditableCatalog.usesOverviewPanelModalEditor(section: source))
+                #expect(!tankLarge.contains { $0.id == "source" })
             }
             @Test func diveActivityEditableCatalog_manualEntryOnlyFields_blockedForImports() {
                 let imported = DiveActivity(
@@ -2867,15 +2873,15 @@ struct DiveActivityOverviewTests {
                 #expect(mapIDs.contains(.notes))
                 #expect(!mapIDs.contains(.tankPressureStartPSI))
                 #expect(tankIDs.contains(.tankPressureStartPSI))
-                #expect(tankIDs.contains(.source))
+                #expect(!tankIDs.contains(.source))
                 #expect(!tankIDs.contains(.recordID))
                 #expect(tankIDs.contains(.diveOperatorName))
                 #expect(!tankIDs.contains(.startTime))
             }
-            @Test func diveActivityEditableCatalog_tankLargeDetentSections_includeOperatorAndSource() {
+            @Test func diveActivityEditableCatalog_tankLargeDetentSections_includeOperatorNotSource() {
                 let tankLarge = DiveActivityEditableCatalog.sections(for: .tank, detent: .large)
                 #expect(tankLarge.contains { $0.id == "operator" })
-                #expect(tankLarge.contains { $0.id == "source" })
+                #expect(!tankLarge.contains { $0.id == "source" })
                 let tankMinimized = DiveActivityEditableCatalog.sections(for: .tank, detent: .minimized)
                 #expect(!tankMinimized.contains { $0.id == "operator" })
                 #expect(!tankMinimized.contains { $0.id == "source" })
