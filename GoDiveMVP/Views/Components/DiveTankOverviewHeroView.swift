@@ -420,7 +420,7 @@ struct DiveTankOverviewHeroView: View {
                 totalConsumedPSI: totalConsumedPSI,
                 unitSystem: diveDisplayUnitSystem
             )
-            .foregroundStyle(AppTheme.Colors.tankGasAccent)
+            .foregroundStyle(AppTheme.Colors.tankGasValue)
             .monospacedDigit()
             Text("\(unitSuffix) used.")
                 .foregroundStyle(AppTheme.Colors.textPrimary)
@@ -434,7 +434,7 @@ struct DiveTankOverviewHeroView: View {
             Text("\(label) ")
                 .foregroundStyle(AppTheme.Colors.textPrimary)
             Text(value)
-                .foregroundStyle(AppTheme.Colors.tankGasAccent)
+                .foregroundStyle(AppTheme.Colors.tankGasValue)
         }
         .font(font)
         .fixedSize(horizontal: false, vertical: true)

@@ -16,7 +16,7 @@ struct DiveDepthProfileScrubCalloutLabel: View {
             ))
             if let pressurePSI = callout.pressurePSI {
                 Text("Pressure \(formattedPressure(pressurePSI))")
-                    .foregroundStyle(AppTheme.Colors.tankGasAccent)
+                    .foregroundStyle(AppTheme.Colors.tankGasValue)
             }
         }
         .font(.caption.weight(.semibold).monospacedDigit())

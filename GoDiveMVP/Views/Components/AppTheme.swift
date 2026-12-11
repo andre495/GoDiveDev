@@ -134,8 +134,14 @@ enum AppTheme {
         )
         /// Deprecated — prefer **`appLiquidGlassSearchFieldChrome()`** on **`CatalogSearchField`**.
 
-        /// Tank gas chart line, cylinder O₂ band, and minimized **PSI / SAC / RMV** values.
+        /// Tank gas chart line and cylinder O₂ band (same yellow in both appearances).
         static let tankGasAccent = Color(red: 0.92, green: 0.78, blue: 0.12)
+        /// Minimized **PSI / SAC / RMV** values and scrub **Pressure** text.
+        /// Burnt orange in light mode so it stays readable on pale surfaces; yellow in dark mode.
+        static let tankGasValue = adaptive(
+            light: UIColor(red: 0.64, green: 0.25, blue: 0.02, alpha: 1.0),
+            dark: UIColor(red: 0.92, green: 0.78, blue: 0.12, alpha: 1.0)
+        )
 
         /// Transparent stat / highlight tiles — legacy outline token (prefer **`AppListTileCardChrome`** stroke).
         static let highlightTileOutline = adaptive(
