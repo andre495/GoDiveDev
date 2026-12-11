@@ -1814,19 +1814,19 @@ struct DiveActivityOverviewTests {
             )
         }
 
-        @Test func diveTankOverviewHeroPresentation_layoutMetrics_animatesMediumToMinimized() {
+        @Test func diveTankOverviewHeroPresentation_layoutMetrics_animatesLargeToMinimized() {
             let layoutSize = CGSize(width: 390, height: 640)
             let layoutHeight: CGFloat = 844
             let topObstruction: CGFloat = 100
-            let bottomMargin = layoutHeight * DiveActivityOverviewPanelMetrics.minimizedHeightFraction
             let cylinderHeight: CGFloat = 148
+            let largeFraction = DiveActivityOverviewPanelMetrics.referenceLargeHeightFraction
 
-            let medium = DiveTankOverviewHeroPresentation.layoutMetrics(
+            let large = DiveTankOverviewHeroPresentation.layoutMetrics(
                 detent: .large,
                 layoutSize: layoutSize,
                 layoutHeight: layoutHeight,
                 topObstructionHeight: topObstruction,
-                bottomContentMargin: layoutHeight * DiveActivityOverviewPanelMetrics.mediumHeightFraction,
+                bottomContentMargin: layoutHeight * largeFraction,
                 cylinderHeight: cylinderHeight
             )
             let minimized = DiveTankOverviewHeroPresentation.layoutMetrics(
@@ -1834,14 +1834,33 @@ struct DiveActivityOverviewTests {
                 layoutSize: layoutSize,
                 layoutHeight: layoutHeight,
                 topObstructionHeight: topObstruction,
-                bottomContentMargin: bottomMargin,
+                bottomContentMargin: layoutHeight * DiveActivityOverviewPanelMetrics.minimizedHeightFraction,
                 cylinderHeight: cylinderHeight
             )
 
-            #expect(medium.scale == 1)
+            #expect(large.scale == 1)
             #expect(minimized.scale == DiveTankOverviewHeroPresentation.minimizedScale)
-            #expect(minimized.cylinderCenterX > medium.cylinderCenterX)
-            #expect(minimized.cylinderCenterY < medium.cylinderCenterY)
+            #expect(minimized.cylinderCenterX > large.cylinderCenterX)
+
+            let minimizedInsets = DiveTankOverviewHeroPresentation.topTrailingPadding(
+                topObstructionHeight: topObstruction
+            )
+            let minimizedScaledHeight = cylinderHeight * DiveTankOverviewHeroPresentation.minimizedScale
+            #expect(
+                abs(minimized.cylinderCenterY - (minimizedInsets.top + minimizedScaledHeight / 2)) < 0.5
+            )
+
+            let largeTargetY = DiveLocationMapPresentation.targetPinScreenYFraction(
+                layoutHeight: layoutHeight,
+                topObstructionHeight: topObstruction,
+                sheetHeightFraction: largeFraction
+            ) * layoutHeight
+            #expect(
+                abs(
+                    large.cylinderCenterY
+                        - (largeTargetY + DiveTankOverviewHeroPresentation.heroContentDownwardOffset)
+                ) < 0.5
+            )
             #expect(minimized.gasLabelCenterY > minimized.cylinderCenterY)
         }
 
@@ -2220,6 +2239,8 @@ struct DiveActivityOverviewTests {
                 avgTemperatureCelsius: 26,
                 displayUnits: .imperial
             )
+            #expect(imperial.leadingStats.map(\.id) == ["duration", "distance"])
+            #expect(imperial.depthStats.map(\.id) == ["maxDepth", "avgTemp"])
             #expect(imperial.leadingStats[1].valueNumber == "109")
             #expect(imperial.leadingStats[1].valueUnit == "yd")
             #expect(imperial.leadingStats[1].icon == .waterWaves)
@@ -2312,22 +2333,20 @@ struct DiveActivityOverviewTests {
             #expect(DiveActivityOverviewPresentation.mapSurfaceIntervalHourUnit(2) == "Hrs")
             #expect(DiveActivityOverviewPresentation.mapSurfaceIntervalMinuteUnit(1) == "Min")
             #expect(DiveActivityOverviewPresentation.mapSurfaceIntervalMinuteUnit(30) == "Mins")
+            #expect(layout.leadingStats.map(\.id) == ["duration", "surfaceInterval"])
+            #expect(layout.depthStats.map(\.id) == ["avgDepth", "maxDepth"])
             #expect(layout.depthStats[0].titleLine1 == "Avg")
+            #expect(layout.depthStats[0].icon == nil)
             #expect(layout.depthStats[1].titleLine1 == "Max")
+            #expect(layout.depthStats[1].icon == nil)
             #expect(layout.depthStats[1].valueNumber == "60.0")
             #expect(layout.depthStats[1].valueUnit == "ft")
             #expect(layout.depthStats[0].valueNumber == "39.4")
-            #expect(abs(layout.depthGauge.maxFillFraction - (18.3 / 40)) < 0.001)
-            #expect(abs(layout.depthGauge.avgLineFraction - (12 / 40)) < 0.001)
-            #expect(layout.depthGauge.showsAverageLine)
             #expect(
                 DiveActivityOverviewPresentation.splitDisplayValue("60.0 ft").number == "60.0"
             )
             #expect(
                 DiveActivityOverviewPresentation.splitDisplayValue("60.0 ft").unit == "ft"
-            )
-            #expect(
-                DiveActivityOverviewPresentation.depthGaugeFillFraction(depthMeters: 80, referenceMaxMeters: 40) == 1
             )
             #expect(
                 DiveActivityOverviewPresentation.formattedDurationSeconds(nil) == "—"

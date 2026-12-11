@@ -153,27 +153,11 @@ enum DiveActivityOverviewPresentation: Sendable {
             let icon: MapOverviewStatIcon?
         }
 
-        struct DepthGauge: Sendable, Equatable {
-            let maxFillFraction: Double
-            let avgLineFraction: Double
-            let showsAverageLine: Bool
-        }
-
         let leadingStats: [StatCell]
         let depthStats: [StatCell]
-        let depthGauge: DepthGauge
     }
 
     typealias MapOverviewStatIcon = DiveActivityMapOverviewStatIcon
-
-    /// Normalizes depth against a recreational reference span for the shared depth gauge.
-    nonisolated static func depthGaugeFillFraction(
-        depthMeters: Double,
-        referenceMaxMeters: Double = 40
-    ) -> Double {
-        guard depthMeters > 0, referenceMaxMeters > 0 else { return 0 }
-        return min(depthMeters / referenceMaxMeters, 1)
-    }
 
     /// Splits a display string like **`60.0 ft`** or **`42 min`** into number + unit.
     nonisolated static func splitDisplayValue(_ value: String) -> (number: String, unit: String) {
@@ -214,7 +198,6 @@ enum DiveActivityOverviewPresentation: Sendable {
         let avgDepthDisplay = averageDepthMeters.map {
             DiveQuantityFormatting.depth(meters: $0, system: displayUnits)
         } ?? "—"
-        let showsAverageLine = (averageDepthMeters ?? 0) > 0
 
         return MapOverviewStatsLayout(
             leadingStats: [
@@ -242,12 +225,7 @@ enum DiveActivityOverviewPresentation: Sendable {
                     displayValue: DiveQuantityFormatting.depth(meters: maxDepthMeters, system: displayUnits),
                     icon: nil
                 ),
-            ],
-            depthGauge: MapOverviewStatsLayout.DepthGauge(
-                maxFillFraction: depthGaugeFillFraction(depthMeters: maxDepthMeters),
-                avgLineFraction: averageDepthMeters.map { depthGaugeFillFraction(depthMeters: $0) } ?? 0,
-                showsAverageLine: showsAverageLine
-            )
+            ]
         )
     }
 

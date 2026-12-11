@@ -21,53 +21,6 @@ struct DiveActivityMapOverviewStatIconView: View {
     }
 }
 
-// MARK: - Depth column visual
-
-/// Simple water column: blue fill to max depth, dashed line for average depth.
-struct DiveMapOverviewDepthProfileVisual: View {
-    let maxDepthFraction: Double
-    let avgDepthFraction: Double
-    let showsAverageLine: Bool
-    var width: CGFloat = 18
-    var height: CGFloat = 76
-
-    private var clampedMaxDepth: CGFloat {
-        CGFloat(min(max(maxDepthFraction, 0), 1))
-    }
-
-    private var clampedAvgDepth: CGFloat {
-        CGFloat(min(max(avgDepthFraction, 0), 1))
-    }
-
-    var body: some View {
-        let columnHeight = height * 0.9
-
-        ZStack(alignment: .bottom) {
-            RoundedRectangle(cornerRadius: width * 0.18, style: .continuous)
-                .fill(AppTheme.Colors.accent.opacity(0.1))
-                .overlay {
-                    RoundedRectangle(cornerRadius: width * 0.18, style: .continuous)
-                        .stroke(AppTheme.Colors.tabUnselected.opacity(0.4), lineWidth: max(1.5, width * 0.045))
-                }
-                .frame(width: width, height: columnHeight)
-
-            RoundedRectangle(cornerRadius: width * 0.14, style: .continuous)
-                .fill(AppTheme.Colors.accent.opacity(0.75))
-                .frame(width: width - 4, height: max(3, (columnHeight - 4) * clampedMaxDepth))
-                .padding(.bottom, 2)
-
-            if showsAverageLine, clampedAvgDepth > 0 {
-                Rectangle()
-                    .fill(Color.white)
-                    .frame(width: width + 6, height: max(2, width * 0.08))
-                    .padding(.bottom, 2 + (columnHeight - 4) * clampedAvgDepth)
-            }
-        }
-        .frame(width: width + 6, height: height, alignment: .bottom)
-        .accessibilityHidden(true)
-    }
-}
-
 // MARK: - Clock
 
 private struct DiveMapOverviewClockIcon: View {
@@ -190,15 +143,6 @@ private struct DiveMapOverviewPalmTreeIcon: View {
             DiveActivityMapOverviewStatIconView(icon: .waterWaves)
             DiveActivityMapOverviewStatIconView(icon: .palmTree)
         }
-
-        DiveMapOverviewDepthProfileVisual(
-            maxDepthFraction: 0.46,
-            avgDepthFraction: 0.30,
-            showsAverageLine: true,
-            width: 40,
-            height: 168
-        )
-        .padding(.horizontal, 40)
     }
     .padding()
 }

@@ -137,8 +137,7 @@ enum OnboardingLogEveryDiveDemoFixtures: Sendable {
           displayValue: "39 ft",
           icon: nil
         ),
-      ],
-      depthGauge: .init(maxFillFraction: 0.55, avgLineFraction: 0.35, showsAverageLine: true)
+      ]
     )
   }
 

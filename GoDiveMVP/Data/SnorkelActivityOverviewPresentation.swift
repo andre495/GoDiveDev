@@ -75,15 +75,7 @@ enum SnorkelActivityOverviewPresentation {
                     displayValue: tempDisplay,
                     icon: nil
                 ),
-            ],
-            depthGauge: DiveActivityOverviewPresentation.MapOverviewStatsLayout.DepthGauge(
-                maxFillFraction: DiveActivityOverviewPresentation.depthGaugeFillFraction(
-                    depthMeters: maxDepthMeters ?? 0,
-                    referenceMaxMeters: 10
-                ),
-                avgLineFraction: 0,
-                showsAverageLine: false
-            )
+            ]
         )
     }
 }
