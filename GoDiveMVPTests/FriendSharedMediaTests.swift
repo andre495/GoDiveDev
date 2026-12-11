@@ -121,6 +121,11 @@ struct FriendSharedMediaTests {
                 var fishialConfirmedSpeciesName: String = ""
                 var photosLocalIdentifier: String = ""
                 var mediaKind: String = DiveMediaKind.image.rawValue
+                var sourceOwnerFirebaseUID: String = ""
+                var sourceActivityID: String = ""
+                var sourceMediaID: String = ""
+                var sourceThumbnailURL: String = ""
+                var sourceContentURL: String = ""
             }
 
             let selected = [

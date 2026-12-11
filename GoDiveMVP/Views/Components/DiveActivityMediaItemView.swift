@@ -54,6 +54,10 @@ struct ActivityMediaItemView<Media: PhotoLibraryMediaRow>: View {
         media.resolvedMediaKind == .video
     }
 
+    private var adoptedSharedMediaItem: FriendSharedMediaPresentation.DisplayItem? {
+        SharedMediaAdoption.displayItem(for: media)
+    }
+
     private var effectiveHoldPause: Bool {
         enablesHoldToPauseGesture ? isHoldingVideoPause : isPausedByUserHoldFromParent
     }
@@ -218,6 +222,21 @@ struct ActivityMediaItemView<Media: PhotoLibraryMediaRow>: View {
 
     @ViewBuilder
     private var videoPage: some View {
+        if let item = adoptedSharedMediaItem {
+            FriendSharedRemoteVideoPlayerView(
+                item: item,
+                isPlaybackActive: isVideoPlaybackActive,
+                isPausedByUserHold: effectiveHoldPause,
+                prefersFastPlaybackStart: true
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ownedLibraryVideoPage
+        }
+    }
+
+    @ViewBuilder
+    private var ownedLibraryVideoPage: some View {
         GeometryReader { geometry in
             let mediaAspect = heroMediaAspect(fallback: 16 / 9)
             heroClippedMediaContainer(viewport: geometry.size, mediaAspect: mediaAspect) {
@@ -274,6 +293,20 @@ struct ActivityMediaItemView<Media: PhotoLibraryMediaRow>: View {
 
     @ViewBuilder
     private var imagePage: some View {
+        if let item = adoptedSharedMediaItem {
+            FriendSharedMediaImageView(
+                item: item,
+                fidelity: .progressive,
+                showsVideoBadge: false
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ownedLibraryImagePage
+        }
+    }
+
+    @ViewBuilder
+    private var ownedLibraryImagePage: some View {
         GeometryReader { geometry in
             #if canImport(UIKit)
             if let displayedPreviewImage {
@@ -304,6 +337,10 @@ struct ActivityMediaItemView<Media: PhotoLibraryMediaRow>: View {
     }
 
     private func loadVideoPosterIfNeeded() async {
+        if adoptedSharedMediaItem != nil {
+            videoPosterLoadFinished = true
+            return
+        }
         guard media.resolvedMediaKind == .video else {
             videoPosterImage = nil
             videoPosterLoadFinished = true
@@ -355,6 +392,10 @@ struct ActivityMediaItemView<Media: PhotoLibraryMediaRow>: View {
     }
 
     private func loadPreviewImageIfNeeded() async {
+        if adoptedSharedMediaItem != nil {
+            imageLoadFinished = true
+            return
+        }
         guard media.resolvedMediaKind == .image else {
             previewImage = nil
             imageLoadFinished = true

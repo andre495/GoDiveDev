@@ -13,6 +13,16 @@ final class SnorkelMediaPhoto {
     var fishialConfirmedSpeciesName: String = ""
     /// Low-res JPEG poster for instant UI (**`DiveMediaPreviewPersistence`**); full asset still loads from Photos.
     var previewJPEGData: Data?
+    /// Original poster's Firebase UID when this row points at their shared media. Empty for a Photos pointer.
+    var sourceOwnerFirebaseUID: String = ""
+    /// Original activity id (shared dive document id) for an adopted shared-media pointer.
+    var sourceActivityID: String = ""
+    /// Original media item id on the poster's activity.
+    var sourceMediaID: String = ""
+    /// Thumbnail URL on the original poster's shared media.
+    var sourceThumbnailURL: String = ""
+    /// Content URL on the original poster's shared media.
+    var sourceContentURL: String = ""
 
     /// Denormalized for batch **`delete(model:where:)`**.
     var snorkelActivityID: UUID?
@@ -45,6 +55,11 @@ final class SnorkelMediaPhoto {
         photosCloudIdentifier: String = "",
         fishialConfirmedSpeciesName: String = "",
         previewJPEGData: Data? = nil,
+        sourceOwnerFirebaseUID: String = "",
+        sourceActivityID: String = "",
+        sourceMediaID: String = "",
+        sourceThumbnailURL: String = "",
+        sourceContentURL: String = "",
         snorkelActivity: SnorkelActivity? = nil
     ) {
         self.id = id
@@ -55,6 +70,11 @@ final class SnorkelMediaPhoto {
         self.photosCloudIdentifier = photosCloudIdentifier
         self.fishialConfirmedSpeciesName = fishialConfirmedSpeciesName
         self.previewJPEGData = previewJPEGData
+        self.sourceOwnerFirebaseUID = sourceOwnerFirebaseUID
+        self.sourceActivityID = sourceActivityID
+        self.sourceMediaID = sourceMediaID
+        self.sourceThumbnailURL = sourceThumbnailURL
+        self.sourceContentURL = sourceContentURL
         self.snorkelActivityID = snorkelActivity?.id
         self.snorkelActivity = snorkelActivity
     }

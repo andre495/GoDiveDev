@@ -40,6 +40,7 @@ struct FriendSharedDiveDetailView: View {
     @State private var didConsumeOpenCommentsOnAppear = false
     /// Landscape Media: tab picker follows play/pause chrome. Back stays.
     @State private var showsLandscapeMediaNavigationMenu = true
+    @State private var adoptedMediaIDs: Set<String> = []
 
     private var currentUID: String? {
         GoDiveFirestoreUserProfileMapping.loadCachedFirebaseUID()
@@ -50,6 +51,13 @@ struct FriendSharedDiveDetailView: View {
             dive: dive,
             currentFirebaseUID: currentUID
         )
+    }
+
+    /// Tagged buddies can add the poster's media onto their own activity. The poster does not.
+    private var canAdoptSharedMedia: Bool {
+        let posterUID = friendUID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let viewerUID = currentUID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return showsTaggedYou && !posterUID.isEmpty && posterUID != viewerUID
     }
 
     /// One-shot: Map remounts on tab return must not re-open comments.
@@ -106,7 +114,10 @@ struct FriendSharedDiveDetailView: View {
                 selectedMediaID: $selectedMediaPreviewID,
                 onOpenActivity: { _ in
                     isFriendSharedMediaFullscreenPresented = false
-                }
+                },
+                showsAdoptSharedMediaControl: canAdoptSharedMedia,
+                adoptedMediaIDs: adoptedMediaIDs,
+                onToggleAdoptSharedMedia: toggleAdoptedSharedMedia
             )
         }
         .onChange(of: overviewSheetDetent) { oldDetent, newDetent in
@@ -125,6 +136,9 @@ struct FriendSharedDiveDetailView: View {
         }
         .task(id: friendSharedMediaRefreshToken) {
             await refreshFriendSharedMediaDiveIfNeeded()
+        }
+        .task(id: adoptedMediaRefreshToken) {
+            refreshAdoptedMediaIDs()
         }
         .task(id: "scrollTaggedBuddies-\(dive.id)-\(scrollToTaggedBuddiesOnAppear)") {
             await scrollToTaggedBuddiesIfNeeded()
@@ -158,6 +172,61 @@ struct FriendSharedDiveDetailView: View {
 
     private var friendSharedMediaRefreshToken: String {
         "\(friendUID ?? "")-\(dive.id)"
+    }
+
+    private var adoptedMediaRefreshToken: String {
+        "\(friendUID ?? "")-\(dive.id)-\(currentUID ?? "")"
+    }
+
+    private func refreshAdoptedMediaIDs() {
+        guard canAdoptSharedMedia,
+              let posterUID = friendUID?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let ownerID = AccountSession.shared.currentProfile?.id
+        else {
+            adoptedMediaIDs = []
+            return
+        }
+        adoptedMediaIDs = SharedMediaAdoptionStore.adoptedMediaIDs(
+            sourceOwnerFirebaseUID: posterUID,
+            sourceActivityID: dive.id,
+            ownerProfileID: ownerID,
+            modelContext: modelContext
+        )
+    }
+
+    private func toggleAdoptedSharedMedia(_ item: FriendSharedMediaPresentation.DisplayItem) {
+        guard canAdoptSharedMedia,
+              let posterUID = friendUID?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !posterUID.isEmpty,
+              let ownerID = AccountSession.shared.currentProfile?.id,
+              let sharedStart = dive.startTime
+        else { return }
+        let source = SharedMediaAdoption.Source(
+            ownerFirebaseUID: posterUID,
+            activityID: dive.id,
+            mediaID: item.mediaID,
+            kind: item.kind == .video ? .video : .image,
+            thumbnailURL: item.thumbnailURL ?? "",
+            contentURL: item.contentURL ?? "",
+            capturedAt: sharedStart
+        )
+        let shouldAdopt = !adoptedMediaIDs.contains(item.mediaID)
+        let applied = (try? SharedMediaAdoptionStore.setAdopted(
+            shouldAdopt,
+            source: source,
+            activityKind: dive.resolvedActivityKind,
+            sharedStart: sharedStart,
+            sharedDurationMinutes: dive.durationMinutes ?? 0,
+            ownerProfileID: ownerID,
+            owner: AccountSession.shared.currentProfile,
+            modelContext: modelContext
+        )) ?? false
+        guard applied else { return }
+        if shouldAdopt {
+            adoptedMediaIDs.insert(item.mediaID)
+        } else {
+            adoptedMediaIDs.remove(item.mediaID)
+        }
     }
 
     @MainActor
@@ -347,7 +416,10 @@ struct FriendSharedDiveDetailView: View {
                                     detent: overviewSheetDetent,
                                     bottomSafeInset: bottomSafeInset
                                 ),
-                            onOpenFullscreen: { openFriendSharedMediaFullscreen() }
+                            onOpenFullscreen: { openFriendSharedMediaFullscreen() },
+                            showsAdoptSharedMediaControl: canAdoptSharedMedia,
+                            adoptedMediaIDs: adoptedMediaIDs,
+                            onToggleAdoptSharedMedia: toggleAdoptedSharedMedia
                         )
                         .ignoresSafeArea()
                     }
@@ -844,7 +916,10 @@ struct FriendSharedDiveDetailView: View {
                                     detent: overviewSheetDetent,
                                     bottomSafeInset: bottomSafeInset
                                 ),
-                            onOpenFullscreen: { openFriendSharedMediaFullscreen() }
+                            onOpenFullscreen: { openFriendSharedMediaFullscreen() },
+                            showsAdoptSharedMediaControl: canAdoptSharedMedia,
+                            adoptedMediaIDs: adoptedMediaIDs,
+                            onToggleAdoptSharedMedia: toggleAdoptedSharedMedia
                         )
                     }
                 }
@@ -1069,6 +1144,9 @@ struct FriendSharedActivityMediaHeroView: View {
     var bottomContentMargin: CGFloat = 0
     var captureOverlayBottomInset: CGFloat = 0
     var onOpenFullscreen: (() -> Void)? = nil
+    var showsAdoptSharedMediaControl = false
+    var adoptedMediaIDs: Set<String> = []
+    var onToggleAdoptSharedMedia: ((FriendSharedMediaPresentation.DisplayItem) -> Void)? = nil
 
     @State private var isPlaybackPausedByUser = false
     @State private var showsPlaybackChrome = true
@@ -1139,6 +1217,19 @@ struct FriendSharedActivityMediaHeroView: View {
 
             if showsLandscapeGridStyleChrome, isMediaTabSelected {
                 landscapeGridStyleChromeOverlay
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if showsAdoptSharedMediaControl,
+               let item = selectedItem,
+               let onToggleAdoptSharedMedia {
+                SharedMediaAdoptionCornerButton(
+                    isOn: adoptedMediaIDs.contains(item.mediaID),
+                    accessibilityIdentifier: "FriendSharedDiveDetail.Media.AddToYourActivity.\(item.mediaID)",
+                    action: { onToggleAdoptSharedMedia(item) }
+                )
+                .padding(.top, topObstructionHeight + AppTheme.Spacing.sm)
+                .padding(.trailing, AppTheme.Spacing.md)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

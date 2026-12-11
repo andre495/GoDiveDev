@@ -68,6 +68,19 @@ struct ActivityMediaThumbnailView<Media: PhotoLibraryMediaRow>: View {
 
     @ViewBuilder
     private var thumbnailContent: some View {
+        if let item = SharedMediaAdoption.displayItem(for: media) {
+            FriendSharedMediaImageView(
+                item: item,
+                fidelity: .thumbnailOnly,
+                showsVideoBadge: false
+            )
+        } else {
+            libraryThumbnailContent
+        }
+    }
+
+    @ViewBuilder
+    private var libraryThumbnailContent: some View {
         #if canImport(UIKit)
         if let thumbnailImage {
             Image(uiImage: thumbnailImage)
@@ -100,6 +113,10 @@ struct ActivityMediaThumbnailView<Media: PhotoLibraryMediaRow>: View {
 
     #if canImport(UIKit)
     private func loadThumbnailIfNeeded() async {
+        if SharedMediaAdoption.displayItem(for: media) != nil {
+            thumbnailLoadFinished = true
+            return
+        }
         #if canImport(Photos)
         GalleryMediaPhotoKit.seedSessionCacheIfNeeded(for: media)
         if let stored = await GalleryMediaPhotoKit.loadStoredPreviewImage(for: media) {

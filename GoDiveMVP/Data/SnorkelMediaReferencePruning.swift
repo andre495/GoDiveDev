@@ -73,6 +73,14 @@ enum SnorkelMediaReferencePruning {
         _ media: SnorkelMediaPhoto,
         modelContext: ModelContext
     ) -> Bool {
+        if SharedMediaAdoption.isAdoptedPointer(
+            ownerUID: media.sourceOwnerFirebaseUID,
+            activityID: media.sourceActivityID,
+            mediaID: media.sourceMediaID
+        ) {
+            return false
+        }
+
         let hasFullAuthorization = PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized
         let hasLocal = media.libraryAssetLocalIdentifier != nil
         let hasCloud = DiveMediaCloudIdentifierStorage.isPresent(media.photosCloudIdentifier)

@@ -411,6 +411,11 @@ enum AppSwiftDataDualStoreMigrator {
                 photosCloudIdentifier: media.photosCloudIdentifier,
                 fishialConfirmedSpeciesName: media.fishialConfirmedSpeciesName,
                 previewJPEGData: media.previewJPEGData,
+                sourceOwnerFirebaseUID: media.sourceOwnerFirebaseUID,
+                sourceActivityID: media.sourceActivityID,
+                sourceMediaID: media.sourceMediaID,
+                sourceThumbnailURL: media.sourceThumbnailURL,
+                sourceContentURL: media.sourceContentURL,
                 dive: dive
             )
             destination.insert(copy)
@@ -430,6 +435,11 @@ enum AppSwiftDataDualStoreMigrator {
                 photosCloudIdentifier: media.photosCloudIdentifier,
                 fishialConfirmedSpeciesName: media.fishialConfirmedSpeciesName,
                 previewJPEGData: media.previewJPEGData,
+                sourceOwnerFirebaseUID: media.sourceOwnerFirebaseUID,
+                sourceActivityID: media.sourceActivityID,
+                sourceMediaID: media.sourceMediaID,
+                sourceThumbnailURL: media.sourceThumbnailURL,
+                sourceContentURL: media.sourceContentURL,
                 snorkelActivity: snorkel
             )
             destination.insert(copy)

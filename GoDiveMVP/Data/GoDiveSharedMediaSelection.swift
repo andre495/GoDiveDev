@@ -43,8 +43,9 @@ enum GoDiveSharedMediaSelection: Sendable {
 
     @MainActor
     static func filteredForShare<T: ActivityOverviewGalleryMedia>(_ sorted: [T]) -> [T] {
-        let allowedIDs = Set(filteredForShare(candidates: sorted.map(shareCandidate(from:))).map(\.id))
-        return sorted.filter { allowedIDs.contains($0.id) }
+        let libraryBacked = sorted.filter { SharedMediaAdoption.displayItem(for: $0) == nil }
+        let allowedIDs = Set(filteredForShare(candidates: libraryBacked.map(shareCandidate(from:))).map(\.id))
+        return libraryBacked.filter { allowedIDs.contains($0.id) }
     }
 
     /// Featured item first when it is in the capped selection (upload / Firestore ordering).

@@ -9,6 +9,14 @@ protocol ActivityOverviewGalleryMedia {
     var fishialConfirmedSpeciesName: String { get }
     var photosLocalIdentifier: String { get }
     var mediaKind: String { get }
+    /// Original poster's Firebase UID when this row points at their shared media. Empty for a Photos pointer.
+    var sourceOwnerFirebaseUID: String { get }
+    /// Original activity id for an adopted shared-media pointer.
+    var sourceActivityID: String { get }
+    /// Original media item id on the poster's activity.
+    var sourceMediaID: String { get }
+    var sourceThumbnailURL: String { get }
+    var sourceContentURL: String { get }
 }
 
 extension ActivityOverviewGalleryMedia {

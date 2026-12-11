@@ -81,6 +81,8 @@ On **your own** dive or snorkel (when sharing with friends is on), the same like
 
 Tap a photo in the media grid or on the hero to open **fullscreen** — same playback as local buddy tagged media: edge-to-edge stills and videos, horizontal swipe between items, swipe down (or **X**) to close, tap to show/hide chrome, a center play/pause on videos, and pinch-zoom that snaps back when you let go (including while a video plays).
 
+When you are tagged on that activity, each photo and video has a checkbox in the corner (on the activity and in fullscreen). Check it to add that item to your own dive or snorkel from the same outing. Their copy stays on their activity. Uncheck to take it off yours. If you do not have a matching activity, the box stays off.
+
 Buddy media downloads use **Wi‑Fi or cellular**. Use **Settings → Activity Sharing → Upload media on wifi only** if you want your own full-quality **uploads** to wait for Wi‑Fi.
 
 ### Storage and offline access
@@ -109,7 +111,7 @@ When you connect with someone (or they connect with you), GoDive links them to y
 
 Linked friends show the GoDive pin on the lower-right of their avatar (Buddies list, friend profile, Home, activities, trips, and search). Tap them from a dive, trip, search, or **Profile → Buddies** to open their **friend profile** (not the local-only buddy detail page). Buddies who are not friends yet show an **Invite** button on the Buddies list and a blue **+** on the lower-right of their avatar on buddy detail — it creates your invite link and opens Messages (prefilled to their linked contact when you connected them in Contacts; otherwise the recipient field stays empty).
 
-Tag friends on a dive from the dive overview **Buddies** sheet like any other buddy. Linked friends show their GoDive profile photo on the overview **Buddies** row (and on friend-shared activity **Buddies**) even when you have not saved a local Contacts photo for them. If they tagged you on a dive they shared, you appear in the **Buddies** row on that activity. The map and tank tabs do not add a separate “you were tagged” line.
+Tag friends on a dive from the dive overview **Buddies** sheet like any other buddy. Linked friends show their GoDive profile photo on the overview **Buddies** row (and on friend-shared activity **Buddies**) even when you have not saved a local Contacts photo for them. If they tagged you on a dive they shared, you appear in the **Buddies** row on that activity, and you can add their photos and videos to your own matching activity. The map and tank tabs do not add a separate “you were tagged” line.
 
 When that roster includes a GoDive friend, the same sheet offers **Share with a buddy who did not record this dive?** (or **snorkel**). Pick that friend, then choose whether to share notes and whether to share photos and videos (both start off). Air and heart rate are never included. They are tagged on your activity: **invited** shows under their name until they accept, then **shared**. They see the invite in Home **Notifications** and on **Logbook → Me**. After they accept, a copy is in their log with **Shared from {your name}** above the title. It counts in their totals and marine life. Later edits on either copy stay separate. If they already logged a matching activity, GoDive does not add a second one.
 

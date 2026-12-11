@@ -103,8 +103,9 @@ enum GoDiveSharedMediaUpload: Sendable {
         } else {
             galleryMedia = sortedMedia
         }
-        let candidates = galleryMedia.map { GoDiveSharedMediaSelection.shareCandidate(from: $0) }
-        let selected = GoDiveSharedMediaSelection.filteredForShare(galleryMedia)
+        let publishableMedia = galleryMedia.filter { SharedMediaAdoption.displayItem(for: $0) == nil }
+        let candidates = publishableMedia.map { GoDiveSharedMediaSelection.shareCandidate(from: $0) }
+        let selected = GoDiveSharedMediaSelection.filteredForShare(publishableMedia)
         let trimSummary = GoDiveSharedMediaSelection.capTrimSummary(
             candidates: candidates,
             shared: selected.map { GoDiveSharedMediaSelection.shareCandidate(from: $0) }
