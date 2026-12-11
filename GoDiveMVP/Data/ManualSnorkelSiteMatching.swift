@@ -85,6 +85,7 @@ nonisolated enum ManualSnorkelSiteMatching: Sendable {
 
     /// Shown when a typed name matches no catalog row and no catalog site is already chosen.
     nonisolated static let createSitePrompt = "Can't find a site? Create a new one."
+    nonisolated static let saveSiteButtonTitle = "Save site"
 
     nonisolated static func showsCreateSitePrompt(
         query: String,
@@ -105,6 +106,25 @@ nonisolated enum ManualSnorkelSiteMatching: Sendable {
         var draft = draft
         draft.siteName = siteName
         return .newSite(draft)
+    }
+
+    nonisolated static func canSaveNewSite(query: String) -> Bool {
+        DiveSiteFormValidation.sanitizedSiteName(query) != nil
+    }
+
+    /// A site from **Save site** is used only while the name field still shows that site. Otherwise the catalog choice applies.
+    nonisolated static func confirmedSelection(
+        savedNewSite: DiveSiteFormDraft?,
+        query: String,
+        selectedSiteID: UUID?,
+        sites: [ManualSnorkelCatalogSite]
+    ) -> ManualDiveEntrySiteSelection {
+        if let savedNewSite,
+           case .newSite(let draft) = newSiteSelection(query: query, draft: savedNewSite),
+           draft.siteName.compare(savedNewSite.siteName, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame {
+            return .newSite(savedNewSite)
+        }
+        return selection(query: query, selectedSiteID: selectedSiteID, sites: sites)
     }
 }
 

@@ -111,7 +111,7 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 
 ## Dive file import
 
-- **Logbook → +** hub: **FIT dive**, **FIT snorkel** (Garmin swim/snorkel), **UDDF** (MacDive etc.), **manual dive**, **manual snorkel** (**New Snorkel**: trip calendar, catalog site or a new site when the name has no match, map preview), **Connect device** (placeholder).
+- **Logbook → +** hub: **FIT dive**, **FIT snorkel** (Garmin swim/snorkel), **UDDF** (MacDive etc.), **manual dive** and **manual snorkel** (catalog site name, **Save site** when the name has no match, map preview; **Done** saves the activity), **Connect device** (placeholder).
 - **FIT:** **`FitDiveFileDecoder`** → **`DiveActivity`** or **`SnorkelActivity`**; scuba validates single-gas diving sessions.
 - **UDDF:** **`UddfDiveFileDecoder`**; may import multiple dives per file; MacDive import guide for bulk.
 - **Options per import:** create dive sites, attach library media, duplicate detection (**`DiveActivityDuplicateMatcher`**).

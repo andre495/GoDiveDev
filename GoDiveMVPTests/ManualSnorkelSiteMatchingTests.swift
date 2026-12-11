@@ -167,6 +167,54 @@ struct ManualSnorkelSiteMatchingTests {
             ManualSnorkelSiteMatching.newSiteSelection(query: "  Atlantis  ", draft: draft)
                 == .newSite(expected)
         )
+        #expect(ManualSnorkelSiteMatching.canSaveNewSite(query: "  Atlantis  "))
+        #expect(!ManualSnorkelSiteMatching.canSaveNewSite(query: "   "))
+    }
+
+    @Test func confirmedSelection_usesSavedSiteOnlyWhileNameStillMatches() {
+        let saved = DiveSiteFormDraft(
+            siteName: "Atlantis",
+            country: "Belize",
+            region: "",
+            bodyOfWater: "",
+            latitudeText: "",
+            longitudeText: ""
+        )
+        let catalogID = UUID()
+        let sites = [
+            ManualSnorkelCatalogSite(
+                id: catalogID,
+                siteName: "Blue Hole",
+                country: "Belize",
+                region: "",
+                latitude: nil,
+                longitude: nil
+            ),
+        ]
+        #expect(
+            ManualSnorkelSiteMatching.confirmedSelection(
+                savedNewSite: saved,
+                query: "Atlantis",
+                selectedSiteID: catalogID,
+                sites: sites
+            ) == .newSite(saved)
+        )
+        #expect(
+            ManualSnorkelSiteMatching.confirmedSelection(
+                savedNewSite: saved,
+                query: "Blue Hole",
+                selectedSiteID: catalogID,
+                sites: sites
+            ) == .existingSite(id: catalogID)
+        )
+        #expect(
+            ManualSnorkelSiteMatching.confirmedSelection(
+                savedNewSite: nil,
+                query: "Atlantis",
+                selectedSiteID: nil,
+                sites: sites
+            ) == .none
+        )
     }
 
     @Test func calendarDay_keepsExistingClockTime() {
