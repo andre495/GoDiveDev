@@ -47,6 +47,10 @@ enum AppUserSettings: Sendable {
     /// When **`true`**, full-quality shared media uploads wait for Wi‑Fi (thumbnails may still upload on cellular).
     nonisolated static let shareMediaOnWiFiOnlyKey = "goDiveShareMediaOnWiFiOnly"
 
+    /// When **`true`**, a buddy-media upload the person just started shows system progress (Lock Screen / Dynamic Island).
+    /// Default **on**. The upload still runs when this is off.
+    nonisolated static let showSharedMediaUploadLiveActivityKey = "goDiveShowSharedMediaUploadLiveActivity"
+
     /// When **`true`**, anonymized marine-life sighting events sync to the community ontology graph.
     /// Default **on**; user can opt out. Synced via **`UserPreferences`** (CloudKit).
     nonisolated static let contributeCommunitySightingsKey = "goDiveContributeCommunitySightings"
@@ -136,6 +140,10 @@ enum AppUserSettings: Sendable {
         userDefaults.bool(forKey: shareMediaOnWiFiOnlyKey)
     }
 
+    nonisolated static func showSharedMediaUploadLiveActivity(userDefaults: UserDefaults = .standard) -> Bool {
+        registeredOrDefaultTrue(forKey: showSharedMediaUploadLiveActivityKey, userDefaults: userDefaults)
+    }
+
     nonisolated static func contributeCommunitySightings(userDefaults: UserDefaults = .standard) -> Bool {
         registeredOrDefaultTrue(forKey: contributeCommunitySightingsKey, userDefaults: userDefaults)
     }
@@ -194,6 +202,7 @@ enum AppUserSettings: Sendable {
             shareNotesWithFriendsKey: false,
             shareMediaWithFriendsKey: false,
             shareMediaOnWiFiOnlyKey: false,
+            showSharedMediaUploadLiveActivityKey: true,
             contributeCommunitySightingsKey: true,
             notifyAllNotificationsKey: true,
             notifyBuddyActivitySharesKey: true,

@@ -100,7 +100,7 @@ Your own full logbook on your devices (and private iCloud sync) is unchanged —
 
 ## Background uploads
 
-Buddy-share uploads continue while GoDive is in the background for a limited time. A full-size upload that stops does not start again on its own. Open Activity Settings and tap **Retry**. Finished photos and videos stay finished. If **Upload media on wifi only** is on, a share that cannot use Wi‑Fi waits until you tap **Retry** on Wi‑Fi.
+Buddy-share uploads continue while GoDive is in the background for a limited time. While one is running, GoDive shows progress on the Lock Screen unless **Settings → Activity Sharing → Show upload Live Activity** is off. A full-size upload that sends no new bytes for 3 minutes stops and does not start again on its own. Open Activity Settings and tap **Retry**. Finished photos and videos stay finished. If **Upload media on wifi only** is on, a share that cannot use Wi‑Fi waits until you tap **Retry** on Wi‑Fi.
 
 ## @mentions in notes
 

@@ -10,6 +10,11 @@ enum GoDiveBuddyShareContinuedUploadPresentation: Sendable {
     /// One share upload at a time, so registration and submission use the same identifier.
     nonisolated static let taskIdentifier = "PrimoSoftware.GoDiveMVP.buddy-share-upload-continued"
     nonisolated static let title = "Sharing media"
+    /// One media item on the system bar. Byte progress fills this slice. While export or a retry
+    /// reports no new bytes, a one-second tick may also advance inside the slice for about ten
+    /// minutes. iOS expires a continued-processing task that looks stalled, which is what was
+    /// dismissing the Live Activity a few seconds after leaving the app.
+    nonisolated static let unitsPerItem: Int64 = 600
 
     nonisolated static func subtitle(completed: Int, total: Int) -> String {
         ActivityFriendSharePresentation.statusUploadProgressLabel(completed: completed, total: total)
@@ -19,9 +24,10 @@ enum GoDiveBuddyShareContinuedUploadPresentation: Sendable {
     nonisolated static func shouldSubmit(
         userInitiated: Bool,
         jobCount: Int,
-        allowsContentUpload: Bool
+        allowsContentUpload: Bool,
+        showsLiveActivity: Bool
     ) -> Bool {
-        userInitiated && jobCount > 0 && allowsContentUpload
+        userInitiated && jobCount > 0 && allowsContentUpload && showsLiveActivity
     }
 
     /// Item checkpoints own the bar. The in-progress file moves it inside the current item and cannot finish the bar early.
@@ -32,7 +38,7 @@ enum GoDiveBuddyShareContinuedUploadPresentation: Sendable {
     ) -> (completed: Int64, total: Int64) {
         let totalItems = max(0, totalItems)
         let completedItems = min(max(0, completedItems), totalItems)
-        let scale: Int64 = 100
+        let scale = unitsPerItem
         let totalUnits = Int64(max(totalItems, 1)) * scale
         if totalItems > 0, completedItems == totalItems {
             return (totalUnits, totalUnits)
@@ -43,6 +49,32 @@ enum GoDiveBuddyShareContinuedUploadPresentation: Sendable {
             completedUnits += min(max(partial, 0), scale - 1)
         }
         return (min(completedUnits, totalUnits), totalUnits)
+    }
+
+    /// Real byte progress jumps the bar forward. A liveness tick adds one unit when bytes have not
+    /// moved, and stops at the end of the current item so the bar cannot finish early.
+    nonisolated static func displayedUnitCount(
+        realCompleted: Int64,
+        realTotal: Int64,
+        previouslyDisplayed: Int64,
+        tickLiveness: Bool
+    ) -> Int64 {
+        let total = max(0, realTotal)
+        guard total > 0 else { return 0 }
+        if realCompleted >= total { return total }
+        let ceiling = total - 1
+        let real = min(max(realCompleted, 0), ceiling)
+        var shown = min(max(previouslyDisplayed, 0), ceiling)
+        if real > shown {
+            shown = real
+        }
+        let scale = max(unitsPerItem, 1)
+        let itemEnd = ((real / scale) + 1) * scale - 1
+        let livenessCeiling = min(ceiling, itemEnd)
+        if tickLiveness, shown < livenessCeiling {
+            shown += 1
+        }
+        return shown
     }
 }
 
@@ -60,6 +92,8 @@ enum GoDiveBuddyShareContinuedUpload {
     private static var didComplete = false
     private static var observer: NSObjectProtocol?
     private static var stop = GoDiveBuddyShareContinuedUploadStop()
+    private static var displayedUnits: Int64 = 0
+    private static var livenessTick: Task<Void, Never>?
 
     @MainActor
     static func registerHandler() {
@@ -86,12 +120,13 @@ enum GoDiveBuddyShareContinuedUpload {
         guard GoDiveBuddyShareContinuedUploadPresentation.shouldSubmit(
             userInitiated: true,
             jobCount: jobCount,
-            allowsContentUpload: allowsContentUpload
+            allowsContentUpload: allowsContentUpload,
+            showsLiveActivity: AppUserSettings.showSharedMediaUploadLiveActivity()
         ) else { return }
 
         trackedOwners[activityID] = ownerUID
         if task != nil || submissionOutstanding {
-            publishProgress()
+            publishProgress(tickLiveness: false)
             return
         }
 
@@ -131,8 +166,14 @@ enum GoDiveBuddyShareContinuedUpload {
             continued.setTaskCompleted(success: false)
             return
         }
+        guard AppUserSettings.showSharedMediaUploadLiveActivity() else {
+            continued.setTaskCompleted(success: true)
+            submissionOutstanding = false
+            return
+        }
         running = true
         didComplete = false
+        displayedUnits = 0
         task = continued
         let currentStop = GoDiveBuddyShareContinuedUploadStop()
         stop = currentStop
@@ -143,7 +184,8 @@ enum GoDiveBuddyShareContinuedUpload {
             }
         }
         observeProgress()
-        publishProgress()
+        publishProgress(tickLiveness: false)
+        startLivenessTick()
 
         while !stop.isCancelled {
             let pendingIDs = await GoDiveSharedMediaUploadQueue.shared.pendingActivityIDs(among: Array(trackedOwners.keys))
@@ -181,13 +223,25 @@ enum GoDiveBuddyShareContinuedUpload {
             queue: .main
         ) { _ in
             Task { @MainActor in
-                publishProgress()
+                publishProgress(tickLiveness: false)
             }
         }
     }
 
     @MainActor
-    private static func publishProgress() {
+    private static func startLivenessTick() {
+        livenessTick?.cancel()
+        livenessTick = Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                publishProgress(tickLiveness: true)
+            }
+        }
+    }
+
+    @MainActor
+    private static func publishProgress(tickLiveness: Bool) {
         guard let task else { return }
         let current = currentProgress()
         let units = GoDiveBuddyShareContinuedUploadPresentation.progressUnitCounts(
@@ -195,8 +249,14 @@ enum GoDiveBuddyShareContinuedUpload {
             totalItems: current.total,
             inProgressFileFraction: current.fraction
         )
+        displayedUnits = GoDiveBuddyShareContinuedUploadPresentation.displayedUnitCount(
+            realCompleted: units.completed,
+            realTotal: units.total,
+            previouslyDisplayed: displayedUnits,
+            tickLiveness: tickLiveness
+        )
         task.progress.totalUnitCount = units.total
-        task.progress.completedUnitCount = units.completed
+        task.progress.completedUnitCount = displayedUnits
         task.updateTitle(
             GoDiveBuddyShareContinuedUploadPresentation.title,
             subtitle: GoDiveBuddyShareContinuedUploadPresentation.subtitle(
@@ -223,16 +283,38 @@ enum GoDiveBuddyShareContinuedUpload {
         return (completed, total, fraction)
     }
 
+    /// Hides the Lock Screen progress without cancelling the upload.
+    @MainActor
+    static func endSystemProgressKeepingUpload() {
+        if task != nil {
+            dismissSystemTask(success: true)
+            return
+        }
+        BGTaskScheduler.shared.cancel(
+            taskRequestWithIdentifier: GoDiveBuddyShareContinuedUploadPresentation.taskIdentifier
+        )
+        submissionOutstanding = false
+    }
+
+    @MainActor
+    private static func dismissSystemTask(success: Bool) {
+        livenessTick?.cancel()
+        livenessTick = nil
+        displayedUnits = 0
+        guard let current = task else { return }
+        current.setTaskCompleted(success: success)
+        task = nil
+    }
+
     @MainActor
     private static func finish(success: Bool) {
-        guard let current = task, !didComplete else { return }
+        guard !didComplete else { return }
         didComplete = true
+        dismissSystemTask(success: success)
         if let observer {
             NotificationCenter.default.removeObserver(observer)
             self.observer = nil
         }
-        current.setTaskCompleted(success: success)
-        task = nil
         running = false
         submissionOutstanding = false
         trackedOwners.removeAll()

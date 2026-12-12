@@ -15,6 +15,7 @@ struct SettingsView: View {
     @AppStorage(AppUserSettings.shareNotesWithFriendsKey) private var shareNotesWithFriends = false
     @AppStorage(AppUserSettings.shareMediaWithFriendsKey) private var shareMediaWithFriends = false
     @AppStorage(AppUserSettings.shareMediaOnWiFiOnlyKey) private var shareMediaOnWiFiOnly = false
+    @AppStorage(AppUserSettings.showSharedMediaUploadLiveActivityKey) private var showSharedMediaUploadLiveActivity = true
     @AppStorage(AppUserSettings.contributeCommunitySightingsKey) private var contributeCommunitySightings = true
     @AppStorage(AppUserSettings.notifyAllNotificationsKey) private var notifyAllNotifications = true
     @AppStorage(AppUserSettings.notifyBuddyActivitySharesKey) private var notifyBuddyActivityShares = true
@@ -47,6 +48,7 @@ struct SettingsView: View {
                 shareNotesWithFriends: $shareNotesWithFriends,
                 shareMediaWithFriends: $shareMediaWithFriends,
                 shareMediaOnWiFiOnly: $shareMediaOnWiFiOnly,
+                showSharedMediaUploadLiveActivity: $showSharedMediaUploadLiveActivity,
                 contributeCommunitySightings: $contributeCommunitySightings,
                 notifyAllNotifications: $notifyAllNotifications,
                 notifyBuddyActivityShares: $notifyBuddyActivityShares,
@@ -265,6 +267,7 @@ private struct SettingsPageContent: View {
     @Binding var shareNotesWithFriends: Bool
     @Binding var shareMediaWithFriends: Bool
     @Binding var shareMediaOnWiFiOnly: Bool
+    @Binding var showSharedMediaUploadLiveActivity: Bool
     @Binding var contributeCommunitySightings: Bool
     @Binding var notifyAllNotifications: Bool
     @Binding var notifyBuddyActivityShares: Bool
@@ -483,6 +486,17 @@ private struct SettingsPageContent: View {
             .disabled(!shareDivesWithFriends || !shareMediaWithFriends)
             .onChange(of: shareMediaOnWiFiOnly) { _, _ in
                 onFriendShareSettingsChanged()
+            }
+
+            SettingsToggleRow(
+                title: SettingsPresentation.ShowSharedMediaUploadLiveActivity.title,
+                infoMessage: SettingsPresentation.ShowSharedMediaUploadLiveActivity.infoMessage,
+                isOn: $showSharedMediaUploadLiveActivity
+            )
+            .disabled(!shareDivesWithFriends || !shareMediaWithFriends)
+            .onChange(of: showSharedMediaUploadLiveActivity) { _, isOn in
+                guard !isOn else { return }
+                GoDiveBuddyShareContinuedUpload.endSystemProgressKeepingUpload()
             }
 
             SettingsToggleRow(

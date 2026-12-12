@@ -170,6 +170,12 @@ enum SettingsPresentation: Sendable {
             "When on, full-quality shared photos and videos upload only on Wi‑Fi. Thumbnails may still upload on cellular so buddies see activity media quickly."
     }
 
+    enum ShowSharedMediaUploadLiveActivity {
+        nonisolated static let title = "Show upload Live Activity"
+        nonisolated static let infoMessage =
+            "When on, leaving GoDive while buddy media is uploading shows that progress on the Lock Screen and in the Dynamic Island. Turning this off hides that progress. The upload still runs."
+    }
+
     enum ContributeCommunitySightings {
         nonisolated static let title = "Contribute sightings to community"
         nonisolated static let infoMessage =

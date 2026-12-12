@@ -740,20 +740,21 @@ struct GoDiveSharedProjectionTests {
         }
 
         @Test func storageUploadStallGate_resetsOnlyWhenBytesIncrease() {
-            #expect(GoDiveStorageUploadStallGate.noProgressInterval == .seconds(60))
+            let interval = GoDiveStorageUploadStallGate.noProgressInterval
+            #expect(interval == .seconds(180))
             let clock = ContinuousClock()
             let start = clock.now
             var sample = GoDiveStorageUploadStallGate.noting(bytes: 0, at: start, previous: nil)
             #expect(
                 !GoDiveStorageUploadStallGate.isStalled(
                     sample: sample,
-                    now: start.advanced(by: .seconds(59))
+                    now: start.advanced(by: interval - .seconds(1))
                 )
             )
             #expect(
                 GoDiveStorageUploadStallGate.isStalled(
                     sample: sample,
-                    now: start.advanced(by: .seconds(60))
+                    now: start.advanced(by: interval)
                 )
             )
 
@@ -762,7 +763,7 @@ struct GoDiveSharedProjectionTests {
             #expect(
                 GoDiveStorageUploadStallGate.isStalled(
                     sample: sample,
-                    now: start.advanced(by: .seconds(60))
+                    now: start.advanced(by: interval)
                 )
             )
 
@@ -772,7 +773,7 @@ struct GoDiveSharedProjectionTests {
             #expect(
                 !GoDiveStorageUploadStallGate.isStalled(
                     sample: sample,
-                    now: advancedAt.advanced(by: .seconds(59))
+                    now: advancedAt.advanced(by: interval - .seconds(1))
                 )
             )
             sample = GoDiveStorageUploadStallGate.noting(
@@ -784,7 +785,7 @@ struct GoDiveSharedProjectionTests {
             #expect(
                 GoDiveStorageUploadStallGate.isStalled(
                     sample: sample,
-                    now: advancedAt.advanced(by: .seconds(60))
+                    now: advancedAt.advanced(by: interval)
                 )
             )
         }

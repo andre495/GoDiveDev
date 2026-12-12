@@ -6,7 +6,7 @@ import Foundation
 /// `GTMSessionUploadFetcher` sends the entire object as a single chunk unless
 /// `uploadChunkSizeBytes` is set, and Firebase requires that size to be a multiple of 256 KiB.
 /// Cloud Storage's resumable-upload guidance uses 8 MiB: a dropped connection retries that slice,
-/// and each finished slice reports progress so a quiet minute is a real stall.
+/// and each finished slice reports progress so the stall gate can see that bytes are still moving.
 nonisolated enum GoDiveStorageUploadChunking: Sendable {
     nonisolated static let alignmentBytes: Int64 = 256 * 1024
     nonisolated static let chunkSizeBytes: Int64 = 8 * 1024 * 1024
@@ -26,13 +26,13 @@ nonisolated enum GoDiveStorageUploadChunking: Sendable {
 ///
 /// Apple resets `URLRequest.timeoutInterval` (and `URLSessionConfiguration.timeoutIntervalForRequest`)
 /// whenever new bytes arrive. That idle window defaults to **60 seconds**. Firebase Storage replaces
-/// it with `maxUploadRetryTime` (10 minutes) and lets the chunk fetcher back off for minutes between
-/// retries, so a transfer that stops moving can sit until that budget runs out. This gate uses the
-/// 60-second no-progress window: any increase in uploaded bytes resets it, and a slow transfer that
-/// is still sending is left alone. Short fetcher backoffs (1s through 32s) still fit; a minute of
-/// silence cancels the task.
+/// it with `maxUploadRetryTime` (10 minutes) and lets the chunk fetcher back off between retries
+/// (1s, 2s, 4s, … past a minute). An 8 MiB slice on a slow link can also sit without a new byte
+/// count for longer than a minute. This gate waits **3 minutes** with no increase in uploaded bytes
+/// before cancelling. Any increase resets the clock, so a slow transfer that is still sending is
+/// left alone. A transfer that has actually stopped still fails well before the 10-minute retry budget.
 nonisolated enum GoDiveStorageUploadStallGate {
-    nonisolated static let noProgressInterval: Duration = .seconds(60)
+    nonisolated static let noProgressInterval: Duration = .seconds(180)
 
     nonisolated enum Failure: Error, Equatable {
         case noProgress

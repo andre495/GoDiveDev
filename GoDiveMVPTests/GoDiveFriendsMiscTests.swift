@@ -1365,55 +1365,111 @@ struct GoDiveFriendsMiscTests {
                 #expect(GoDiveBuddyShareContinuedUploadPresentation.shouldSubmit(
                     userInitiated: true,
                     jobCount: 8,
-                    allowsContentUpload: true
+                    allowsContentUpload: true,
+                    showsLiveActivity: true
                 ))
                 #expect(!GoDiveBuddyShareContinuedUploadPresentation.shouldSubmit(
                     userInitiated: false,
                     jobCount: 8,
-                    allowsContentUpload: true
+                    allowsContentUpload: true,
+                    showsLiveActivity: true
                 ))
                 #expect(!GoDiveBuddyShareContinuedUploadPresentation.shouldSubmit(
                     userInitiated: true,
                     jobCount: 0,
-                    allowsContentUpload: true
+                    allowsContentUpload: true,
+                    showsLiveActivity: true
                 ))
                 #expect(!GoDiveBuddyShareContinuedUploadPresentation.shouldSubmit(
                     userInitiated: true,
                     jobCount: 3,
-                    allowsContentUpload: false
+                    allowsContentUpload: false,
+                    showsLiveActivity: true
                 ))
+                #expect(!GoDiveBuddyShareContinuedUploadPresentation.shouldSubmit(
+                    userInitiated: true,
+                    jobCount: 3,
+                    allowsContentUpload: true,
+                    showsLiveActivity: false
+                ))
+                let liveActivityDefaults = UserDefaults(suiteName: "goDiveShowSharedMediaUploadLiveActivityTests")!
+                liveActivityDefaults.removePersistentDomain(
+                    forName: "goDiveShowSharedMediaUploadLiveActivityTests"
+                )
+                #expect(AppUserSettings.showSharedMediaUploadLiveActivity(userDefaults: liveActivityDefaults))
+                liveActivityDefaults.set(false, forKey: AppUserSettings.showSharedMediaUploadLiveActivityKey)
+                #expect(!AppUserSettings.showSharedMediaUploadLiveActivity(userDefaults: liveActivityDefaults))
                 #expect(
                     GoDiveBuddyShareContinuedUploadPresentation.subtitle(completed: 2, total: 8)
                         == "Upload in progress: 2/8 complete"
                 )
+                let scale = GoDiveBuddyShareContinuedUploadPresentation.unitsPerItem
+                #expect(scale == 600)
                 let idle = GoDiveBuddyShareContinuedUploadPresentation.progressUnitCounts(
                     completedItems: 2,
                     totalItems: 8,
                     inProgressFileFraction: nil
                 )
-                #expect(idle.completed == 200)
-                #expect(idle.total == 800)
+                #expect(idle.completed == 2 * scale)
+                #expect(idle.total == 8 * scale)
                 let halfway = GoDiveBuddyShareContinuedUploadPresentation.progressUnitCounts(
                     completedItems: 2,
                     totalItems: 8,
                     inProgressFileFraction: 0.5
                 )
-                #expect(halfway.completed == 250)
-                #expect(halfway.total == 800)
+                #expect(halfway.completed == 2 * scale + scale / 2)
+                #expect(halfway.total == 8 * scale)
                 let almostItem = GoDiveBuddyShareContinuedUploadPresentation.progressUnitCounts(
                     completedItems: 2,
                     totalItems: 8,
                     inProgressFileFraction: 1
                 )
-                #expect(almostItem.completed == 299)
-                #expect(almostItem.total == 800)
+                #expect(almostItem.completed == 2 * scale + scale - 1)
+                #expect(almostItem.total == 8 * scale)
                 let done = GoDiveBuddyShareContinuedUploadPresentation.progressUnitCounts(
                     completedItems: 8,
                     totalItems: 8,
                     inProgressFileFraction: 0.2
                 )
-                #expect(done.completed == 800)
-                #expect(done.total == 800)
+                #expect(done.completed == 8 * scale)
+                #expect(done.total == 8 * scale)
+                let real = idle.completed
+                let ticked = GoDiveBuddyShareContinuedUploadPresentation.displayedUnitCount(
+                    realCompleted: real,
+                    realTotal: idle.total,
+                    previouslyDisplayed: real,
+                    tickLiveness: true
+                )
+                #expect(ticked == real + 1)
+                let held = GoDiveBuddyShareContinuedUploadPresentation.displayedUnitCount(
+                    realCompleted: real,
+                    realTotal: idle.total,
+                    previouslyDisplayed: ticked,
+                    tickLiveness: false
+                )
+                #expect(held == ticked)
+                let jumped = GoDiveBuddyShareContinuedUploadPresentation.displayedUnitCount(
+                    realCompleted: halfway.completed,
+                    realTotal: halfway.total,
+                    previouslyDisplayed: ticked,
+                    tickLiveness: false
+                )
+                #expect(jumped == halfway.completed)
+                let itemEnd = 3 * scale - 1
+                let stuck = GoDiveBuddyShareContinuedUploadPresentation.displayedUnitCount(
+                    realCompleted: real,
+                    realTotal: idle.total,
+                    previouslyDisplayed: itemEnd,
+                    tickLiveness: true
+                )
+                #expect(stuck == itemEnd)
+                let finished = GoDiveBuddyShareContinuedUploadPresentation.displayedUnitCount(
+                    realCompleted: done.completed,
+                    realTotal: done.total,
+                    previouslyDisplayed: itemEnd,
+                    tickLiveness: true
+                )
+                #expect(finished == done.total)
                 let slots = [
                     GoDiveSharedMediaUploadProgress.Slot(totalBytes: 100, uploadedBytes: 100),
                     GoDiveSharedMediaUploadProgress.Slot(totalBytes: 200, uploadedBytes: 50),

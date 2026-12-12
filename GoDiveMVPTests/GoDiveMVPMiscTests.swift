@@ -365,6 +365,8 @@ struct GoDiveMVPMiscTests {
                 #expect(SettingsPresentation.DefaultDiverWeights.title == "Default Weights")
                 #expect(SettingsPresentation.ShareNotesWithFriends.title == "Share Private notes with buddies")
                 #expect(SettingsPresentation.ShareMediaOnWiFiOnly.title == "Upload media on wifi only")
+                #expect(SettingsPresentation.ShowSharedMediaUploadLiveActivity.title == "Show upload Live Activity")
+                #expect(SettingsPresentation.ShowSharedMediaUploadLiveActivity.infoMessage.contains("Lock Screen"))
                 #expect(SettingsPresentation.NotifyAllNotifications.title == "All notifications")
                 #expect(SettingsPresentation.CrashReports.settingsRowTitle == "View crash reports")
                 #expect(SettingsPresentation.SecurityEvents.settingsRowTitle == "View diagnostic events")
