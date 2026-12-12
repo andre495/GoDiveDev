@@ -54,6 +54,7 @@ struct DiveActivityBuddiesOverviewSection: View {
                     }
                 }
                 .padding(.vertical, 2)
+                .claimsActivityOverviewTabSwipe()
             }
             .horizontalChipRowTrailingScrollFade()
         }

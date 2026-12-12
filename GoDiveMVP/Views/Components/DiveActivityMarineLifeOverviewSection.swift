@@ -45,6 +45,7 @@ struct DiveActivityMarineLifeOverviewSection: View {
                     }
                 }
                 .padding(.vertical, 2)
+                .claimsActivityOverviewTabSwipe()
             }
             .horizontalChipRowTrailingScrollFade()
         }

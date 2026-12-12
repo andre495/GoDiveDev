@@ -41,6 +41,28 @@ enum DiveActivityOverviewTabPagerPresentation: Sendable {
         )
     }
 
+    /// Marine-life and buddy chip rows stay under this height. The large overview
+    /// panel scroller is taller, so a short row can take the horizontal pan.
+    nonisolated static let chipRowMaximumHeight: CGFloat = 360
+
+    /// Extra content height still treated as a horizontal chip row (padding, not a vertical list).
+    nonisolated static let chipRowVerticalOverflowTolerance: CGFloat = 16
+
+    /// Enclosing scroll view of an in-row anchor: short, and not a vertical list.
+    nonisolated static func shouldMarkEnclosingScrollView(bounds: CGSize, contentSize: CGSize) -> Bool {
+        guard bounds.width > 1, bounds.height > 1 else { return false }
+        guard bounds.height < chipRowMaximumHeight else { return false }
+        let overflowsVertically = contentSize.height > bounds.height + chipRowVerticalOverflowTolerance
+        return !overflowsVertically
+    }
+
+    /// Unmarked scroll view that still reads as a horizontal chip row (wide, or wider than its viewport).
+    nonisolated static func isHorizontalChipRowScrollView(bounds: CGSize, contentSize: CGSize) -> Bool {
+        guard shouldMarkEnclosingScrollView(bounds: bounds, contentSize: contentSize) else { return false }
+        if contentSize.width > bounds.width + 1 { return true }
+        return bounds.width > bounds.height * 1.5
+    }
+
     /// Next dive tab after a committed horizontal swipe, or **`nil`** at that edge / below threshold.
     nonisolated static func diveTabAfterHorizontalSwipe(
         from current: DiveActivityTab,

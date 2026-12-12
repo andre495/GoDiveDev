@@ -54,6 +54,7 @@ struct SnorkelActivityBuddiesOverviewSection: View {
                     }
                 }
                 .padding(.vertical, 2)
+                .claimsActivityOverviewTabSwipe()
             }
             .horizontalChipRowTrailingScrollFade()
         }

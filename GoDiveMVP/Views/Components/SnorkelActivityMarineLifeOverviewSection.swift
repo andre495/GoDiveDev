@@ -45,6 +45,7 @@ struct SnorkelActivityMarineLifeOverviewSection: View {
                     }
                 }
                 .padding(.vertical, 2)
+                .claimsActivityOverviewTabSwipe()
             }
             .horizontalChipRowTrailingScrollFade()
         }

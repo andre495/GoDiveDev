@@ -521,6 +521,7 @@ struct FriendSharedActivityReadOnlySectionsView: View {
                 }
             }
             .padding(.vertical, 2)
+            .claimsActivityOverviewTabSwipe()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -540,6 +541,7 @@ struct FriendSharedActivityReadOnlySectionsView: View {
                         }
                     }
                     .padding(.vertical, 2)
+                    .claimsActivityOverviewTabSwipe()
                 }
                 .horizontalChipRowTrailingScrollFade()
             }

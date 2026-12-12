@@ -1273,6 +1273,74 @@ struct DiveActivityOverviewTests {
             )
         }
 
+        @Test func diveActivityOverviewTabPager_chipRowClaimsHorizontalPan() {
+            #expect(
+                DiveActivityOverviewTabPagerPresentation.shouldMarkEnclosingScrollView(
+                    bounds: CGSize(width: 350, height: 88),
+                    contentSize: CGSize(width: 900, height: 88)
+                )
+            )
+            #expect(
+                DiveActivityOverviewTabPagerPresentation.isHorizontalChipRowScrollView(
+                    bounds: CGSize(width: 350, height: 88),
+                    contentSize: CGSize(width: 900, height: 88)
+                )
+            )
+            // One chip that fits still owns the row: wide and short, no vertical overflow.
+            #expect(
+                DiveActivityOverviewTabPagerPresentation.isHorizontalChipRowScrollView(
+                    bounds: CGSize(width: 350, height: 88),
+                    contentSize: CGSize(width: 72, height: 88)
+                )
+            )
+            #expect(
+                !DiveActivityOverviewTabPagerPresentation.shouldMarkEnclosingScrollView(
+                    bounds: CGSize(width: 390, height: 640),
+                    contentSize: CGSize(width: 390, height: 1800)
+                )
+            )
+            #expect(
+                !DiveActivityOverviewTabPagerPresentation.isHorizontalChipRowScrollView(
+                    bounds: CGSize(width: 350, height: 120),
+                    contentSize: CGSize(width: 350, height: 480)
+                )
+            )
+        }
+
+        @Test @MainActor
+        func diveActivityOverviewTabPager_chipRowTouchYieldsTabSwipe() {
+            let panel = UIScrollView(frame: CGRect(x: 0, y: 0, width: 390, height: 640))
+            panel.contentSize = CGSize(width: 390, height: 1800)
+
+            let chipScroll = UIScrollView(frame: CGRect(x: 16, y: 220, width: 350, height: 88))
+            chipScroll.contentSize = CGSize(width: 900, height: 88)
+            panel.addSubview(chipScroll)
+
+            let chip = UIView(frame: CGRect(x: 0, y: 0, width: 64, height: 88))
+            chipScroll.addSubview(chip)
+
+            let notes = UIView(frame: CGRect(x: 16, y: 340, width: 350, height: 44))
+            panel.addSubview(notes)
+
+            #expect(DiveActivityOverviewChipRowPanClaim.enclosingScrollView(from: chip) === chipScroll)
+            #expect(DiveActivityOverviewChipRowPanClaim.touchClaimsChipRow(chip))
+            #expect(!DiveActivityOverviewChipRowPanClaim.touchClaimsChipRow(notes))
+
+            // Explicit claim still wins when the row is short but not obviously wide.
+            let squareRow = UIScrollView(frame: CGRect(x: 0, y: 0, width: 200, height: 160))
+            squareRow.contentSize = CGSize(width: 180, height: 160)
+            let squareChip = UIView(frame: CGRect(x: 0, y: 0, width: 64, height: 64))
+            squareRow.addSubview(squareChip)
+            #expect(
+                !DiveActivityOverviewTabPagerPresentation.isHorizontalChipRowScrollView(
+                    bounds: squareRow.bounds.size,
+                    contentSize: squareRow.contentSize
+                )
+            )
+            DiveActivityOverviewChipRowPanClaim.mark(squareRow)
+            #expect(DiveActivityOverviewChipRowPanClaim.touchClaimsChipRow(squareChip))
+        }
+
         @Test func diveActivityOverviewTabSelection_friendSharedMedia_usesMinimizedDetent() {
             #expect(DiveActivityOverviewTabSelection.friendSharedOverviewDetent(whenSelecting: .map) == .large)
             #expect(DiveActivityOverviewTabSelection.friendSharedOverviewDetent(whenSelecting: .tank) == .large)

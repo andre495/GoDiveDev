@@ -109,7 +109,7 @@ struct DiveActivityOverviewEmbeddedPanel<CollapsedSummary: View, PanelContent: V
                 scrollRestorationFallbackY: scrollRestorationFallbackY,
                 panelScrollContentIdentity: panelScrollContentIdentity
             )
-            .simultaneousGesture(horizontalTabSwipeGesture)
+            .gesture(horizontalTabSwipeGesture)
         }
         .frame(height: panelHeight, alignment: .top)
         .frame(maxWidth: .infinity)
@@ -200,20 +200,18 @@ struct DiveActivityOverviewEmbeddedPanel<CollapsedSummary: View, PanelContent: V
     }
 
     /// Sheet body only (not the grabber, not the hero). No-ops when minimized or mid-grabber-drag.
-    private var horizontalTabSwipeGesture: some Gesture {
-        DragGesture(
-            minimumDistance: DiveActivityOverviewTabPagerPresentation.swipeMinimumDistance
-        )
-        .onEnded { value in
+    /// Chip rows decline the touch so their horizontal scroll wins over map/tank/media paging.
+    private var horizontalTabSwipeGesture: DiveActivityOverviewHorizontalTabSwipeGesture {
+        DiveActivityOverviewHorizontalTabSwipeGesture { translation in
             guard onCommittedHorizontalTabSwipe != nil else { return }
             guard DiveActivityOverviewTabPagerPresentation.allowsHorizontalTabSwipe(
                 detent: selectedDetent,
                 isGrabberDragging: isDragging
             ) else { return }
             guard DiveActivityOverviewTabPagerPresentation.isHorizontalSwipeDominant(
-                translation: value.translation
+                translation: translation
             ) else { return }
-            onCommittedHorizontalTabSwipe?(value.translation.width)
+            onCommittedHorizontalTabSwipe?(translation.width)
         }
     }
 }
