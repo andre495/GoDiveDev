@@ -13,8 +13,11 @@ struct FriendSharedDiveDetailView: View {
     var scrollToTaggedBuddiesOnAppear: Bool = false
     /// Buddy avatar/name in overview chrome → friend profile (Logbook / Home stacks).
     var onOpenFriendProfile: (() -> Void)? = nil
+    /// Accept created a local copy. The presenting stack opens that dive or snorkel.
+    var onAcceptedActivityShare: ((UUID, FriendSharedActivityKind) -> Void)? = nil
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(AccountSession.self) private var accountSession
     @Environment(\.diveDisplayUnitSystem) private var diveDisplayUnitSystem
     @State private var mediaDive: GoDiveSharedDiveProjectionMapping.FriendVisibleDive
     @State private var selectedDiveTab: DiveActivityTab = .map
@@ -42,6 +45,9 @@ struct FriendSharedDiveDetailView: View {
     @State private var showsLandscapeMediaNavigationMenu = true
     @State private var adoptedMediaIDs: Set<String> = []
     @State private var matchedOwnActivityID: UUID?
+    @State private var pendingShareInvite: ActivityShareInviteMapping.InviteSnapshot?
+    @State private var shareInviteErrorMessage: String?
+    @State private var isShareInviteBusy = false
 
     private var currentUID: String? {
         GoDiveFirestoreUserProfileMapping.loadCachedFirebaseUID()
@@ -94,7 +100,8 @@ struct FriendSharedDiveDetailView: View {
         friendUID: String? = nil,
         opensCommentsOnAppear: Bool = false,
         scrollToTaggedBuddiesOnAppear: Bool = false,
-        onOpenFriendProfile: (() -> Void)? = nil
+        onOpenFriendProfile: (() -> Void)? = nil,
+        onAcceptedActivityShare: ((UUID, FriendSharedActivityKind) -> Void)? = nil
     ) {
         self.dive = dive
         self.friendName = friendName
@@ -103,6 +110,7 @@ struct FriendSharedDiveDetailView: View {
         self.opensCommentsOnAppear = opensCommentsOnAppear
         self.scrollToTaggedBuddiesOnAppear = scrollToTaggedBuddiesOnAppear
         self.onOpenFriendProfile = onOpenFriendProfile
+        self.onAcceptedActivityShare = onAcceptedActivityShare
         _mediaDive = State(initialValue: dive)
     }
 
@@ -162,6 +170,12 @@ struct FriendSharedDiveDetailView: View {
         .task(id: "scrollTaggedBuddies-\(dive.id)-\(scrollToTaggedBuddiesOnAppear)") {
             await scrollToTaggedBuddiesIfNeeded()
         }
+        .task(id: "shareInvite-\(friendUID ?? "")-\(dive.id)") {
+            await refreshPendingShareInvite()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .activityShareInvitesDidChange)) { _ in
+            Task { await refreshPendingShareInvite() }
+        }
     }
 
     @MainActor
@@ -187,6 +201,88 @@ struct FriendSharedDiveDetailView: View {
             sectionID: LogbookBuddyFeedPresentation.taggedBuddiesPanelScrollSectionID,
             nonce: 1
         )
+    }
+
+    @MainActor
+    private func refreshPendingShareInvite() async {
+        guard let uid = currentUID else {
+            pendingShareInvite = nil
+            return
+        }
+        let invites = await ActivityShareInviteSync.fetchIncomingInvites(recipientUID: uid)
+        let match = ActivityShareInviteBannerPresentation.pendingInvite(
+            among: invites,
+            friendUID: friendUID,
+            activityID: dive.id
+        )
+        if pendingShareInvite?.inviteID != match?.inviteID {
+            shareInviteErrorMessage = nil
+        }
+        pendingShareInvite = match
+    }
+
+    private func acceptPendingShareInvite() {
+        guard let invite = pendingShareInvite, !isShareInviteBusy else { return }
+        isShareInviteBusy = true
+        shareInviteErrorMessage = nil
+        Task {
+            let failure = await performAccept(invite)
+            isShareInviteBusy = false
+            if let failure {
+                shareInviteErrorMessage = failure
+            }
+        }
+    }
+
+    private func declinePendingShareInvite() {
+        guard let invite = pendingShareInvite, !isShareInviteBusy else { return }
+        isShareInviteBusy = true
+        shareInviteErrorMessage = nil
+        Task {
+            do {
+                try await ActivityShareInviteSync.decline(inviteID: invite.inviteID)
+                pendingShareInvite = nil
+            } catch {
+                shareInviteErrorMessage = ActivityShareInviteMapping.declineFailedMessage
+            }
+            isShareInviteBusy = false
+        }
+    }
+
+    @MainActor
+    private func performAccept(
+        _ invite: ActivityShareInviteMapping.InviteSnapshot
+    ) async -> String? {
+        guard let owner = accountSession.currentProfile else {
+            return ActivityShareInviteMapping.acceptFailedMessage
+        }
+        do {
+            let createdID = try await ActivityShareInviteSync.accept(
+                invite: invite,
+                owner: owner,
+                modelContext: modelContext
+            )
+            pendingShareInvite = nil
+            if let onAcceptedActivityShare {
+                onAcceptedActivityShare(createdID, invite.payload.activityKind)
+            } else {
+                ActivityShareInviteAcceptedNavigationStore.shared.setPending(
+                    ActivityShareInviteAcceptedNavigationStore.Target(
+                        activityID: createdID,
+                        kind: invite.payload.activityKind
+                    )
+                )
+                NotificationCenter.default.post(
+                    name: ActivityShareInviteAcceptedNavigationStore.openNotification,
+                    object: nil
+                )
+            }
+            return nil
+        } catch ActivityShareInviteMaterializer.Failure.alreadyLogged {
+            return ActivityShareInviteMapping.alreadyLoggedMessage
+        } catch {
+            return ActivityShareInviteMapping.acceptFailedMessage
+        }
     }
 
     private var friendSharedMediaRefreshToken: String {
@@ -488,6 +584,11 @@ struct FriendSharedDiveDetailView: View {
                                         didConsumeOpenCommentsOnAppear = true
                                     },
                                     onOpenFriendProfile: onOpenFriendProfile,
+                                    pendingShareInvite: pendingShareInvite,
+                                    shareInviteErrorMessage: shareInviteErrorMessage,
+                                    isShareInviteBusy: isShareInviteBusy,
+                                    onAcceptShareInvite: acceptPendingShareInvite,
+                                    onDeclineShareInvite: declinePendingShareInvite,
                                     overviewSheetDetent: $overviewSheetDetent
                                 )
                             case .tank:
@@ -985,6 +1086,11 @@ struct FriendSharedDiveDetailView: View {
                                         didConsumeOpenCommentsOnAppear = true
                                     },
                                     onOpenFriendProfile: onOpenFriendProfile,
+                                    pendingShareInvite: pendingShareInvite,
+                                    shareInviteErrorMessage: shareInviteErrorMessage,
+                                    isShareInviteBusy: isShareInviteBusy,
+                                    onAcceptShareInvite: acceptPendingShareInvite,
+                                    onDeclineShareInvite: declinePendingShareInvite,
                                     overviewSheetDetent: $overviewSheetDetent
                                 )
                             case .heartRate:

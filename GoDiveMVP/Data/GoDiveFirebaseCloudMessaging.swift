@@ -317,6 +317,16 @@ enum GoDiveFirebaseCloudMessaging: Sendable {
             NotificationCenter.default.post(name: openActivityFromMentionNotification, object: nil)
             return
         }
+        if let activityShareTarget = GoDiveActivityShareInvitePushPresentation.target(
+            fromUserInfo: userInfo
+        ) {
+            GoDiveActivityShareInvitePushNavigationStore.shared.setPending(activityShareTarget)
+            NotificationCenter.default.post(
+                name: GoDiveActivityShareInvitePushPresentation.openNotification,
+                object: nil
+            )
+            return
+        }
         if let tripShareTarget = GoDiveTripSharePushPresentation.target(fromUserInfo: userInfo) {
             GoDiveTripSharePushNavigationStore.shared.setPending(tripShareTarget)
             NotificationCenter.default.post(

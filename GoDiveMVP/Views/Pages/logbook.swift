@@ -932,7 +932,8 @@ struct LogbookView: View {
                                 )
                             )
                         )
-                    }
+                    },
+                    onAcceptedActivityShare: openAcceptedActivityShare
                 )
                     .hidesBottomTabBarWhenPushed()
             } else {
@@ -942,7 +943,8 @@ struct LogbookView: View {
             }
         case .friendProfile(let friend):
             FriendProfileView(
-                friend: friend
+                friend: friend,
+                onAcceptedActivityShare: openAcceptedActivityShare
             )
         case .friends:
             FriendsListView()
@@ -1117,6 +1119,15 @@ struct LogbookView: View {
 
     private func pushLogbook(_ route: LogbookRoute) {
         NavigationStackPushCoalescing.append(route, to: &path)
+    }
+
+    private func openAcceptedActivityShare(activityID: UUID, kind: FriendSharedActivityKind) {
+        logbookFeedScope = .myActivities
+        path = ActivityShareInviteAcceptedNavigation.logbookPath(
+            current: path,
+            activityID: activityID,
+            kind: kind
+        )
     }
 
     /// Sentinel **`ownerProfileID`** so **`@Query`** returns no rows when signed out.

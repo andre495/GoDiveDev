@@ -37,6 +37,11 @@ struct FriendSharedActivityMapPanelContent: View {
     var opensCommentsOnAppear: Bool = false
     var onOpenCommentsOnAppearConsumed: (() -> Void)? = nil
     var onOpenFriendProfile: (() -> Void)? = nil
+    var pendingShareInvite: ActivityShareInviteMapping.InviteSnapshot? = nil
+    var shareInviteErrorMessage: String? = nil
+    var isShareInviteBusy: Bool = false
+    var onAcceptShareInvite: (() -> Void)? = nil
+    var onDeclineShareInvite: (() -> Void)? = nil
     @Binding var overviewSheetDetent: DiveActivityOverviewDetent
 
     @Query private var ownedBuddies: [DiveBuddy]
@@ -63,6 +68,11 @@ struct FriendSharedActivityMapPanelContent: View {
         opensCommentsOnAppear: Bool = false,
         onOpenCommentsOnAppearConsumed: (() -> Void)? = nil,
         onOpenFriendProfile: (() -> Void)? = nil,
+        pendingShareInvite: ActivityShareInviteMapping.InviteSnapshot? = nil,
+        shareInviteErrorMessage: String? = nil,
+        isShareInviteBusy: Bool = false,
+        onAcceptShareInvite: (() -> Void)? = nil,
+        onDeclineShareInvite: (() -> Void)? = nil,
         overviewSheetDetent: Binding<DiveActivityOverviewDetent>,
         ownerProfileID: UUID? = AppLaunchSessionRestorePresentation.loadPersistedProfileID()
     ) {
@@ -73,6 +83,11 @@ struct FriendSharedActivityMapPanelContent: View {
         self.opensCommentsOnAppear = opensCommentsOnAppear
         self.onOpenCommentsOnAppearConsumed = onOpenCommentsOnAppearConsumed
         self.onOpenFriendProfile = onOpenFriendProfile
+        self.pendingShareInvite = pendingShareInvite
+        self.shareInviteErrorMessage = shareInviteErrorMessage
+        self.isShareInviteBusy = isShareInviteBusy
+        self.onAcceptShareInvite = onAcceptShareInvite
+        self.onDeclineShareInvite = onDeclineShareInvite
         _overviewSheetDetent = overviewSheetDetent
 
         let filterOwnerID = ownerProfileID ?? UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
@@ -84,6 +99,16 @@ struct FriendSharedActivityMapPanelContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
+            if let pendingShareInvite {
+                ActivityShareInviteMapBanner(
+                    invite: pendingShareInvite,
+                    errorMessage: shareInviteErrorMessage,
+                    isBusy: isShareInviteBusy,
+                    onAccept: { onAcceptShareInvite?() },
+                    onDecline: { onDeclineShareInvite?() }
+                )
+            }
+
             mapOverviewHeader
                 .frame(maxWidth: .infinity, alignment: .leading)
 

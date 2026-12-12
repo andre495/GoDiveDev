@@ -97,6 +97,7 @@ enum ActivityShareInviteMapping: Sendable {
     nonisolated static let alreadyLoggedMessage = "You already have this activity in your log."
     nonisolated static let sendFailedMessage = "Couldn't share this activity. Try again."
     nonisolated static let acceptFailedMessage = "Couldn't add this activity. Try again."
+    nonisolated static let declineFailedMessage = "Couldn't decline this activity. Try again."
 
     nonisolated static func sharedFromLine(displayName: String?) -> String? {
         let trimmed = displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

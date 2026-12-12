@@ -620,7 +620,10 @@ struct LogOverviewView: View {
                 }
             )
         case .friendProfile(let friend):
-            FriendProfileView(friend: friend)
+            FriendProfileView(
+                friend: friend,
+                onAcceptedActivityShare: openAcceptedActivityShare
+            )
         case .equipmentDetail(let equipmentID):
             HomeEquipmentDetailDestination(
                 equipmentID: equipmentID,
@@ -643,7 +646,8 @@ struct LogOverviewView: View {
                             )
                         )
                     )
-                }
+                },
+                onAcceptedActivityShare: openAcceptedActivityShare
             )
             .hidesBottomTabBarWhenPushed()
         case .ownedSharedActivity(let activityID, let activityKind, let opensComments):
@@ -1349,6 +1353,14 @@ struct LogOverviewView: View {
 
     private func pushHome(_ route: HomeRoute) {
         NavigationStackPushCoalescing.append(route, to: &path)
+    }
+
+    private func openAcceptedActivityShare(activityID: UUID, kind: FriendSharedActivityKind) {
+        path = ActivityShareInviteAcceptedNavigation.homePath(
+            current: path,
+            activityID: activityID,
+            kind: kind
+        )
     }
 }
 

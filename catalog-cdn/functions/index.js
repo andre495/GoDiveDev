@@ -1341,3 +1341,107 @@ exports.notifyTripShareInviteAccepted = onDocumentUpdated(
     }
   }
 );
+
+/**
+ * When a buddy shares an activity with someone who did not record it,
+ * notify that recipient.
+ * Copy parity: GoDiveActivityShareInvitePushPresentation in the iOS app.
+ * Payload is display name + activity kind only — no site, notes, GPS, or media.
+ */
+const ACTIVITY_SHARE_INVITE_NOTIFICATION_TYPE = "activity_share_invite";
+
+function activityShareInvitePushBody(displayName, activityKind) {
+  const name = typeof displayName === "string" ? displayName.trim() : "";
+  const who = name.length > 0 ? name : "A buddy";
+  const activity = activityKind === "snorkel" ? "snorkel" : "dive";
+  return `${who} shared a ${activity} with you`;
+}
+
+exports.notifyActivityShareInvite = onDocumentCreated(
+  {
+    document: "users/{uid}/activityShareInvites/{inviteId}",
+    timeoutSeconds: 60,
+  },
+  async (event) => {
+    const recipientUid = event.params.uid;
+    const inviteId = event.params.inviteId;
+    const data = event.data.data();
+    if (!data) return;
+
+    if (data.status !== "pending") {
+      console.log(`activity share invite push: skip non-pending status for ${inviteId}`);
+      return;
+    }
+
+    const sharerUid =
+      typeof data.sharerUid === "string" ? data.sharerUid.trim() : "";
+    const sourceActivityId =
+      typeof data.sourceActivityId === "string" ? data.sourceActivityId.trim() : "";
+    if (!sharerUid || !sourceActivityId) {
+      console.warn(
+        `activity share invite push: missing sharerUid/sourceActivityId for ${inviteId}`
+      );
+      return;
+    }
+
+    const db = getFirestore();
+    const tokens = await collectFcmTokensForUser(db, recipientUid);
+    if (tokens.length === 0) {
+      console.warn(
+        `activity share invite push: no FCM tokens for recipient=${recipientUid}`
+      );
+      return;
+    }
+
+    let sharerLabel = "A buddy";
+    if (typeof data.sharerDisplayName === "string" && data.sharerDisplayName.trim()) {
+      sharerLabel = data.sharerDisplayName.trim();
+    } else {
+      const profileSnap = await db.collection("users").doc(sharerUid).get();
+      if (profileSnap.exists) {
+        const displayName = (profileSnap.data().displayName || "").trim();
+        if (displayName) sharerLabel = displayName;
+      }
+    }
+
+    const activityKind =
+      typeof data.activityKind === "string" ? data.activityKind.trim() : "";
+    const title = "Shared with you";
+    const body = activityShareInvitePushBody(sharerLabel, activityKind);
+    const collapseId = `ashare_${inviteId}`.slice(0, 64);
+
+    const messaging = getMessaging();
+    const messages = tokens.map((token) => ({
+      token,
+      notification: { title, body },
+      data: {
+        type: ACTIVITY_SHARE_INVITE_NOTIFICATION_TYPE,
+        inviteId,
+        sharerUid,
+        sourceActivityId,
+      },
+      apns: {
+        headers: {
+          "apns-collapse-id": collapseId,
+        },
+        payload: {
+          aps: {
+            sound: "default",
+          },
+        },
+      },
+    }));
+
+    const response = await messaging.sendEach(messages);
+    if (response.failureCount > 0) {
+      console.warn(
+        `activity share invite push: ${response.failureCount}/${messages.length} failures for recipient=${recipientUid}`
+      );
+      await deleteInvalidFcmTokens(db, messages, response.responses);
+    } else {
+      console.log(
+        `activity share invite push: sent ${response.successCount}/${messages.length} for invite=${inviteId}`
+      );
+    }
+  }
+);

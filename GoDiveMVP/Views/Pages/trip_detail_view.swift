@@ -816,7 +816,13 @@ struct TripDetailView: View {
                 dive: row.dive,
                 friendName: row.friendDisplayName,
                 friendPhotoURL: row.friendPhotoURL,
-                friendUID: row.friendUID
+                friendUID: row.friendUID,
+                onAcceptedActivityShare: { activityID, kind in
+                    navigationTarget = ActivityShareInviteAcceptedNavigation.tripTarget(
+                        activityID: activityID,
+                        kind: kind
+                    )
+                }
             )
         }
     }

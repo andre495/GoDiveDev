@@ -158,3 +158,58 @@ struct ActivityShareInvitePrompt: View {
         .accessibilityIdentifier("ActivityShareInvite.Prompt")
     }
 }
+
+/// Accept / Decline at the top of a friend’s map sheet while their “did not record” invite is pending.
+struct ActivityShareInviteMapBanner: View {
+    let invite: ActivityShareInviteMapping.InviteSnapshot
+    var errorMessage: String?
+    var isBusy: Bool = false
+    let onAccept: () -> Void
+    let onDecline: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
+            Text(GoDiveActivityShareInvitePushPresentation.pushTitle)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppTheme.Colors.textPrimary)
+            Text(GoDiveActivityShareInvitePushPresentation.notificationBody(
+                displayName: invite.sharerDisplayName ?? "",
+                kind: invite.payload.activityKind
+            ))
+            .font(.footnote)
+            .foregroundStyle(AppTheme.Colors.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+
+            if let errorMessage, !errorMessage.isEmpty {
+                Text(errorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(AppTheme.Colors.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: AppTheme.Spacing.sm) {
+                Button(ActivityShareInviteMapping.declineButtonTitle, role: .destructive) {
+                    onDecline()
+                }
+                .buttonStyle(.bordered)
+                .disabled(isBusy)
+                .accessibilityIdentifier("ActivityShareInvite.MapBanner.Decline")
+
+                Button(ActivityShareInviteMapping.acceptButtonTitle) {
+                    onAccept()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(AppTheme.Colors.accent)
+                .disabled(isBusy)
+                .accessibilityIdentifier("ActivityShareInvite.MapBanner.Accept")
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(AppTheme.Spacing.md)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(AppTheme.Colors.surfaceElevated)
+        )
+        .accessibilityIdentifier("ActivityShareInvite.MapBanner")
+    }
+}

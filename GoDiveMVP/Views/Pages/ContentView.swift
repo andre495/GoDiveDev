@@ -203,6 +203,20 @@ struct ContentView: View {
         }
         .onReceive(
             NotificationCenter.default.publisher(
+                for: GoDiveActivityShareInvitePushPresentation.openNotification
+            )
+        ) { _ in
+            openPendingActivityShareInviteFromPushIfNeeded()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: ActivityShareInviteAcceptedNavigationStore.openNotification
+            )
+        ) { _ in
+            openAcceptedActivityShareIfNeeded()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
                 for: GoDiveTripSharePushPresentation.openTripShareInviteNotification
             )
         ) { _ in
@@ -454,6 +468,8 @@ struct ContentView: View {
         openPendingSharedMediaUploadSettingsIfNeeded()
         openPendingTripShareInviteFromPushIfNeeded()
         openPendingTripShareAcceptedFromPushIfNeeded()
+        openPendingActivityShareInviteFromPushIfNeeded()
+        openAcceptedActivityShareIfNeeded()
     }
 
     private func openPendingBuddySharedActivityFromPushIfNeeded() {
@@ -531,6 +547,28 @@ struct ContentView: View {
         guard let tripID = DiveTripReminderNavigationStore.shared.consumePendingTripID() else { return }
         selectedTab = .home
         pendingHomeRoute = .tripDetail(tripID)
+    }
+
+    private func openPendingActivityShareInviteFromPushIfNeeded() {
+        guard canOpenPendingPushDeepLinks else { return }
+        guard let target = GoDiveActivityShareInvitePushNavigationStore.shared.consumePending()
+        else { return }
+        selectedTab = .logbook
+        pendingLogbookRoute = .buddySharedDive(
+            friendUID: target.sharerUID,
+            diveDocumentID: target.sourceActivityID
+        )
+    }
+
+    private func openAcceptedActivityShareIfNeeded() {
+        guard canOpenPendingPushDeepLinks else { return }
+        guard let target = ActivityShareInviteAcceptedNavigationStore.shared.consumePending()
+        else { return }
+        selectedTab = .logbook
+        pendingLogbookRoute = ActivityShareInviteAcceptedNavigation.logbookRoute(
+            activityID: target.activityID,
+            kind: target.kind
+        )
     }
 
     private func openPendingTripShareInviteFromPushIfNeeded() {

@@ -4,6 +4,7 @@ import SwiftUI
 /// GoDive friend profile — stats / shared activities / shared media; local buddies use **`ViewDiveBuddyDetails`**.
 struct FriendProfileView: View {
     let friend: GoDiveFriendGraphService.FriendEdge
+    var onAcceptedActivityShare: ((UUID, FriendSharedActivityKind) -> Void)? = nil
 
     @Environment(\.modelContext) private var modelContext
     @Environment(AccountSession.self) private var accountSession
@@ -150,7 +151,24 @@ struct FriendProfileView: View {
                 dive: dive,
                 friendName: displayName,
                 friendPhotoURL: photoURL,
-                friendUID: friend.friendUID
+                friendUID: friend.friendUID,
+                onAcceptedActivityShare: { activityID, kind in
+                    selectedSharedDive = nil
+                    if let onAcceptedActivityShare {
+                        onAcceptedActivityShare(activityID, kind)
+                    } else {
+                        ActivityShareInviteAcceptedNavigationStore.shared.setPending(
+                            ActivityShareInviteAcceptedNavigationStore.Target(
+                                activityID: activityID,
+                                kind: kind
+                            )
+                        )
+                        NotificationCenter.default.post(
+                            name: ActivityShareInviteAcceptedNavigationStore.openNotification,
+                            object: nil
+                        )
+                    }
+                }
             )
         }
         .task {
