@@ -367,6 +367,8 @@ struct GoDiveMVPMiscTests {
                 #expect(SettingsPresentation.ShareMediaOnWiFiOnly.title == "Upload media on wifi only")
                 #expect(SettingsPresentation.ShowSharedMediaUploadLiveActivity.title == "Show upload Live Activity")
                 #expect(SettingsPresentation.ShowSharedMediaUploadLiveActivity.infoMessage.contains("Lock Screen"))
+                #expect(SettingsPresentation.ShowSharedMediaUploadLiveActivity.infoMessage.contains("upload keeps going"))
+                #expect(SettingsPresentation.ShowSharedMediaUploadLiveActivity.infoMessage.contains("activity’s settings"))
                 #expect(SettingsPresentation.NotifyAllNotifications.title == "All notifications")
                 #expect(SettingsPresentation.CrashReports.settingsRowTitle == "View crash reports")
                 #expect(SettingsPresentation.SecurityEvents.settingsRowTitle == "View diagnostic events")

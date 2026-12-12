@@ -748,13 +748,22 @@ struct GoDiveSharedProjectionTests {
             #expect(
                 !GoDiveStorageUploadStallGate.isStalled(
                     sample: sample,
-                    now: start.advanced(by: interval - .seconds(1))
+                    now: start.advanced(by: interval - .seconds(1)),
+                    networkConnected: false
+                )
+            )
+            #expect(
+                !GoDiveStorageUploadStallGate.isStalled(
+                    sample: sample,
+                    now: start.advanced(by: interval),
+                    networkConnected: true
                 )
             )
             #expect(
                 GoDiveStorageUploadStallGate.isStalled(
                     sample: sample,
-                    now: start.advanced(by: interval)
+                    now: start.advanced(by: interval),
+                    networkConnected: false
                 )
             )
 
@@ -763,7 +772,8 @@ struct GoDiveSharedProjectionTests {
             #expect(
                 GoDiveStorageUploadStallGate.isStalled(
                     sample: sample,
-                    now: start.advanced(by: interval)
+                    now: start.advanced(by: interval),
+                    networkConnected: false
                 )
             )
 
@@ -773,7 +783,8 @@ struct GoDiveSharedProjectionTests {
             #expect(
                 !GoDiveStorageUploadStallGate.isStalled(
                     sample: sample,
-                    now: advancedAt.advanced(by: interval - .seconds(1))
+                    now: advancedAt.advanced(by: interval - .seconds(1)),
+                    networkConnected: false
                 )
             )
             sample = GoDiveStorageUploadStallGate.noting(
@@ -785,7 +796,8 @@ struct GoDiveSharedProjectionTests {
             #expect(
                 GoDiveStorageUploadStallGate.isStalled(
                     sample: sample,
-                    now: advancedAt.advanced(by: interval)
+                    now: advancedAt.advanced(by: interval),
+                    networkConnected: false
                 )
             )
         }

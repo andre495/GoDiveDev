@@ -78,6 +78,17 @@ enum GoDiveBuddyShareContinuedUploadPresentation: Sendable {
     }
 }
 
+/// A tap on the system upload progress brings GoDive forward. Open Activity Settings only
+/// when that progress is still on screen, so a dismiss does not send the person there later.
+enum GoDiveBuddyShareLiveActivityTapPresentation: Sendable {
+    nonisolated static func shouldOpenActivitySettings(
+        returnedFromBackground: Bool,
+        systemProgressVisible: Bool
+    ) -> Bool {
+        returnedFromBackground && systemProgressVisible
+    }
+}
+
 /// Submits and updates the continued-processing task for user-started shared-media uploads.
 enum GoDiveBuddyShareContinuedUpload {
     private nonisolated static let log = Logger(
@@ -94,6 +105,7 @@ enum GoDiveBuddyShareContinuedUpload {
     private static var stop = GoDiveBuddyShareContinuedUploadStop()
     private static var displayedUnits: Int64 = 0
     private static var livenessTick: Task<Void, Never>?
+    private static var foregroundActivityID: UUID?
 
     @MainActor
     static func registerHandler() {
@@ -125,6 +137,7 @@ enum GoDiveBuddyShareContinuedUpload {
         ) else { return }
 
         trackedOwners[activityID] = ownerUID
+        foregroundActivityID = activityID
         if task != nil || submissionOutstanding {
             publishProgress(tickLiveness: false)
             return
@@ -178,9 +191,10 @@ enum GoDiveBuddyShareContinuedUpload {
         let currentStop = GoDiveBuddyShareContinuedUploadStop()
         stop = currentStop
         continued.expirationHandler = {
-            currentStop.cancel()
             Task { @MainActor in
-                await cancelTrackedUploads()
+                // The Lock Screen X hides the progress. The upload keeps running.
+                endSystemProgressKeepingUpload()
+                GoDiveBuddyShareBackgroundUpload.scheduleProcessingIfNeeded()
             }
         }
         observeProgress()
@@ -204,12 +218,23 @@ enum GoDiveBuddyShareContinuedUpload {
         finish(success: !stop.isCancelled && !incomplete)
     }
 
+    /// True while the Lock Screen / Dynamic Island progress is on screen.
     @MainActor
-    private static func cancelTrackedUploads() async {
-        let ids = Array(trackedOwners.keys)
-        for id in ids {
-            await GoDiveSharedMediaUploadQueue.shared.cancel(activityID: id)
-        }
+    static var isSystemProgressVisible: Bool {
+        task != nil
+    }
+
+    /// True after a share asked for system progress and before that UI has started or been dismissed.
+    @MainActor
+    static var mayPresentSystemProgress: Bool {
+        task != nil || submissionOutstanding
+    }
+
+    /// Activity whose settings a tap on the system progress should open.
+    @MainActor
+    static var systemProgressActivityID: UUID? {
+        guard task != nil else { return nil }
+        return foregroundActivityID
     }
 
     @MainActor
@@ -317,6 +342,7 @@ enum GoDiveBuddyShareContinuedUpload {
         }
         running = false
         submissionOutstanding = false
+        foregroundActivityID = nil
         trackedOwners.removeAll()
         if !success {
             GoDiveBuddyShareBackgroundUpload.scheduleProcessingIfNeeded()

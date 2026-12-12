@@ -1403,6 +1403,24 @@ struct GoDiveFriendsMiscTests {
                     GoDiveBuddyShareContinuedUploadPresentation.subtitle(completed: 2, total: 8)
                         == "Upload in progress: 2/8 complete"
                 )
+                #expect(
+                    GoDiveBuddyShareLiveActivityTapPresentation.shouldOpenActivitySettings(
+                        returnedFromBackground: true,
+                        systemProgressVisible: true
+                    )
+                )
+                #expect(
+                    !GoDiveBuddyShareLiveActivityTapPresentation.shouldOpenActivitySettings(
+                        returnedFromBackground: true,
+                        systemProgressVisible: false
+                    )
+                )
+                #expect(
+                    !GoDiveBuddyShareLiveActivityTapPresentation.shouldOpenActivitySettings(
+                        returnedFromBackground: false,
+                        systemProgressVisible: true
+                    )
+                )
                 let scale = GoDiveBuddyShareContinuedUploadPresentation.unitsPerItem
                 #expect(scale == 600)
                 let idle = GoDiveBuddyShareContinuedUploadPresentation.progressUnitCounts(

@@ -11,6 +11,7 @@ import SwiftUI
 struct ContentView: View {
     @Environment(AccountSession.self) private var accountSession
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppUserSettings.useImperialDisplayUnitsKey) private var useImperialDisplayUnits = true
 
     /// Selection binding is required for tab re-tap scroll-to-top / pop-to-root (see Apple Developer Forums thread 773497).
@@ -48,6 +49,8 @@ struct ContentView: View {
     @State private var logbookTabSelectionGeneration = 0
     @State private var pendingLogbookRoute: LogbookRoute?
     @State private var pendingHomeRoute: HomeRoute?
+    /// Set when GoDive leaves the foreground while upload progress is showing or about to show.
+    @State private var uploadLiveActivityWasInBackground = false
     @State private var showsActivityDeleteSuccessCheckmark = false
     @State private var activityDeleteSuccessHideTask: Task<Void, Never>?
 
@@ -145,6 +148,18 @@ struct ContentView: View {
         rootTabShell
         .onChange(of: accountSession.currentProfile?.id) { _, _ in
             startFriendShareSaveObserverIfNeeded()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background:
+                uploadLiveActivityWasInBackground = GoDiveBuddyShareContinuedUpload.mayPresentSystemProgress
+            case .active:
+                guard uploadLiveActivityWasInBackground else { return }
+                uploadLiveActivityWasInBackground = false
+                openUploadLiveActivitySettingsIfNeeded()
+            default:
+                break
+            }
         }
         .onChange(of: accountSession.showsMainAppShell) { _, showsMain in
             guard showsMain else { return }
@@ -512,6 +527,16 @@ struct ContentView: View {
                 for: target
             )
         }
+    }
+
+    private func openUploadLiveActivitySettingsIfNeeded() {
+        guard GoDiveBuddyShareLiveActivityTapPresentation.shouldOpenActivitySettings(
+            returnedFromBackground: true,
+            systemProgressVisible: GoDiveBuddyShareContinuedUpload.isSystemProgressVisible
+        ) else { return }
+        guard let activityID = GoDiveBuddyShareContinuedUpload.systemProgressActivityID else { return }
+        GoDiveSharedMediaUploadRetryStore.shared.setPending(activityID: activityID)
+        openPendingSharedMediaUploadSettingsIfNeeded()
     }
 
     private func openPendingSharedMediaUploadSettingsIfNeeded() {

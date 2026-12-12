@@ -173,7 +173,7 @@ enum SettingsPresentation: Sendable {
     enum ShowSharedMediaUploadLiveActivity {
         nonisolated static let title = "Show upload Live Activity"
         nonisolated static let infoMessage =
-            "When on, leaving GoDive while buddy media is uploading shows that progress on the Lock Screen and in the Dynamic Island. Turning this off hides that progress. The upload still runs."
+            "When on, leaving GoDive while buddy media is uploading shows that progress on the Lock Screen and in the Dynamic Island. Dismissing it hides the progress and the upload keeps going. Tap it to open that activity’s settings. Turning this off hides the progress too."
     }
 
     enum ContributeCommunitySightings {

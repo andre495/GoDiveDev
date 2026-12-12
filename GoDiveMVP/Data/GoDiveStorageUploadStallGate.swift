@@ -22,17 +22,16 @@ nonisolated enum GoDiveStorageUploadChunking: Sendable {
 }
 
 
-/// Cancels a Firebase Storage upload when transferred bytes stop increasing.
+/// Cancels a Firebase Storage upload only when the network is down and bytes have stopped.
 ///
-/// Apple resets `URLRequest.timeoutInterval` (and `URLSessionConfiguration.timeoutIntervalForRequest`)
-/// whenever new bytes arrive. That idle window defaults to **60 seconds**. Firebase Storage replaces
-/// it with `maxUploadRetryTime` (10 minutes) and lets the chunk fetcher back off between retries
-/// (1s, 2s, 4s, … past a minute). An 8 MiB slice on a slow link can also sit without a new byte
-/// count for longer than a minute. This gate waits **3 minutes** with no increase in uploaded bytes
-/// before cancelling. Any increase resets the clock, so a slow transfer that is still sending is
-/// left alone. A transfer that has actually stopped still fails well before the 10-minute retry budget.
+/// Progress arrives when an 8 MiB slice finishes, so a slow but connected transfer can sit quiet
+/// for several minutes and still be healthy. While the path is up, this gate leaves the upload
+/// alone and lets Storage report a real failure. After the network drops, **3 minutes** with no
+/// new bytes cancels it. Any increase in uploaded bytes resets that clock.
 nonisolated enum GoDiveStorageUploadStallGate {
     nonisolated static let noProgressInterval: Duration = .seconds(180)
+    /// How often to re-check the path while a connected upload is quiet.
+    nonisolated static let connectedPollInterval: Duration = .seconds(5)
 
     nonisolated enum Failure: Error, Equatable {
         case noProgress
@@ -58,12 +57,15 @@ nonisolated enum GoDiveStorageUploadStallGate {
         return Sample(uploadedBytes: uploaded, lastAdvance: now)
     }
 
+    /// Quiet bytes are a stall only while the network is down. A connected transfer keeps going.
     nonisolated static func isStalled(
         sample: Sample,
         now: ContinuousClock.Instant,
+        networkConnected: Bool,
         interval: Duration = noProgressInterval
     ) -> Bool {
-        sample.lastAdvance.duration(to: now) >= interval
+        guard !networkConnected else { return false }
+        return sample.lastAdvance.duration(to: now) >= interval
     }
 
     /// `uploadTask` must already be started (`putData` / `putFile`). Cancels it on stall or if this task is cancelled.
@@ -83,17 +85,31 @@ nonisolated enum GoDiveStorageUploadStallGate {
 
     nonisolated static func waitUntilStalled(
         clock: GoDiveStorageUploadStallClockBox,
-        interval: Duration = noProgressInterval
+        interval: Duration = noProgressInterval,
+        isNetworkConnected: @Sendable () -> Bool = {
+            AppNetworkConnectivitySnapshot.shared.allowsCloudMediaFetch
+        }
     ) async throws {
         let time = ContinuousClock()
         while true {
             try Task.checkCancellation()
+            let now = time.now
             let sample = clock.snapshot()
-            let elapsed = sample.lastAdvance.duration(to: time.now)
-            if elapsed >= interval { return }
+            let connected = isNetworkConnected()
+            if isStalled(sample: sample, now: now, networkConnected: connected, interval: interval) {
+                return
+            }
+            let elapsed = sample.lastAdvance.duration(to: now)
             let remaining = interval - elapsed
-            if remaining <= .zero { return }
-            try await Task.sleep(for: remaining)
+            let pause: Duration
+            if connected {
+                pause = connectedPollInterval
+            } else if remaining > .zero {
+                pause = min(remaining, connectedPollInterval)
+            } else {
+                return
+            }
+            try await Task.sleep(for: pause)
         }
     }
 }

@@ -79,7 +79,7 @@ When **on**, activity notes are included for buddies. **Off** by default.
 
 ### Share Media with buddies
 
-When **on**, buddies see thumbnails right away and photos (up to 20 per activity; large ones are reduced until they fit) and video clips (up to 10, 30 seconds each, 1080p or 720p when the larger file will not upload) when they open an activity. Full originals stay in your Photos library. **Off** by default. If a full clip never finishes, or an upload stops making progress, GoDive notifies you: **Your media on Tori's Reef, Dec 10, 2026 did not upload. Tap to view status** (that activity’s site and date). New failures also show in Home **Notifications**. Tap either one to open Activity Settings. The banner shows how many items finished (**Upload in progress: 2/8 complete**, or **Upload failed: 2/8 complete** with **Retry**). Retry continues only the photos and videos that did not finish. Leaving GoDive during a share you just started keeps that upload going, and the system shows the same count unless **Show upload Live Activity** is off. You can cancel it there.
+When **on**, buddies see thumbnails right away and photos (up to 20 per activity; large ones are reduced until they fit) and video clips (up to 10, 30 seconds each, 1080p or 720p when the larger file will not upload) when they open an activity. Full originals stay in your Photos library. **Off** by default. If a full clip never finishes, or an upload stops making progress, GoDive notifies you: **Your media on Tori's Reef, Dec 10, 2026 did not upload. Tap to view status** (that activity’s site and date). New failures also show in Home **Notifications**. Tap either one to open Activity Settings. The banner shows how many items finished (**Upload in progress: 2/8 complete**, or **Upload failed: 2/8 complete** with **Retry**). Retry continues only the photos and videos that did not finish. Leaving GoDive during a share you just started keeps that upload going, and the system shows the same count unless **Show upload Live Activity** is off. Dismissing that progress hides it and the upload keeps going. Tap it to open Activity Settings.
 
 Buddy media **downloads** always use Wi‑Fi or cellular (there is no download Wi‑Fi-only setting).
 
@@ -89,7 +89,7 @@ When **on**, full-quality shared photos and videos **upload** only on Wi‑Fi. T
 
 ### Show upload Live Activity
 
-When **on** (default), leaving GoDive while buddy media is uploading shows that progress on the Lock Screen and in the Dynamic Island. Turning it **off** hides that progress. The upload still runs. A quiet upload is given 3 minutes with no new bytes before it is treated as stopped.
+When **on** (default), leaving GoDive while buddy media is uploading shows that progress on the Lock Screen and in the Dynamic Island. Dismissing it hides the progress and the upload keeps going. Tap it to open that activity’s settings. Turning it **off** hides the progress too. An upload is treated as stopped only after the network has been down and no new bytes have arrived for 3 minutes. A slow transfer that is still connected keeps going.
 
 ### Contribute sightings to community
 
