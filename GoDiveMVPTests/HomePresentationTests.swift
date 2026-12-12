@@ -1422,6 +1422,31 @@ struct HomePresentationTests {
             #expect(HomeMediaCarouselScrollInteractionPresentation.usesEagerHorizontalStackForPaging)
         }
 
+        @Test func profileBubbleSheet_keepsOverlapBandHittableForEditEllipsis() {
+            let homePassThrough = HomeLifetimeStatsPanelMediaChromeHitPassThrough.top(
+                overlapsMedia: true,
+                usesProfileBubbleBackground: false
+            )
+            let profilePassThrough = HomeLifetimeStatsPanelMediaChromeHitPassThrough.top(
+                overlapsMedia: true,
+                usesProfileBubbleBackground: true
+            )
+            #expect(homePassThrough == HomeMediaCarouselPresentation.slideChromePanelHitPassThroughHeight())
+            #expect(profilePassThrough == 0)
+            #expect(
+                HomeLifetimeStatsPanelMediaChromeHitPassThrough.top(
+                    overlapsMedia: false,
+                    usesProfileBubbleBackground: false
+                ) == 0
+            )
+
+            // Edit **⋯** is inset from the sheet seam by the pinned-summary offset — inside Home’s pass-through.
+            let editButtonTop = BlueSheetDetailPagePinnedSummaryPresentation.seamTopPadding
+                + DiveBuddyDetailPresentation.identityPinnedSummaryVerticalOffset
+            #expect(editButtonTop < homePassThrough)
+            #expect(editButtonTop >= profilePassThrough)
+        }
+
         @Test func homeMediaCarouselPresentation_slideChromePanelHitPassThroughHeight_coversControlRow() {
             let height = HomeMediaCarouselPresentation.slideChromePanelHitPassThroughHeight(
                 controlHeight: 48

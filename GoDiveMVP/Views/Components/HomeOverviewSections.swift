@@ -1761,6 +1761,20 @@ private enum HomeSheetContainerDebug {
     static let showsLayoutGuides = false
 }
 
+/// How much of an overlapping sheet’s top band ignores taps.
+///
+/// Home featured-media chrome (dive link, fish, buddies) sits in that band and must win hits.
+/// Profile bubble sheets do not — the edit **⋯** is in the same band, and there is no slide chrome.
+enum HomeLifetimeStatsPanelMediaChromeHitPassThrough: Sendable {
+    nonisolated static func top(
+        overlapsMedia: Bool,
+        usesProfileBubbleBackground: Bool
+    ) -> CGFloat {
+        guard overlapsMedia, !usesProfileBubbleBackground else { return 0 }
+        return HomeMediaCarouselPresentation.slideChromePanelHitPassThroughHeight()
+    }
+}
+
 /// Hit region for **`HomeLifetimeStatsPanel`** — excludes the top overlap band so featured-media
 /// dive-link / fish / buddy (and media pans in that band) are not swallowed by the sheet fill.
 struct HomeLifetimeStatsPanelMediaChromePassThroughHitShape: Shape {
@@ -1795,9 +1809,10 @@ struct HomeLifetimeStatsPanel<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     private var mediaChromeHitPassThroughTop: CGFloat {
-        overlapsMedia
-            ? HomeMediaCarouselPresentation.slideChromePanelHitPassThroughHeight()
-            : 0
+        HomeLifetimeStatsPanelMediaChromeHitPassThrough.top(
+            overlapsMedia: overlapsMedia,
+            usesProfileBubbleBackground: usesProfileBubbleBackground
+        )
     }
 
     var body: some View {
