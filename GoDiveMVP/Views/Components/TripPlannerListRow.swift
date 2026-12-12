@@ -9,6 +9,8 @@ struct TripPlannerListRow: View, Equatable {
     var onOpenTrip: (() -> Void)?
     /// Opens trip overview on the **media** pager (does not trigger the row navigation).
     var onTapMediaPreview: ((UUID) -> Void)?
+    /// Opens the trip when the visible slide is buddy shared media.
+    var onTapSharedMedia: (() -> Void)?
 
     static func == (lhs: TripPlannerListRow, rhs: TripPlannerListRow) -> Bool {
         lhs.tripID == rhs.tripID && lhs.data == rhs.data
@@ -18,10 +20,11 @@ struct TripPlannerListRow: View, Equatable {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
             summaryControl
 
-            if !data.carouselMediaPhotoIDs.isEmpty {
+            if !data.carouselSlides.isEmpty {
                 TripPlannerListMediaCarousel(
-                    photoIDs: data.carouselMediaPhotoIDs,
-                    onTap: onTapMediaPreview
+                    slides: data.carouselSlides,
+                    onTapLocal: onTapMediaPreview,
+                    onTapShared: onTapSharedMedia
                 )
             }
         }
@@ -136,14 +139,15 @@ struct TripPlannerListRow: View, Equatable {
 
 /// One square photo or video. The visible slide loops like the home carousel; a swipe starts the next.
 private struct TripPlannerListMediaCarousel: View {
-    let photoIDs: [UUID]
-    var onTap: ((UUID) -> Void)?
+    let slides: [TripPlannerListCarouselSlide]
+    var onTapLocal: ((UUID) -> Void)?
+    var onTapShared: (() -> Void)?
 
-    @State private var visiblePhotoID: UUID?
+    @State private var visibleSlideID: String?
     @State private var isCardVisible = false
 
     private var currentIndex: Int {
-        guard let visiblePhotoID, let index = photoIDs.firstIndex(of: visiblePhotoID) else { return 0 }
+        guard let visibleSlideID, let index = slides.firstIndex(where: { $0.id == visibleSlideID }) else { return 0 }
         return index
     }
 
@@ -159,9 +163,9 @@ private struct TripPlannerListMediaCarousel: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-            if TripPlannerPresentation.showsCarouselPageControl(mediaCount: photoIDs.count) {
+            if TripPlannerPresentation.showsCarouselPageControl(mediaCount: slides.count) {
                 HStack(spacing: 6) {
-                    ForEach(photoIDs.indices, id: \.self) { index in
+                    ForEach(slides.indices, id: \.self) { index in
                         Circle()
                             .fill(
                                 index == currentIndex
@@ -179,90 +183,109 @@ private struct TripPlannerListMediaCarousel: View {
         .accessibilityElement(children: .contain)
         .onAppear {
             isCardVisible = true
-            if visiblePhotoID == nil {
-                visiblePhotoID = photoIDs.first
+            if visibleSlideID == nil {
+                visibleSlideID = slides.first?.id
             }
         }
         .onDisappear {
             isCardVisible = false
         }
-        .onChange(of: photoIDs) { _, ids in
-            if let visiblePhotoID, ids.contains(visiblePhotoID) { return }
-            visiblePhotoID = ids.first
+        .onChange(of: slides.map(\.id)) { _, ids in
+            if let visibleSlideID, ids.contains(visibleSlideID) { return }
+            visibleSlideID = ids.first
         }
     }
 
     private func pager(width: CGFloat, height: CGFloat) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 0) {
-                ForEach(photoIDs, id: \.self) { photoID in
-                    mediaPage(photoID: photoID, width: width, height: height)
+                ForEach(slides) { slide in
+                    mediaPage(slide: slide, width: width, height: height)
                         .frame(width: width, height: height)
                         .clipped()
-                        .id(photoID)
+                        .id(slide.id)
                 }
             }
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.paging)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .scrollPosition(id: $visiblePhotoID)
+        .scrollPosition(id: $visibleSlideID)
         .frame(width: width, height: height)
         .clipped()
     }
 
     @ViewBuilder
-    private func mediaPage(photoID: UUID, width: CGFloat, height: CGFloat) -> some View {
+    private func mediaPage(slide: TripPlannerListCarouselSlide, width: CGFloat, height: CGFloat) -> some View {
         let page = TripPlannerListMediaPage(
-            photoID: photoID,
+            slide: slide,
             pageWidth: width,
             isPlaybackActive: TripPlannerPresentation.isListCardSlidePlaybackActive(
-                slideID: photoID,
-                visibleSlideID: visiblePhotoID ?? photoIDs.first,
+                slideID: slide.id,
+                visibleSlideID: visibleSlideID ?? slides.first?.id,
                 isCardVisible: isCardVisible
             ),
-            slideCount: photoIDs.count,
-            onFinished: { finishSlide(photoID) }
+            slideCount: slides.count,
+            onFinished: { finishSlide(slide.id) }
         )
-        if let onTap {
-            Button {
-                onTap(photoID)
-            } label: {
+        switch slide.source {
+        case .localPhoto(let photoID):
+            if let onTapLocal {
+                Button {
+                    onTapLocal(photoID)
+                } label: {
+                    page
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Open trip media")
+                .accessibilityHint("Opens this trip's media gallery")
+                .accessibilityIdentifier("TripPlanner.ListRow.MediaPreview")
+            } else {
                 page
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Open trip media")
-            .accessibilityHint("Opens this trip's media gallery")
-            .accessibilityIdentifier("TripPlanner.ListRow.MediaPreview")
-        } else {
-            page
+        case .shared:
+            if let onTapShared {
+                Button {
+                    onTapShared()
+                } label: {
+                    page
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Open trip")
+                .accessibilityHint("Opens this trip")
+                .accessibilityIdentifier("TripPlanner.ListRow.SharedMediaPreview")
+            } else {
+                page
+            }
         }
     }
 
-    private func finishSlide(_ photoID: UUID) {
-        let visible = visiblePhotoID ?? photoIDs.first
+    private func finishSlide(_ slideID: String) {
+        let visible = visibleSlideID ?? slides.first?.id
         guard let visible,
-              let selected = photoIDs.firstIndex(of: visible),
-              let finishing = photoIDs.firstIndex(of: photoID),
+              let selected = slides.firstIndex(where: { $0.id == visible }),
+              let finishing = slides.firstIndex(where: { $0.id == slideID }),
               HomeMediaCarouselPresentation.shouldAdvanceFromSlide(
                 selectedIndex: selected,
                 finishingSlideIndex: finishing,
                 isPlaybackAllowed: isCardVisible
               ) else { return }
-        let advance = TripPlannerPresentation.listCardAdvance(from: selected, slideCount: photoIDs.count)
-        guard photoIDs.indices.contains(advance.index) else { return }
-        let nextID = photoIDs[advance.index]
+        let advance = TripPlannerPresentation.listCardAdvance(from: selected, slideCount: slides.count)
+        guard slides.indices.contains(advance.index) else { return }
+        let nextID = slides[advance.index].id
         if advance.animates {
             withAnimation(.easeInOut(duration: HomeMediaCarouselPresentation.slideAdvanceAnimationSeconds)) {
-                visiblePhotoID = nextID
+                visibleSlideID = nextID
             }
         } else {
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) {
-                visiblePhotoID = nextID
+                visibleSlideID = nextID
             }
         }
     }
@@ -270,7 +293,7 @@ private struct TripPlannerListMediaCarousel: View {
 
 /// Square slide. Videos loop while this page is the one on screen; several slides advance like Home.
 private struct TripPlannerListMediaPage: View {
-    let photoID: UUID
+    let slide: TripPlannerListCarouselSlide
     let pageWidth: CGFloat
     let isPlaybackActive: Bool
     let slideCount: Int
@@ -280,39 +303,56 @@ private struct TripPlannerListMediaPage: View {
     @Environment(\.displayScale) private var displayScale
     @State private var media: DiveMediaPhoto?
 
+    private var localPhotoID: UUID? {
+        slide.localPhotoID
+    }
+
     private var isVideo: Bool {
-        media?.resolvedMediaKind == .video
+        switch slide.source {
+        case .localPhoto:
+            media?.resolvedMediaKind == .video
+        case .shared(let item):
+            item.isVideo
+        }
     }
 
     var body: some View {
         ZStack {
-            LogbookRowMediaPreviewView(
-                photoID: photoID,
-                extent: pageWidth,
-                allowsCompactExtent: true,
-                fillsContainer: true
-            )
-            if isPlaybackActive,
-               isVideo,
-               let source = media?.videoPlaybackSource {
-                DiveActivityVideoPlayerView(
-                    source: source,
-                    isPlaybackActive: true,
-                    loopsPlayback: TripPlannerPresentation.listCardSlideLoopsVideo(
-                        isSlidePlaybackActive: true
-                    ),
-                    libraryVideoQuality: DiveActivityMediaPresentation.overviewLibraryVideoQuality,
-                    usesProgressiveFidelity: true,
-                    screenPixelWidth: pageWidth * displayScale,
-                    reusesSessionPlayerAcrossRemounts: true
+            switch slide.source {
+            case .localPhoto(let photoID):
+                LogbookRowMediaPreviewView(
+                    photoID: photoID,
+                    extent: pageWidth,
+                    allowsCompactExtent: true,
+                    fillsContainer: true
                 )
-                .allowsHitTesting(false)
+                if isPlaybackActive,
+                   isVideo,
+                   let source = media?.videoPlaybackSource {
+                    DiveActivityVideoPlayerView(
+                        source: source,
+                        isPlaybackActive: true,
+                        loopsPlayback: TripPlannerPresentation.listCardSlideLoopsVideo(
+                            isSlidePlaybackActive: true
+                        ),
+                        libraryVideoQuality: DiveActivityMediaPresentation.overviewLibraryVideoQuality,
+                        usesProgressiveFidelity: true,
+                        screenPixelWidth: pageWidth * displayScale,
+                        reusesSessionPlayerAcrossRemounts: true
+                    )
+                    .allowsHitTesting(false)
+                }
+            case .shared(let item):
+                sharedMedia(item)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
-        .task(id: photoID) {
-            let targetID = photoID
+        .task(id: localPhotoID) {
+            guard let targetID = localPhotoID else {
+                media = nil
+                return
+            }
             var descriptor = FetchDescriptor<DiveMediaPhoto>(
                 predicate: #Predicate { $0.id == targetID }
             )
@@ -324,13 +364,51 @@ private struct TripPlannerListMediaPage: View {
         }
     }
 
+    @ViewBuilder
+    private func sharedMedia(_ item: TripPlannerListCarouselSlide.SharedMedia) -> some View {
+        let displayItem = FriendSharedMediaPresentation.DisplayItem(
+            mediaID: item.mediaID,
+            kind: item.isVideo ? .video : .photo,
+            thumbnailURL: item.thumbnailURL,
+            contentURL: item.contentURL
+        )
+        if item.isVideo {
+            FriendSharedRemoteVideoPlayerView(
+                item: displayItem,
+                isPlaybackActive: isPlaybackActive,
+                loopsPlayback: TripPlannerPresentation.listCardSlideLoopsVideo(
+                    isSlidePlaybackActive: isPlaybackActive
+                ),
+                prefersFastPlaybackStart: true
+            )
+        } else {
+            FriendSharedMediaImageView(
+                item: displayItem,
+                fidelity: .thumbnailOnly,
+                showsVideoBadge: false
+            )
+        }
+    }
+
     private var autoAdvanceTaskID: String {
-        "\(photoID.uuidString)-\(isPlaybackActive)-\(media?.resolvedMediaKind.rawValue ?? "pending")-\(slideCount)"
+        switch slide.source {
+        case .localPhoto(let photoID):
+            "\(photoID.uuidString)-\(isPlaybackActive)-\(media?.resolvedMediaKind.rawValue ?? "pending")-\(slideCount)"
+        case .shared(let item):
+            "\(slide.id)-\(isPlaybackActive)-shared-\(item.isVideo)-\(item.durationSeconds ?? 0)-\(slideCount)"
+        }
     }
 
     private func runAutoAdvanceIfNeeded() async {
-        guard isPlaybackActive, media != nil else { return }
-        let duration = videoDurationSeconds
+        guard isPlaybackActive else { return }
+        let duration: Double?
+        switch slide.source {
+        case .localPhoto:
+            guard media != nil else { return }
+            duration = videoDurationSeconds
+        case .shared(let item):
+            duration = item.durationSeconds
+        }
         guard let seconds = TripPlannerPresentation.listCardAutoAdvanceSeconds(
             isVideo: isVideo,
             videoDurationSeconds: duration,

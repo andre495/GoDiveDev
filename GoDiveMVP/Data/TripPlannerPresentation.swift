@@ -24,6 +24,37 @@ struct TripPlannerListBuddyAvatar: Equatable, Sendable, Identifiable {
     var photoURL: String? = nil
 }
 
+/// One page in the trip-card media carousel: a local photo or buddy shared media.
+struct TripPlannerListCarouselSlide: Equatable, Sendable, Identifiable {
+    enum Source: Equatable, Sendable {
+        case localPhoto(UUID)
+        case shared(SharedMedia)
+    }
+
+    struct SharedMedia: Equatable, Sendable {
+        /// Stable carousel identity (`friendUID|mediaID`).
+        var id: String
+        var mediaID: String
+        var thumbnailURL: String?
+        var contentURL: String?
+        var isVideo: Bool
+        var durationSeconds: Double?
+    }
+
+    var id: String
+    var source: Source
+
+    nonisolated var localPhotoID: UUID? {
+        if case .localPhoto(let photoID) = source { return photoID }
+        return nil
+    }
+
+    nonisolated var sharedMedia: SharedMedia? {
+        if case .shared(let media) = source { return media }
+        return nil
+    }
+}
+
 /// One row on **`TripPlannerView`** — title, dates, countries, buddies, dive count, and optional media.
 struct TripPlannerListRowDisplayData: Equatable, Sendable {
     let title: String
@@ -39,6 +70,8 @@ struct TripPlannerListRowDisplayData: Equatable, Sendable {
     var buddyOthersLabel: String? = nil
     /// Pages in the card carousel. Empty hides it. One page shows at a time.
     var carouselMediaPhotoIDs: [UUID] = []
+    /// Local photos plus shared trip media. This is what the card carousel shows.
+    var carouselSlides: [TripPlannerListCarouselSlide] = []
 
     var secondaryDetailLine: String {
         TripPlannerPresentation.listRowSecondaryDetail(
@@ -246,7 +279,8 @@ enum TripPlannerPresentation: Sendable {
         linkedDiveCount: Int? = nil,
         buddyAvatars: [TripPlannerListBuddyAvatar] = [],
         buddyOthersLabel: String? = nil,
-        carouselMediaPhotoIDs: [UUID] = []
+        carouselMediaPhotoIDs: [UUID] = [],
+        carouselSlides: [TripPlannerListCarouselSlide] = []
     ) -> TripPlannerListRowDisplayData {
         let dateRange = DiveTripPresentation.formattedDateRange(start: trip.startDate, end: trip.endDate)
         let diveCount = linkedDiveCount ?? trip.activityLinks.count
@@ -264,7 +298,8 @@ enum TripPlannerPresentation: Sendable {
                 : nil,
             buddyAvatars: Array(buddyAvatars.prefix(maxVisibleBuddyAvatars)),
             buddyOthersLabel: buddyOthersLabel,
-            carouselMediaPhotoIDs: carouselMediaPhotoIDs
+            carouselMediaPhotoIDs: carouselMediaPhotoIDs,
+            carouselSlides: carouselSlides
         )
     }
 
@@ -277,9 +312,9 @@ enum TripPlannerPresentation: Sendable {
     nonisolated static let listCardMediaAspectRatio: CGFloat = 1
 
     /// Only the slide on screen in a visible card plays.
-    nonisolated static func isListCardSlidePlaybackActive(
-        slideID: UUID,
-        visibleSlideID: UUID?,
+    nonisolated static func isListCardSlidePlaybackActive<ID: Equatable>(
+        slideID: ID,
+        visibleSlideID: ID?,
         isCardVisible: Bool
     ) -> Bool {
         isCardVisible && visibleSlideID == slideID
@@ -324,14 +359,66 @@ enum TripPlannerPresentation: Sendable {
 
     /// First id is a stable pick from the trip. Up to three more follow, one page at a time. Empty when the trip has no media.
     nonisolated static func carouselMediaPhotoIDs(tripID: UUID, mediaIDs: [UUID]) -> [UUID] {
-        guard !mediaIDs.isEmpty else { return [] }
-        let ranked = mediaIDs.enumerated().sorted { lhs, rhs in
-            let left = carouselRank(tripID: tripID, mediaID: lhs.element)
-            let right = carouselRank(tripID: tripID, mediaID: rhs.element)
+        carouselSlides(tripID: tripID, localMediaIDs: mediaIDs, sharedMedia: [])
+            .compactMap(\.localPhotoID)
+    }
+
+    /// Local photos and shared trip media, ranked together. Empty when the trip has neither.
+    nonisolated static func carouselSlides(
+        tripID: UUID,
+        localMediaIDs: [UUID],
+        sharedMedia: [TripPlannerListCarouselSlide.SharedMedia]
+    ) -> [TripPlannerListCarouselSlide] {
+        var slides: [TripPlannerListCarouselSlide] = []
+        slides.reserveCapacity(localMediaIDs.count + sharedMedia.count)
+        var seen = Set<String>()
+        for photoID in localMediaIDs {
+            let id = "local-\(photoID.uuidString)"
+            guard seen.insert(id).inserted else { continue }
+            slides.append(TripPlannerListCarouselSlide(id: id, source: .localPhoto(photoID)))
+        }
+        for media in sharedMedia {
+            let id = media.id.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !id.isEmpty, seen.insert(id).inserted else { continue }
+            slides.append(TripPlannerListCarouselSlide(id: id, source: .shared(media)))
+        }
+        guard !slides.isEmpty else { return [] }
+        let ranked = slides.enumerated().sorted { lhs, rhs in
+            let left = carouselRank(tripID: tripID, key: lhs.element.id)
+            let right = carouselRank(tripID: tripID, key: rhs.element.id)
             if left != right { return left < right }
             return lhs.offset < rhs.offset
         }
         return Array(ranked.prefix(1 + carouselExtraMediaCount).map(\.element))
+    }
+
+    /// Shared photos and videos on a trip, one row per buddy item that can actually render.
+    nonisolated static func sharedCarouselMedia(
+        from rows: [LogbookBuddyFeedPresentation.Row]
+    ) -> [TripPlannerListCarouselSlide.SharedMedia] {
+        var items: [TripPlannerListCarouselSlide.SharedMedia] = []
+        var seen = Set<String>()
+        for row in rows {
+            let durations = durationByMediaID(in: row.dive)
+            for item in FriendSharedMediaPresentation.displayItems(for: row.dive) {
+                guard FriendSharedMediaPresentation.sanitizedThumbnailURL(from: item.thumbnailURL) != nil
+                    || FriendSharedMediaPresentation.sanitizedContentURL(from: item.contentURL) != nil
+                else { continue }
+                let id = "\(row.friendUID)|\(item.mediaID)"
+                guard seen.insert(id).inserted else { continue }
+                items.append(
+                    TripPlannerListCarouselSlide.SharedMedia(
+                        id: id,
+                        mediaID: item.mediaID,
+                        thumbnailURL: item.thumbnailURL,
+                        contentURL: item.contentURL,
+                        isVideo: item.kind == .video,
+                        durationSeconds: durations[item.mediaID]
+                    )
+                )
+            }
+        }
+        return items
     }
 
     nonisolated static func buddyAvatarStrip(
@@ -354,15 +441,26 @@ enum TripPlannerPresentation: Sendable {
         }
     }
 
-    private nonisolated static func carouselRank(tripID: UUID, mediaID: UUID) -> UInt64 {
+    private nonisolated static func carouselRank(tripID: UUID, key: String) -> UInt64 {
         var hash: UInt64 = 14_695_981_039_346_656_037
         for byte in tripID.uuidString.utf8 {
             hash = (hash ^ UInt64(byte)) &* 1_099_511_628_211
         }
-        for byte in mediaID.uuidString.utf8 {
+        for byte in key.utf8 {
             hash = (hash ^ UInt64(byte)) &* 1_099_511_628_211
         }
         return hash
+    }
+
+    private nonisolated static func durationByMediaID(
+        in dive: GoDiveSharedDiveProjectionMapping.FriendVisibleDive
+    ) -> [String: Double] {
+        var durations: [String: Double] = [:]
+        for item in dive.mediaItems {
+            guard durations[item.mediaID] == nil, let duration = item.durationSeconds else { continue }
+            durations[item.mediaID] = duration
+        }
+        return durations
     }
 
     @MainActor
@@ -393,7 +491,7 @@ enum TripPlannerPresentation: Sendable {
                 countriesLine: row.countriesLine
             )
         )
-        if row.previewMediaPhotoID != nil {
+        if row.previewMediaPhotoID != nil || !row.carouselSlides.isEmpty {
             parts.append("Trip media preview available")
         }
         return parts.joined(separator: ", ")

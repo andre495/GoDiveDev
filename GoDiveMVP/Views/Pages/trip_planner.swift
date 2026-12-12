@@ -24,6 +24,8 @@ struct TripPlannerView: View {
     private var diveActivities: [DiveActivity]
 
     @State private var showsAddTripSheet = false
+    /// Buddy shared media for shared trips, filled after the list is on screen.
+    @State private var sharedCarouselMediaByTripID: [UUID: [TripPlannerListCarouselSlide.SharedMedia]] = [:]
 
     private var ownerProfileID: UUID? {
         accountSession.currentProfile?.id
@@ -77,6 +79,9 @@ struct TripPlannerView: View {
         }
         .task(id: autoLinkSyncToken) {
             syncStartedTripActivityLinks()
+        }
+        .task(id: sharedCarouselLoadToken) {
+            await loadSharedCarouselMedia()
         }
         .accessibilityIdentifier("TripPlanner.Root")
     }
@@ -137,9 +142,10 @@ struct TripPlannerView: View {
                     ForEach(section.trips, id: \.id) { trip in
                         let linked = linkedActivities(for: trip)
                         let mediaIDs = TripDetailMediaPresentation.linkedMediaItems(from: linked).map(\.id)
-                        let carouselIDs = TripPlannerPresentation.carouselMediaPhotoIDs(
+                        let slides = TripPlannerPresentation.carouselSlides(
                             tripID: trip.id,
-                            mediaIDs: mediaIDs
+                            localMediaIDs: mediaIDs,
+                            sharedMedia: sharedCarouselMediaByTripID[trip.id] ?? []
                         )
                         let buddyStrip = TripPlannerPresentation.buddyAvatarStrip(
                             buddies: DiveTripPlannedBuddyLinking.plannedBuddies(for: trip).map { buddy in
@@ -156,11 +162,12 @@ struct TripPlannerView: View {
                         let rowData = TripPlannerPresentation.listRowDisplayData(
                             for: trip,
                             phase: section.phase,
-                            previewMediaPhotoID: carouselIDs.first,
+                            previewMediaPhotoID: slides.compactMap(\.localPhotoID).first,
                             linkedDiveCount: linked.count,
                             buddyAvatars: buddyStrip.visible,
                             buddyOthersLabel: buddyStrip.othersLabel,
-                            carouselMediaPhotoIDs: carouselIDs
+                            carouselMediaPhotoIDs: slides.compactMap(\.localPhotoID),
+                            carouselSlides: slides
                         )
                         tripListRow(trip: trip, rowData: rowData)
                     }
@@ -183,6 +190,9 @@ struct TripPlannerView: View {
             },
             onTapMediaPreview: { mediaID in
                 openTripMedia(tripID: trip.id, mediaID: mediaID)
+            },
+            onTapSharedMedia: openTripDetail.map { open in
+                { open(trip.id) }
             }
         )
         .listRowInsets(tripCardRowInsets)
@@ -197,6 +207,62 @@ struct TripPlannerView: View {
             bottom: AppTheme.Spacing.sm,
             trailing: AppScrollUnderHeaderListLayout.horizontalListRowInset
         )
+    }
+
+    private var sharedCarouselLoadToken: String {
+        ownedTrips.map { trip in
+            let buddyUIDs = DiveTripPlannedBuddyLinking.plannedBuddies(for: trip)
+                .compactMap { DiveBuddyFriendLinkPresentation.linkedFirebaseUID(for: $0) }
+                .sorted()
+                .joined(separator: ",")
+            return [
+                trip.id.uuidString,
+                isSharedTrip(trip) ? "1" : "0",
+                trip.sharedTripSourceID ?? "",
+                trip.sharedFromFirebaseUID ?? "",
+                trip.sharedWithFriendUIDs.sorted().joined(separator: ","),
+                trip.tripShareAcceptedFriendUIDs.sorted().joined(separator: ","),
+                trip.tripShareStatusRaw ?? "",
+                buddyUIDs,
+            ].joined(separator: ":")
+        }.joined(separator: "|")
+    }
+
+    private func isSharedTrip(_ trip: DiveTrip) -> Bool {
+        TripActivitySharePresentation.isSharedTrip(
+            isAcceptedInvitee: DiveTripShareLineagePresentation.isAcceptedInvite(trip),
+            sharedWithFriendCount: trip.sharedWithFriendUIDs.count,
+            goDiveBuddyCount: TripActivitySharePresentation.goDiveBuddyCount(
+                linkedUIDs: DiveTripPlannedBuddyLinking.plannedBuddies(for: trip).map {
+                    DiveBuddyFriendLinkPresentation.linkedFirebaseUID(for: $0)
+                }
+            )
+        )
+    }
+
+    private func loadSharedCarouselMedia() async {
+        let trips = ownedTrips.filter { isSharedTrip($0) }
+        guard !trips.isEmpty else {
+            if !sharedCarouselMediaByTripID.isEmpty {
+                sharedCarouselMediaByTripID = [:]
+            }
+            return
+        }
+        var loaded: [UUID: [TripPlannerListCarouselSlide.SharedMedia]] = [:]
+        loaded.reserveCapacity(trips.count)
+        for trip in trips {
+            if Task.isCancelled { return }
+            let rows = await TripDetailBuddyActivitiesFetch.loadSharedTripRows(for: trip)
+            if Task.isCancelled { return }
+            let media = TripPlannerPresentation.sharedCarouselMedia(from: rows)
+            if !media.isEmpty {
+                loaded[trip.id] = media
+            }
+        }
+        guard !Task.isCancelled else { return }
+        if sharedCarouselMediaByTripID != loaded {
+            sharedCarouselMediaByTripID = loaded
+        }
     }
 
     private func openTripMedia(tripID: UUID, mediaID: UUID) {

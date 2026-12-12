@@ -359,6 +359,146 @@ struct TripPlannerTests {
             #expect(TripPlannerPresentation.carouselMediaPhotoIDs(tripID: tripID, mediaIDs: [only]) == [only])
         }
 
+        @Test func tripPlannerPresentation_carouselSlides_includesSharedTripMedia() {
+            let tripID = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!
+            let thumb = "https://firebasestorage.googleapis.com/v0/b/app/o/thumb.jpg"
+            let video = "https://firebasestorage.googleapis.com/v0/b/app/o/clip.mp4"
+            let sharedOnly = TripPlannerPresentation.carouselSlides(
+                tripID: tripID,
+                localMediaIDs: [],
+                sharedMedia: [
+                    TripPlannerListCarouselSlide.SharedMedia(
+                        id: "friend-a|photo-1",
+                        mediaID: "photo-1",
+                        thumbnailURL: thumb,
+                        contentURL: nil,
+                        isVideo: false,
+                        durationSeconds: nil
+                    ),
+                ]
+            )
+            #expect(sharedOnly.map(\.id) == ["friend-a|photo-1"])
+            #expect(sharedOnly.first?.sharedMedia?.mediaID == "photo-1")
+            #expect(TripPlannerPresentation.carouselSlides(
+                tripID: tripID,
+                localMediaIDs: [],
+                sharedMedia: []
+            ).isEmpty)
+
+            let localIDs = (0..<3).map { _ in UUID() }
+            let shared = (0..<3).map { index in
+                TripPlannerListCarouselSlide.SharedMedia(
+                    id: "friend-a|m\(index)",
+                    mediaID: "m\(index)",
+                    thumbnailURL: thumb,
+                    contentURL: nil,
+                    isVideo: false,
+                    durationSeconds: nil
+                )
+            }
+            let mixed = TripPlannerPresentation.carouselSlides(
+                tripID: tripID,
+                localMediaIDs: localIDs,
+                sharedMedia: shared
+            )
+            #expect(mixed.count == 4)
+            #expect(Set(mixed.map(\.id)).count == 4)
+            let candidateIDs = Set(localIDs.map { "local-\($0.uuidString)" } + shared.map(\.id))
+            #expect(Set(mixed.map(\.id)).isSubset(of: candidateIDs))
+            #expect(
+                TripPlannerPresentation.carouselSlides(
+                    tripID: tripID,
+                    localMediaIDs: localIDs,
+                    sharedMedia: shared
+                ) == mixed
+            )
+
+            let photo = GoDiveSharedDiveProjectionMapping.MediaItemSnapshot(
+                mediaID: "photo-1",
+                kind: .photo,
+                thumbnailURL: thumb,
+                contentURL: nil,
+                width: nil,
+                height: nil,
+                durationSeconds: nil,
+                contentBytes: nil
+            )
+            let clip = GoDiveSharedDiveProjectionMapping.MediaItemSnapshot(
+                mediaID: "clip-1",
+                kind: .video,
+                thumbnailURL: thumb,
+                contentURL: video,
+                width: nil,
+                height: nil,
+                durationSeconds: 8,
+                contentBytes: nil
+            )
+            let blank = GoDiveSharedDiveProjectionMapping.MediaItemSnapshot(
+                mediaID: "blank",
+                kind: .photo,
+                thumbnailURL: nil,
+                contentURL: "not a url",
+                width: nil,
+                height: nil,
+                durationSeconds: nil,
+                contentBytes: nil
+            )
+            let dive = GoDiveSharedDiveProjectionMapping.FriendVisibleDive(
+                id: "dive-1",
+                activityKind: .scubaDive,
+                startTime: Date(timeIntervalSince1970: 1_700_000_000),
+                durationMinutes: 40,
+                maxDepthMeters: 18,
+                averageDepthMeters: nil,
+                diveNumber: 1,
+                siteName: "Reef",
+                locationName: nil,
+                entryLatitude: nil,
+                entryLongitude: nil,
+                notes: nil,
+                activityTagNames: [],
+                sightings: [],
+                taggedBuddies: [],
+                equipmentSummary: [],
+                mediaItems: [photo, clip, blank, photo],
+                mediaPreviews: []
+            )
+            let rows = [
+                LogbookBuddyFeedPresentation.Row(
+                    id: "friend-a-dive-1",
+                    friendUID: "friend-a",
+                    friendDisplayName: "Alex",
+                    friendPhotoURL: nil,
+                    dive: dive
+                ),
+                LogbookBuddyFeedPresentation.Row(
+                    id: "friend-a-dive-1-again",
+                    friendUID: "friend-a",
+                    friendDisplayName: "Alex",
+                    friendPhotoURL: nil,
+                    dive: dive
+                ),
+            ]
+            let collected = TripPlannerPresentation.sharedCarouselMedia(from: rows)
+            #expect(collected.map(\.id) == ["friend-a|photo-1", "friend-a|clip-1"])
+            #expect(collected[1].isVideo)
+            #expect(collected[1].durationSeconds == 8)
+
+            let row = TripPlannerPresentation.listRowDisplayData(
+                for: DiveTrip(
+                    startDate: Date(timeIntervalSince1970: 1_700_000_000),
+                    endDate: Date(timeIntervalSince1970: 1_700_086_400),
+                    title: "Shared week"
+                ),
+                phase: .past,
+                carouselSlides: sharedOnly
+            )
+            #expect(
+                TripPlannerPresentation.listRowAccessibilityLabel(for: row)
+                    .contains("Trip media preview available")
+            )
+        }
+
         @Test func tripPlannerPresentation_listRowSecondaryDetail_joinsDatesAndCountries() {
             #expect(
                 TripPlannerPresentation.listRowSecondaryDetail(
