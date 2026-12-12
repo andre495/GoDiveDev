@@ -93,6 +93,34 @@ enum DiveActivitySiteAssociation {
         }
     }
 
+    /// Links an OpenDiveMap reference id. Reuses a catalog row already tagged with that id, or inserts one from the reference catalog.
+    @discardableResult
+    static func linkOpenDiveMapReference(
+        referenceID: String,
+        to activity: any DiveSiteLinkableActivity,
+        modelContext: ModelContext,
+        reference: [DiveSiteReferenceSnapshot]? = nil
+    ) throws -> DiveSite? {
+        let trimmed = referenceID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let tag = DiveSiteCatalogMatcher.openDiveMapSiteTag(referenceID: trimmed)
+        if let existing = try modelContext.fetch(FetchDescriptor<DiveSite>()).first(where: { $0.siteTags.contains(tag) }) {
+            link(activity, to: existing, modelContext: modelContext)
+            return existing
+        }
+        let snapshot: DiveSiteReferenceSnapshot?
+        if let reference {
+            snapshot = reference.first { $0.id == trimmed }
+        } else {
+            snapshot = DiveSiteReferenceCatalog.bundledReferenceByID()[trimmed]
+        }
+        guard let snapshot else { return nil }
+        let site = DiveSiteCatalogMatcher.makeDiveSite(from: snapshot)
+        modelContext.insert(site)
+        link(activity, to: site, modelContext: modelContext)
+        return site
+    }
+
     /// Links a dive to a catalog site and upserts a CloudKit-synced **`UserDiveSite`** snapshot.
     static func link(_ activity: any DiveSiteLinkableActivity, to site: DiveSite, modelContext: ModelContext) {
         link(activity, to: site)

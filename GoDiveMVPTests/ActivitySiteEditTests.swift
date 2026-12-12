@@ -85,4 +85,53 @@ struct ActivitySiteEditTests {
         #expect(snorkel.resolvedLinkedSite?.siteName == "Hanauma Bay")
         #expect(try context.fetchCount(FetchDescriptor<UserDiveSite>()) == 1)
     }
+
+    @Test @MainActor
+    func apply_linksOpenDiveMapReference_andReusesTheCatalogRow() throws {
+        let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
+        let context = ModelContext(container)
+        let profile = UserProfile(appleUserIdentifier: "site-edit-reference", displayName: "Diver")
+        context.insert(profile)
+        let dive = DiveActivityManualCreation.makeBlankActivity()
+        dive.owner = profile
+        context.insert(dive)
+        try context.save()
+
+        let snapshot = DiveSiteReferenceSnapshot(
+            id: "salt-pier",
+            name: "Salt Pier",
+            country: "Bonaire",
+            countryCode: "BQ",
+            latitude: 12.0835,
+            longitude: -68.283,
+            maxDepthMeters: 18,
+            entry: "shore",
+            environment: "ocean",
+            topologies: [],
+            seaName: "Caribbean Sea"
+        )
+        try ActivitySiteEdit.apply(
+            .replace(.referenceSite(id: "salt-pier")),
+            to: dive,
+            modelContext: context,
+            reference: [snapshot]
+        )
+        #expect(dive.siteName == "Salt Pier")
+        #expect(dive.diveSiteID != nil)
+        let createdID = try #require(dive.diveSiteID)
+        #expect(try context.fetchCount(FetchDescriptor<DiveSite>()) == 1)
+
+        let snorkel = SnorkelActivityManualCreation.makeBlankActivity()
+        snorkel.owner = profile
+        context.insert(snorkel)
+        try ActivitySiteEdit.apply(
+            .replace(.referenceSite(id: "salt-pier")),
+            to: snorkel,
+            modelContext: context,
+            reference: [snapshot]
+        )
+        #expect(snorkel.diveSiteID == createdID)
+        #expect(snorkel.siteName == "Salt Pier")
+        #expect(try context.fetchCount(FetchDescriptor<DiveSite>()) == 1)
+    }
 }

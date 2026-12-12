@@ -30,7 +30,7 @@ enum ActivitySiteEdit {
         case .none:
             guard let name = DiveSiteFormValidation.sanitizedSiteName(query) else { return .clear }
             return .rename(name)
-        case .existingSite, .newSite:
+        case .existingSite, .referenceSite, .newSite:
             return .replace(confirmed)
         }
     }
@@ -39,7 +39,8 @@ enum ActivitySiteEdit {
     static func apply(
         _ change: ActivitySiteEditChange,
         to activity: any DiveSiteLinkableActivity,
-        modelContext: ModelContext
+        modelContext: ModelContext,
+        reference: [DiveSiteReferenceSnapshot]? = nil
     ) throws {
         switch change {
         case .unchanged:
@@ -53,7 +54,12 @@ enum ActivitySiteEdit {
             activity.siteName = name
             try modelContext.save()
         case .replace(let selection):
-            try applyReplacement(selection, to: activity, modelContext: modelContext)
+            try applyReplacement(
+                selection,
+                to: activity,
+                modelContext: modelContext,
+                reference: reference
+            )
             try modelContext.save()
         }
     }
@@ -62,7 +68,8 @@ enum ActivitySiteEdit {
     private static func applyReplacement(
         _ selection: ManualDiveEntrySiteSelection,
         to activity: any DiveSiteLinkableActivity,
-        modelContext: ModelContext
+        modelContext: ModelContext,
+        reference: [DiveSiteReferenceSnapshot]?
     ) throws {
         switch selection {
         case .none:
@@ -73,6 +80,14 @@ enum ActivitySiteEdit {
                 modelContext: modelContext
             ) else { return }
             DiveActivitySiteAssociation.link(activity, to: site, modelContext: modelContext)
+            activity.siteName = storedSiteName(site.siteName)
+        case .referenceSite(let referenceID):
+            guard let site = try DiveActivitySiteAssociation.linkOpenDiveMapReference(
+                referenceID: referenceID,
+                to: activity,
+                modelContext: modelContext,
+                reference: reference
+            ) else { return }
             activity.siteName = storedSiteName(site.siteName)
         case .newSite(let draft):
             guard let siteName = DiveSiteFormValidation.sanitizedSiteName(draft.siteName) else { return }

@@ -5,6 +5,8 @@ import SwiftData
 enum ManualDiveEntrySiteSelection: Equatable, Sendable {
     case none
     case existingSite(id: UUID)
+    /// OpenDiveMap reference row. Linked to the existing catalog site with that id, or created from the reference catalog.
+    case referenceSite(id: String)
     case newSite(DiveSiteFormDraft)
 }
 
@@ -123,6 +125,12 @@ enum DiveActivityManualCreation {
             descriptor.fetchLimit = 1
             guard let site = try modelContext.fetch(descriptor).first else { return }
             DiveActivitySiteAssociation.link(activity, to: site, modelContext: modelContext)
+        case .referenceSite(let referenceID):
+            _ = try DiveActivitySiteAssociation.linkOpenDiveMapReference(
+                referenceID: referenceID,
+                to: activity,
+                modelContext: modelContext
+            )
         case .newSite(let draft):
             guard let siteName = DiveSiteFormValidation.sanitizedSiteName(draft.siteName) else { return }
             let parsed = DiveSiteFormValidation.parsedCoordinate(

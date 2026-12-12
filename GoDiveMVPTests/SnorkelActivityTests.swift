@@ -551,6 +551,42 @@ struct SnorkelActivityTests {
         }
 
         @Test @MainActor
+        func snorkelActivityManualCreation_persist_linksOpenDiveMapReference() throws {
+            let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
+            let context = ModelContext(container)
+            let profile = UserProfile(appleUserIdentifier: "manual-snorkel-reference-site", displayName: "Snorkeler")
+            context.insert(profile)
+            let snapshot = DiveSiteReferenceSnapshot(
+                id: "salt-pier",
+                name: "Salt Pier",
+                country: "Bonaire",
+                countryCode: "BQ",
+                latitude: 12.0835,
+                longitude: -68.283,
+                maxDepthMeters: 18,
+                entry: "shore",
+                environment: "ocean",
+                topologies: [],
+                seaName: "Caribbean Sea"
+            )
+            let catalogSite = DiveSiteCatalogMatcher.makeDiveSite(from: snapshot)
+            context.insert(catalogSite)
+            try context.save()
+
+            let snorkel = SnorkelActivityManualCreation.makeBlankActivity()
+            let outcome = SnorkelActivityManualCreation.persist(
+                snorkel,
+                siteSelection: .referenceSite(id: "salt-pier"),
+                modelContext: context,
+                owner: profile
+            )
+            #expect(outcome.primaryInsertedActivityId == snorkel.id)
+            #expect(snorkel.diveSiteID == catalogSite.id)
+            #expect(snorkel.resolvedLinkedSite?.siteName == "Salt Pier")
+            #expect(try context.fetchCount(FetchDescriptor<DiveSite>()) == 1)
+        }
+
+        @Test @MainActor
         func snorkelActivityManualCreation_persist_createsAndLinksNewCatalogSite() throws {
             let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
             let context = ModelContext(container)

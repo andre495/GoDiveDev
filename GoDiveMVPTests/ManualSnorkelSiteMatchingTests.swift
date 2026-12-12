@@ -96,7 +96,7 @@ struct ManualSnorkelSiteMatchingTests {
         context.insert(site)
         try context.save()
 
-        let loaded = await ManualSnorkelSiteCatalog.load(container: container)
+        let loaded = await ManualSnorkelSiteCatalog.load(container: container, reference: [])
         #expect(loaded.map(\.id) == [site.id])
         #expect(loaded.map(\.siteName) == ["Salt Pier"])
         #expect(!loaded.isEmpty)
@@ -214,6 +214,132 @@ struct ManualSnorkelSiteMatchingTests {
                 selectedSiteID: nil,
                 sites: sites
             ) == .none
+        )
+    }
+
+    @Test func referenceCatalog_matchesNameAndPlace_andChoiceLinksThatReference() {
+        let salt = DiveSiteReferenceSnapshot(
+            id: "salt-pier",
+            name: "Salt Pier",
+            country: "Bonaire",
+            countryCode: "BQ",
+            latitude: 12.0835,
+            longitude: -68.283,
+            maxDepthMeters: 18,
+            entry: "shore",
+            environment: "ocean",
+            topologies: [],
+            seaName: "Caribbean Sea"
+        )
+        let blue = DiveSiteReferenceSnapshot(
+            id: "blue-hole",
+            name: "Blue Hole",
+            country: "Belize",
+            countryCode: "BZ",
+            latitude: 17.3,
+            longitude: -87.5,
+            maxDepthMeters: 40,
+            entry: "boat",
+            environment: "ocean",
+            topologies: [],
+            seaName: ""
+        )
+        let sites = [salt, blue].compactMap(ManualSnorkelCatalogSite.init(reference:))
+        let saltMatches = ManualSnorkelSiteMatching.matching(query: "salt", sites: sites)
+        #expect(saltMatches.map(\.siteName) == ["Salt Pier"])
+        #expect(saltMatches.first?.openDiveMapReferenceID == "salt-pier")
+        #expect(saltMatches.first?.persistedSiteID == nil)
+        #expect(
+            ManualSnorkelSiteMatching.selection(
+                query: "Salt Pier",
+                selectedSiteID: saltMatches[0].id,
+                sites: sites
+            ) == .referenceSite(id: "salt-pier")
+        )
+
+        let bonaire = ManualSnorkelSiteMatching.matching(query: "bonaire", sites: sites)
+        #expect(bonaire.map(\.openDiveMapReferenceID) == ["salt-pier"])
+        let caribbean = ManualSnorkelSiteMatching.matching(query: "caribbean", sites: sites)
+        #expect(caribbean.map(\.siteName) == ["Salt Pier"])
+    }
+
+    @Test func matching_ranksNamePrefixBeforeSubstringBeforePlace() {
+        let prefix = ManualSnorkelCatalogSite(
+            id: UUID(),
+            siteName: "Blue Hole",
+            country: "Belize",
+            region: ""
+        )
+        let contains = ManualSnorkelCatalogSite(
+            id: UUID(),
+            siteName: "Deep Blue",
+            country: "Malta",
+            region: ""
+        )
+        let place = ManualSnorkelCatalogSite(
+            id: UUID(),
+            siteName: "The Reef",
+            country: "Blue Bay",
+            region: ""
+        )
+        let matches = ManualSnorkelSiteMatching.matching(
+            query: "blue",
+            sites: [place, contains, prefix]
+        )
+        #expect(matches.map(\.siteName) == ["Blue Hole", "Deep Blue", "The Reef"])
+    }
+
+    @Test func matching_limitsSuggestions() {
+        let sites = (0..<25).map { index in
+            ManualSnorkelCatalogSite(
+                id: UUID(),
+                siteName: "Reef \(index)",
+                country: "",
+                region: ""
+            )
+        }
+        #expect(ManualSnorkelSiteMatching.matching(query: "reef", sites: sites).count == 20)
+    }
+
+    @Test func merging_prefersPersistedCatalogRowForTheSameReference() {
+        let reference = ManualSnorkelCatalogSite(
+            reference: DiveSiteReferenceSnapshot(
+                id: "salt-pier",
+                name: "Salt Pier",
+                country: "Bonaire",
+                countryCode: "BQ",
+                latitude: 12.0835,
+                longitude: -68.283,
+                maxDepthMeters: nil,
+                entry: "",
+                environment: "",
+                topologies: [],
+                seaName: "Caribbean Sea"
+            )
+        )!
+        let persistedID = UUID()
+        let stored = ManualSnorkelCatalogSite(
+            id: persistedID,
+            siteName: "Salt Pier",
+            country: "",
+            region: "",
+            latitude: nil,
+            longitude: nil,
+            persistedSiteID: persistedID,
+            openDiveMapReferenceID: "salt-pier"
+        )
+        let merged = ManualSnorkelSiteCatalog.merging(stored: [stored], reference: [reference])
+        #expect(merged.count == 1)
+        #expect(merged[0].persistedSiteID == persistedID)
+        #expect(merged[0].country == "Bonaire")
+        #expect(merged[0].region == "Caribbean Sea")
+        #expect(merged[0].latitude == 12.0835)
+        #expect(
+            ManualSnorkelSiteMatching.selection(
+                query: "Salt Pier",
+                selectedSiteID: persistedID,
+                sites: merged
+            ) == .existingSite(id: persistedID)
         )
     }
 

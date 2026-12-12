@@ -22,6 +22,7 @@ struct ActivitySiteEditSheet: View {
         longitudeText: ""
     )
     @State private var showsCountryPicker = false
+    @State private var didStartSiteCatalogLoad = false
     @FocusState private var focusedField: ManualActivitySiteField?
 
     init(
@@ -84,9 +85,13 @@ struct ActivitySiteEditSheet: View {
             selectedCountry: $newSiteDraft.country
         )
         .diveActivityOverviewPanelModalSheetPresentation()
-        .task {
+        .onAppear {
+            guard !didStartSiteCatalogLoad else { return }
+            didStartSiteCatalogLoad = true
             let container = modelContext.container
-            catalogSites = await ManualSnorkelSiteCatalog.load(container: container)
+            Task { @MainActor in
+                catalogSites = await ManualSnorkelSiteCatalog.load(container: container)
+            }
         }
         .accessibilityIdentifier(ActivitySiteEdit.sheetAccessibilityIdentifier)
     }
