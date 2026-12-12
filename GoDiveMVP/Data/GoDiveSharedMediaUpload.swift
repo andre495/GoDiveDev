@@ -232,13 +232,11 @@ enum GoDiveSharedMediaUpload: Sendable {
             )
         )
 
-        if contentJobs.isEmpty {
-            await GoDiveSharedMediaUploadFailureNotifier.clear(
-                ownerUID: ownerUID,
-                activityID: activityID,
-                userDefaults: userDefaults
-            )
-        }
+        await GoDiveSharedMediaUploadFailureNotifier.clear(
+            ownerUID: ownerUID,
+            activityID: activityID,
+            userDefaults: userDefaults
+        )
 
         if !contentJobs.isEmpty {
             await GoDiveSharedMediaUploadQueue.shared.scheduleContentPhase(
@@ -314,14 +312,16 @@ enum GoDiveSharedMediaUpload: Sendable {
         ownerUID: String,
         activityID: UUID,
         jobs: [ContentUploadJob],
-        userDefaults: UserDefaults
+        userDefaults: UserDefaults,
+        attemptGeneration: UInt64? = nil
     ) async {
         guard allowsContentUpload(userDefaults: userDefaults) else {
             finishContentAttempt(
                 ownerUID: ownerUID,
                 activityID: activityID,
                 gaveUp: true,
-                userDefaults: userDefaults
+                userDefaults: userDefaults,
+                attemptGeneration: attemptGeneration
             )
             return
         }
@@ -369,7 +369,8 @@ enum GoDiveSharedMediaUpload: Sendable {
             finishRemainingContent(
                 ownerUID: ownerUID,
                 activityID: activityID,
-                userDefaults: userDefaults
+                userDefaults: userDefaults,
+                attemptGeneration: attemptGeneration
             )
             return
         }
@@ -385,7 +386,8 @@ enum GoDiveSharedMediaUpload: Sendable {
         finishRemainingContent(
             ownerUID: ownerUID,
             activityID: activityID,
-            userDefaults: userDefaults
+            userDefaults: userDefaults,
+            attemptGeneration: attemptGeneration
         )
     }
 
@@ -460,17 +462,127 @@ enum GoDiveSharedMediaUpload: Sendable {
         }
     }
 
-    nonisolated private static func finishContentAttempt(
+    /// Clears a failure notice that is still on screen while this activity's upload is running.
+    @MainActor
+    static func suppressFailureWhileUploadContinues(
         ownerUID: String,
         activityID: UUID,
-        gaveUp: Bool,
-        userDefaults: UserDefaults
+        userDefaults: UserDefaults = .standard
     ) {
+        guard GoDiveBuddyShareContinuedUpload.sessionOwns(activityID: activityID) else { return }
+        let notified = GoDiveSharedMediaUploadFailureNoticeStore.hasNotified(
+            ownerUID: ownerUID,
+            activityID: activityID,
+            userDefaults: userDefaults
+        )
         var state = GoDiveSharedMediaPublishState.loadActivityRecord(
             ownerUID: ownerUID,
             activityID: activityID
         )
-        state.contentUploadGaveUp = gaveUp
+        let flagged = state.contentUploadGaveUp == true
+        guard flagged || notified else { return }
+        if flagged {
+            state.contentUploadGaveUp = false
+            GoDiveSharedMediaPublishState.saveActivityRecord(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                record: state
+            )
+        }
+        GoDiveSharedMediaUploadFailureNotifier.clearImmediately(
+            ownerUID: ownerUID,
+            activityID: activityID,
+            userDefaults: userDefaults
+        )
+    }
+
+    /// Records a failure after the continued-processing session has ended and the queue is idle.
+    @MainActor
+    static func recordStoppedContentUploadIfNeeded(
+        ownerUID: String,
+        activityID: UUID,
+        userDefaults: UserDefaults = .standard
+    ) async {
+        guard !pendingContentJobs(ownerUID: ownerUID, activityID: activityID).isEmpty else { return }
+        let pending = await GoDiveSharedMediaUploadQueue.shared.hasPendingUpload(for: activityID)
+        let sessionOwns = GoDiveBuddyShareContinuedUpload.sessionOwns(activityID: activityID)
+        guard GoDiveSharedMediaUploadFailurePolicy.shouldRecordFailure(
+            hasPendingUpload: pending,
+            continuedSessionOwnsActivity: sessionOwns
+        ) else { return }
+        await recordContentUploadFailure(
+            ownerUID: ownerUID,
+            activityID: activityID,
+            userDefaults: userDefaults,
+            attemptGeneration: nil
+        )
+    }
+
+    nonisolated private static func finishContentAttempt(
+        ownerUID: String,
+        activityID: UUID,
+        gaveUp: Bool,
+        userDefaults: UserDefaults,
+        attemptGeneration: UInt64? = nil
+    ) {
+        Task { @MainActor in
+            if gaveUp {
+                let superseded = await GoDiveSharedMediaUploadQueue.shared.hasSupersedingAttempt(
+                    activityID: activityID,
+                    generation: attemptGeneration
+                )
+                let sessionOwns = GoDiveBuddyShareContinuedUpload.sessionOwns(activityID: activityID)
+                guard GoDiveSharedMediaUploadFailurePolicy.shouldRecordFailure(
+                    hasPendingUpload: superseded,
+                    continuedSessionOwnsActivity: sessionOwns
+                ) else {
+                    suppressFailureWhileUploadContinues(
+                        ownerUID: ownerUID,
+                        activityID: activityID,
+                        userDefaults: userDefaults
+                    )
+                    return
+                }
+                await recordContentUploadFailure(
+                    ownerUID: ownerUID,
+                    activityID: activityID,
+                    userDefaults: userDefaults,
+                    attemptGeneration: attemptGeneration
+                )
+                return
+            }
+            var state = GoDiveSharedMediaPublishState.loadActivityRecord(
+                ownerUID: ownerUID,
+                activityID: activityID
+            )
+            state.contentUploadGaveUp = false
+            GoDiveSharedMediaPublishState.saveActivityRecord(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                record: state
+            )
+            await GoDiveSharedMediaUploadFailureNotifier.clear(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                userDefaults: userDefaults
+            )
+        }
+    }
+
+    /// Writes the gave-up flag and posts one notice. If the upload is running again by the time
+    /// the notice lands, that notice is removed so it cannot sit beside an active Live Activity.
+    @MainActor
+    private static func recordContentUploadFailure(
+        ownerUID: String,
+        activityID: UUID,
+        userDefaults: UserDefaults,
+        attemptGeneration: UInt64?
+    ) async {
+        var state = GoDiveSharedMediaPublishState.loadActivityRecord(
+            ownerUID: ownerUID,
+            activityID: activityID
+        )
+        state.contentUploadGaveUp = true
         GoDiveSharedMediaPublishState.saveActivityRecord(
             ownerUID: ownerUID,
             activityID: activityID,
@@ -479,38 +591,81 @@ enum GoDiveSharedMediaUpload: Sendable {
         let label = GoDiveSharedMediaUploadFailureNotificationPresentation.normalizedActivityLabel(
             state.activityLabel ?? ""
         )
-        Task { @MainActor in
-            if gaveUp {
-                await GoDiveSharedMediaUploadFailureNotifier.notify(
-                    ownerUID: ownerUID,
-                    activityID: activityID,
-                    activityLabel: label,
-                    userDefaults: userDefaults,
-                    includeInHomeBell: true
-                )
-            } else {
-                await GoDiveSharedMediaUploadFailureNotifier.clear(
-                    ownerUID: ownerUID,
-                    activityID: activityID,
-                    userDefaults: userDefaults
-                )
-            }
-        }
+        await GoDiveSharedMediaUploadFailureNotifier.notifyIfNeeded(
+            ownerUID: ownerUID,
+            activityID: activityID,
+            activityLabel: label,
+            userDefaults: userDefaults,
+            includeInHomeBell: true
+        )
+        let sessionOwns = GoDiveBuddyShareContinuedUpload.sessionOwns(activityID: activityID)
+        let superseded = await GoDiveSharedMediaUploadQueue.shared.hasSupersedingAttempt(
+            activityID: activityID,
+            generation: attemptGeneration
+        )
+        let pending = attemptGeneration == nil
+            && await GoDiveSharedMediaUploadQueue.shared.hasPendingUpload(for: activityID)
+        guard sessionOwns || superseded || pending else { return }
+        revertContentUploadFailure(
+            ownerUID: ownerUID,
+            activityID: activityID,
+            userDefaults: userDefaults
+        )
     }
 
-    /// A stopped attempt waits for Retry. Cancellation from a newer publish leaves that attempt's flag alone.
-    nonisolated private static func finishRemainingContent(
+    @MainActor
+    private static func revertContentUploadFailure(
         ownerUID: String,
         activityID: UUID,
         userDefaults: UserDefaults
     ) {
+        var state = GoDiveSharedMediaPublishState.loadActivityRecord(
+            ownerUID: ownerUID,
+            activityID: activityID
+        )
+        if state.contentUploadGaveUp == true {
+            state.contentUploadGaveUp = false
+            GoDiveSharedMediaPublishState.saveActivityRecord(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                record: state
+            )
+        }
+        GoDiveSharedMediaUploadFailureNotifier.clearImmediately(
+            ownerUID: ownerUID,
+            activityID: activityID,
+            userDefaults: userDefaults
+        )
+    }
+
+    /// A stopped attempt waits for Retry. Cancellation from a newer publish leaves that attempt's flag alone.
+    /// A pass that is still owned by the continued-processing session does not record a failure;
+    /// that session records it only after the upload has stopped.
+    nonisolated private static func finishRemainingContent(
+        ownerUID: String,
+        activityID: UUID,
+        userDefaults: UserDefaults,
+        attemptGeneration: UInt64? = nil
+    ) {
         let remaining = pendingContentJobs(ownerUID: ownerUID, activityID: activityID)
         guard !remaining.isEmpty else {
-            finishContentAttempt(ownerUID: ownerUID, activityID: activityID, gaveUp: false, userDefaults: userDefaults)
+            finishContentAttempt(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                gaveUp: false,
+                userDefaults: userDefaults,
+                attemptGeneration: attemptGeneration
+            )
             return
         }
         guard !Task.isCancelled else { return }
-        finishContentAttempt(ownerUID: ownerUID, activityID: activityID, gaveUp: true, userDefaults: userDefaults)
+        finishContentAttempt(
+            ownerUID: ownerUID,
+            activityID: activityID,
+            gaveUp: true,
+            userDefaults: userDefaults,
+            attemptGeneration: attemptGeneration
+        )
     }
 
     nonisolated static func uploadContentJob(
@@ -646,15 +801,29 @@ enum GoDiveSharedMediaUpload: Sendable {
     }
 }
 
+/// A finished attempt may clear the queue slot only when it is still the attempt stored there.
+/// An older attempt that ends after a newer share replaced it must not drop the upload that is still running.
+enum GoDiveSharedMediaUploadQueueSlot: Sendable {
+    nonisolated static func shouldRelease(storedGeneration: UInt64?, finishingGeneration: UInt64) -> Bool {
+        storedGeneration == finishingGeneration
+    }
+}
+
 /// Serializes background content-tier uploads per activity.
 actor GoDiveSharedMediaUploadQueue {
     static let shared = GoDiveSharedMediaUploadQueue()
 
-    private var tasks: [String: Task<Void, Never>] = [:]
+    private struct Slot {
+        let generation: UInt64
+        let task: Task<Void, Never>
+    }
+
+    private var tasks: [String: Slot] = [:]
+    private var nextGeneration: UInt64 = 0
 
     func cancel(activityID: UUID) {
         let key = activityID.uuidString
-        tasks[key]?.cancel()
+        tasks[key]?.task.cancel()
         tasks[key] = nil
         Task { @MainActor in
             await notifyIdleStateIfNeeded()
@@ -670,16 +839,20 @@ actor GoDiveSharedMediaUploadQueue {
     ) async {
         guard !jobs.isEmpty else { return }
         let key = activityID.uuidString
-        tasks[key]?.cancel()
-        tasks[key] = Task {
+        nextGeneration += 1
+        let generation = nextGeneration
+        tasks[key]?.task.cancel()
+        let task = Task {
             await GoDiveSharedMediaUpload.performContentPhase(
                 ownerUID: ownerUID,
                 activityID: activityID,
                 jobs: jobs,
-                userDefaults: userDefaults
+                userDefaults: userDefaults,
+                attemptGeneration: generation
             )
-            await GoDiveSharedMediaUploadQueue.shared.releaseTask(forKey: key)
+            await GoDiveSharedMediaUploadQueue.shared.releaseTask(forKey: key, generation: generation)
         }
+        tasks[key] = Slot(generation: generation, task: task)
         Task { @MainActor in
             GoDiveBuddyShareBackgroundUpload.beginBackgroundExecution()
         }
@@ -699,12 +872,18 @@ actor GoDiveSharedMediaUploadQueue {
     }
 
     func awaitUploadFinished(for activityID: UUID) async {
-        guard let uploadTask = tasks[activityID.uuidString] else { return }
+        guard let uploadTask = tasks[activityID.uuidString]?.task else { return }
         await uploadTask.value
     }
 
     func hasPendingUpload(for activityID: UUID) -> Bool {
         tasks[activityID.uuidString] != nil
+    }
+
+    /// True when a newer content pass replaced this attempt and is still queued.
+    func hasSupersedingAttempt(activityID: UUID, generation: UInt64?) -> Bool {
+        guard let generation, let slot = tasks[activityID.uuidString] else { return false }
+        return slot.generation != generation
     }
 
     func hasAnyPendingUpload() -> Bool {
@@ -717,7 +896,7 @@ actor GoDiveSharedMediaUploadQueue {
         timeoutNanoseconds: UInt64 = 180_000_000_000
     ) async {
         let key = activityID.uuidString
-        guard let uploadTask = tasks[key] else { return }
+        guard let uploadTask = tasks[key]?.task else { return }
 
         await withTaskGroup(of: Void.self) { group in
             group.addTask {
@@ -731,7 +910,11 @@ actor GoDiveSharedMediaUploadQueue {
         }
     }
 
-    private func releaseTask(forKey key: String) {
+    private func releaseTask(forKey key: String, generation: UInt64) {
+        guard GoDiveSharedMediaUploadQueueSlot.shouldRelease(
+            storedGeneration: tasks[key]?.generation,
+            finishingGeneration: generation
+        ) else { return }
         tasks[key] = nil
         Task { @MainActor in
             await notifyIdleStateIfNeeded()

@@ -135,7 +135,8 @@ enum GoDiveSharedMediaUploadFailureNotifier: Sendable {
         ownerUID: String,
         activityID: UUID,
         activityLabel: String,
-        userDefaults: UserDefaults = .standard
+        userDefaults: UserDefaults = .standard,
+        includeInHomeBell: Bool = false
     ) async {
         guard !GoDiveSharedMediaUploadFailureNoticeStore.hasNotified(
             ownerUID: ownerUID,
@@ -146,7 +147,8 @@ enum GoDiveSharedMediaUploadFailureNotifier: Sendable {
             ownerUID: ownerUID,
             activityID: activityID,
             activityLabel: activityLabel,
-            userDefaults: userDefaults
+            userDefaults: userDefaults,
+            includeInHomeBell: includeInHomeBell
         )
     }
 
@@ -212,6 +214,19 @@ enum GoDiveSharedMediaUploadFailureNotifier: Sendable {
         activityID: UUID,
         userDefaults: UserDefaults = .standard
     ) async {
+        clearImmediately(
+            ownerUID: ownerUID,
+            activityID: activityID,
+            userDefaults: userDefaults
+        )
+    }
+
+    @MainActor
+    static func clearImmediately(
+        ownerUID: String,
+        activityID: UUID,
+        userDefaults: UserDefaults = .standard
+    ) {
         GoDiveSharedMediaUploadFailureNoticeStore.clear(
             ownerUID: ownerUID,
             activityID: activityID,

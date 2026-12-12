@@ -169,7 +169,21 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
                     activityID: activityID
                 )
                 guard GoDiveSharedMediaPublishState.hasIncompleteContentItems(in: record) else { continue }
-                if await GoDiveSharedMediaUploadQueue.shared.hasPendingUpload(for: activityID) { continue }
+                let pending = await GoDiveSharedMediaUploadQueue.shared.hasPendingUpload(for: activityID)
+                let sessionOwns = GoDiveBuddyShareContinuedUpload.sessionOwns(activityID: activityID)
+                guard GoDiveSharedMediaUploadFailurePolicy.shouldRecordFailure(
+                    hasPendingUpload: pending,
+                    continuedSessionOwnsActivity: sessionOwns
+                ) else {
+                    if sessionOwns {
+                        GoDiveSharedMediaUpload.suppressFailureWhileUploadContinues(
+                            ownerUID: ownerUID,
+                            activityID: activityID,
+                            userDefaults: userDefaults
+                        )
+                    }
+                    continue
+                }
                 if record.contentUploadGaveUp != true {
                     record.contentUploadGaveUp = true
                     GoDiveSharedMediaPublishState.saveActivityRecord(
@@ -294,7 +308,12 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
         let snorkelByID = Dictionary(uniqueKeysWithValues: snorkels.map { ($0.id, $0) })
 
         for activityID in activityIDs {
-            if await GoDiveSharedMediaUploadQueue.shared.hasPendingUpload(for: activityID) {
+            let pending = await GoDiveSharedMediaUploadQueue.shared.hasPendingUpload(for: activityID)
+            let sessionOwns = GoDiveBuddyShareContinuedUpload.sessionOwns(activityID: activityID)
+            guard GoDiveSharedMediaUploadFailurePolicy.shouldRecordFailure(
+                hasPendingUpload: pending,
+                continuedSessionOwnsActivity: sessionOwns
+            ) else {
                 continue
             }
             var record = GoDiveSharedMediaPublishState.loadActivityRecord(

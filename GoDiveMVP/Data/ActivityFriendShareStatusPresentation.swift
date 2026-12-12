@@ -60,6 +60,7 @@ enum ActivityFriendShareStatusPresentation: Sendable {
         hasPendingUpload: Bool,
         hasLocalPendingUpload: Bool = false,
         mediaUploadFailed: Bool = false,
+        uploadSessionActive: Bool = false,
         firestore: FirestoreSnapshot?
     ) -> ShareStatusChecklist? {
         guard shouldPublish else { return nil }
@@ -70,7 +71,7 @@ enum ActivityFriendShareStatusPresentation: Sendable {
         let media: ShareItemState
         if !shareMediaEnabled || !hasShareableMedia {
             media = .off
-        } else if hasPendingUpload {
+        } else if hasPendingUpload || uploadSessionActive {
             media = .inProgress
         } else if hasLocalPendingUpload {
             media = mediaUploadFailed ? .failed : .inProgress
@@ -112,6 +113,7 @@ enum ActivityFriendShareStatusPresentation: Sendable {
         guard shouldPublish else { return nil }
 
         let queuePending = await GoDiveSharedMediaUploadQueue.shared.hasPendingUpload(for: activityID)
+        let uploadSessionActive = GoDiveBuddyShareContinuedUpload.sessionOwns(activityID: activityID)
         let localPending = hasLocalPendingContentUpload(
             ownerUID: ownerUID,
             activityID: activityID,
@@ -132,6 +134,7 @@ enum ActivityFriendShareStatusPresentation: Sendable {
             hasPendingUpload: queuePending,
             hasLocalPendingUpload: localPending,
             mediaUploadFailed: mediaUploadFailed,
+            uploadSessionActive: uploadSessionActive,
             firestore: firestore
         )
     }

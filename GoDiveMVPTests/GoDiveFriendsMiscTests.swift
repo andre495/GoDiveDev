@@ -1494,6 +1494,36 @@ struct GoDiveFriendsMiscTests {
                 ]
                 #expect(GoDiveSharedMediaUploadProgress.inProgressFileFraction(of: slots) == 0.25)
             }
+            @Test func sharedMediaUploadFailure_isRecordedOnlyAfterTheUploadStops() {
+                #expect(GoDiveSharedMediaUploadFailurePolicy.shouldRecordFailure(
+                    hasPendingUpload: false,
+                    continuedSessionOwnsActivity: false
+                ))
+                #expect(!GoDiveSharedMediaUploadFailurePolicy.shouldRecordFailure(
+                    hasPendingUpload: true,
+                    continuedSessionOwnsActivity: false
+                ))
+                #expect(!GoDiveSharedMediaUploadFailurePolicy.shouldRecordFailure(
+                    hasPendingUpload: false,
+                    continuedSessionOwnsActivity: true
+                ))
+                #expect(!GoDiveSharedMediaUploadFailurePolicy.shouldRecordFailure(
+                    hasPendingUpload: true,
+                    continuedSessionOwnsActivity: true
+                ))
+                #expect(GoDiveSharedMediaUploadQueueSlot.shouldRelease(
+                    storedGeneration: 4,
+                    finishingGeneration: 4
+                ))
+                #expect(!GoDiveSharedMediaUploadQueueSlot.shouldRelease(
+                    storedGeneration: 5,
+                    finishingGeneration: 4
+                ))
+                #expect(!GoDiveSharedMediaUploadQueueSlot.shouldRelease(
+                    storedGeneration: nil,
+                    finishingGeneration: 4
+                ))
+            }
             @Test func tripSharePushPresentation_parsesUserInfo() {
                 let target = GoDiveTripSharePushPresentation.target(
                     fromUserInfo: [

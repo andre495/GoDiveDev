@@ -737,6 +737,20 @@ struct GoDiveSharedProjectionTests {
             )
             #expect(stillRunning?.media == .inProgress)
             #expect(stillRunning?.isUploading == true)
+
+            let sessionStillRunning = ActivityFriendShareStatusPresentation.shareStatusChecklist(
+                shouldPublish: true,
+                shareMediaEnabled: true,
+                hasShareableMedia: true,
+                notesExpected: false,
+                hasPendingUpload: false,
+                hasLocalPendingUpload: true,
+                mediaUploadFailed: true,
+                uploadSessionActive: true,
+                firestore: incomplete
+            )
+            #expect(sessionStillRunning?.media == .inProgress)
+            #expect(sessionStillRunning?.isUploading == true)
         }
 
         @Test func storageUploadStallGate_resetsOnlyWhenBytesIncrease() {

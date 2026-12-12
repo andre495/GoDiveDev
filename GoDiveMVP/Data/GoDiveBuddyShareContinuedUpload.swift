@@ -89,6 +89,19 @@ enum GoDiveBuddyShareLiveActivityTapPresentation: Sendable {
     }
 }
 
+/// A failure notice means this activity's upload has stopped with items still missing.
+/// The notice, the gave-up flag, and the Live Activity have to agree: while a content task
+/// is still queued, or the continued-processing session still owns the activity, the upload
+/// is in progress and must not be reported as failed.
+enum GoDiveSharedMediaUploadFailurePolicy: Sendable {
+    nonisolated static func shouldRecordFailure(
+        hasPendingUpload: Bool,
+        continuedSessionOwnsActivity: Bool
+    ) -> Bool {
+        !hasPendingUpload && !continuedSessionOwnsActivity
+    }
+}
+
 /// Submits and updates the continued-processing task for user-started shared-media uploads.
 enum GoDiveBuddyShareContinuedUpload {
     private nonisolated static let log = Logger(
@@ -138,6 +151,10 @@ enum GoDiveBuddyShareContinuedUpload {
 
         trackedOwners[activityID] = ownerUID
         foregroundActivityID = activityID
+        GoDiveSharedMediaUpload.suppressFailureWhileUploadContinues(
+            ownerUID: ownerUID,
+            activityID: activityID
+        )
         if task != nil || submissionOutstanding {
             publishProgress(tickLiveness: false)
             return
@@ -202,6 +219,7 @@ enum GoDiveBuddyShareContinuedUpload {
         startLivenessTick()
 
         while !stop.isCancelled {
+            suppressFailureNoticesWhileUploading()
             let pendingIDs = await GoDiveSharedMediaUploadQueue.shared.pendingActivityIDs(among: Array(trackedOwners.keys))
             if pendingIDs.isEmpty {
                 break
@@ -212,10 +230,22 @@ enum GoDiveBuddyShareContinuedUpload {
             }
         }
 
-        let incomplete = trackedOwners.contains { activityID, ownerUID in
+        let owners = trackedOwners
+        let incomplete = owners.filter { activityID, ownerUID in
             !GoDiveSharedMediaUpload.pendingContentJobs(ownerUID: ownerUID, activityID: activityID).isEmpty
         }
-        finish(success: !stop.isCancelled && !incomplete)
+        await finish(
+            success: !stop.isCancelled && incomplete.isEmpty,
+            stoppedWithItemsRemaining: incomplete
+        )
+    }
+
+    /// True while a share the person just started is still uploading this activity.
+    /// Dismissing the Live Activity does not end the session.
+    @MainActor
+    static func sessionOwns(activityID: UUID) -> Bool {
+        guard trackedOwners[activityID] != nil else { return false }
+        return running || task != nil || submissionOutstanding
     }
 
     /// True while the Lock Screen / Dynamic Island progress is on screen.
@@ -268,6 +298,7 @@ enum GoDiveBuddyShareContinuedUpload {
     @MainActor
     private static func publishProgress(tickLiveness: Bool) {
         guard let task else { return }
+        suppressFailureNoticesWhileUploading()
         let current = currentProgress()
         let units = GoDiveBuddyShareContinuedUploadPresentation.progressUnitCounts(
             completedItems: current.completed,
@@ -332,7 +363,21 @@ enum GoDiveBuddyShareContinuedUpload {
     }
 
     @MainActor
-    private static func finish(success: Bool) {
+    private static func suppressFailureNoticesWhileUploading() {
+        for (activityID, ownerUID) in trackedOwners {
+            GoDiveSharedMediaUpload.suppressFailureWhileUploadContinues(
+                ownerUID: ownerUID,
+                activityID: activityID
+            )
+        }
+    }
+
+    /// Hides system progress first, then records a failure only for uploads that have stopped.
+    @MainActor
+    private static func finish(
+        success: Bool,
+        stoppedWithItemsRemaining: [UUID: String]
+    ) async {
         guard !didComplete else { return }
         didComplete = true
         dismissSystemTask(success: success)
@@ -346,6 +391,12 @@ enum GoDiveBuddyShareContinuedUpload {
         trackedOwners.removeAll()
         if !success {
             GoDiveBuddyShareBackgroundUpload.scheduleProcessingIfNeeded()
+        }
+        for (activityID, ownerUID) in stoppedWithItemsRemaining {
+            await GoDiveSharedMediaUpload.recordStoppedContentUploadIfNeeded(
+                ownerUID: ownerUID,
+                activityID: activityID
+            )
         }
     }
 }
