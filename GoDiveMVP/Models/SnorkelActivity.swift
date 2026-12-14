@@ -13,6 +13,9 @@ final class SnorkelActivity {
         set { sourceRaw = newValue.rawValue }
     }
     var sourceActivityId: String?
+    /// FIT product name used to match or create locker gear. Not stored.
+    @Transient
+    var garminSourceModel: String? = nil
 
     var startTime: Date = Date()
     var timeZoneOffsetSeconds: Int?

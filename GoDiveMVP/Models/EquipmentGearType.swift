@@ -8,6 +8,7 @@ enum EquipmentGearType: String, CaseIterable, Identifiable, Sendable {
     case fins = "Fins"
     case wetsuit = "Wetsuit"
     case camera = "Camera"
+    case computer = "Computer"
     case regulator = "Regulator"
     case octopus = "Octopus"
     case other = "Other"

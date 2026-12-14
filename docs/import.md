@@ -50,12 +50,14 @@ Turn **off** for a fast import without PhotoKit access.
 - One **scuba** diving session per file.  
 - The session must be recorded as **Single-Gas**, **Multi-Gas**, **CCR**, or **Gauge** in Garmin Connect. Other FIT activity types (for example snorkel or open-water swim) are rejected with an explanation — use **New Snorkel Activity** for those.  
 - Imports depth profile, temperatures, tank pressure when present, gas mix, GPS entry point, and summary stats.  
-- Buddy names from the file join your buddy roster when possible.
+- Buddy names from the file join your buddy roster when possible.  
+- When the file names the watch, GoDive matches a **Garmin** locker item with that model, or creates one as **Computer**, and links it on the dive.
 
 ## Garmin FIT (snorkel)
 
 - One **snorkel** or **open-water swim** session per file (Garmin **Snorkel** or **Open Water** swim).  
-- Scuba dive FIT files are rejected — import those from **New Dive Activity** instead.
+- Scuba dive FIT files are rejected — import those from **New Dive Activity** instead.  
+- The watch is added to your locker the same way. Snorkel sessions don’t have a gear list, so it isn’t attached to the session.
 
 ## UDDF (including MacDive)
 

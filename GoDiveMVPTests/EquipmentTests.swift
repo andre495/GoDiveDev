@@ -465,7 +465,8 @@ struct EquipmentTests {
         }
 
         @Test func equipmentGearType_allCases_includesLockerCategories() {
-            #expect(EquipmentGearType.allCases.count == 9)
+            #expect(EquipmentGearType.allCases.count == 10)
+            #expect(EquipmentGearType.computer.displayName == "Computer")
             #expect(EquipmentGearType.regulator.displayName == "Regulator")
             #expect(EquipmentGearType.resolved(storedGearType: nil, legacyType: "bcd") == .bcd)
             #expect(EquipmentGearType.resolved(storedGearType: "Mask", legacyType: nil) == .mask)

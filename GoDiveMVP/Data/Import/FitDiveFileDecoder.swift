@@ -161,6 +161,7 @@ enum FitDiveFileDecoder {
         activity.applyImportedGasConsumptionMetrics(volumeUsedSurfaceLiters: volumeUsedSurfaceLiters)
 
         ActivityFriendShareConfiguration.seedBuddyShareDefaultsOnNewActivity(activity)
+        activity.garminSourceModel = GarminSourceGear.modelName(from: messages)
         return activity
     }
 

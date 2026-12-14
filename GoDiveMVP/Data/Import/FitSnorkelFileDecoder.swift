@@ -96,6 +96,7 @@ enum FitSnorkelFileDecoder {
         try DiveFileImportLimits.enforceProfileSampleCount(points.count)
 
         ActivityFriendShareConfiguration.seedBuddyShareDefaultsOnNewActivity(activity)
+        activity.garminSourceModel = GarminSourceGear.modelName(from: messages)
         return activity
     }
 

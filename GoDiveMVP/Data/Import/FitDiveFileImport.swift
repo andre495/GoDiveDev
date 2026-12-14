@@ -157,6 +157,12 @@ enum FitDiveFileImport {
                 ownerProfileID: owner.id,
                 modelContext: modelContext
             )
+            GarminSourceGearLink.attach(
+                model: activity.garminSourceModel,
+                to: activity,
+                owner: owner,
+                modelContext: modelContext
+            )
             var catalogSites = try DiveActivitySiteAssociation.fetchCatalogSites(modelContext: modelContext)
             DiveActivitySiteAssociation.applyBestMatch(
                 to: activity,

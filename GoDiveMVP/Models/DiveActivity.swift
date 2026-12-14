@@ -22,6 +22,9 @@ final class DiveActivity {
         set { sourceRaw = newValue.rawValue }
     }
     var sourceDiveId: String?
+    /// FIT product name used to match or create locker gear. Not stored.
+    @Transient
+    var garminSourceModel: String? = nil
 
     // Core Dive Data
     /// Dive start instant (UTC). Display via **`formattedStartDateTime()`** using **`timeZoneOffsetSeconds`** when set.

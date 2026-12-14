@@ -115,7 +115,7 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 - **FIT:** **`FitDiveFileDecoder`** → **`DiveActivity`** or **`SnorkelActivity`**; scuba validates single-gas diving sessions.
 - **UDDF:** **`UddfDiveFileDecoder`**; may import multiple dives per file; MacDive import guide for bulk.
 - **Options per import:** create dive sites, attach library media, duplicate detection (**`DiveActivityDuplicateMatcher`**).
-- **Post-import:** chained dive numbers, auto-link equipment with **`autoAdd`**, optional auto-renumber, site association, buddy consolidation.
+- **Post-import:** chained dive numbers, auto-link equipment with **`autoAdd`**, optional auto-renumber, site association, buddy consolidation. A Garmin FIT file’s watch name matches or creates a **Computer** locker item (manufacturer Garmin); dives link that item, snorkels only add it to the locker.
 - **Gaps:** no merge-duplicate UX beyond import block; bulk UDDF does not import MacDive media/locker/certs yet. See **`cursor/todo.md`**.
 
 ---

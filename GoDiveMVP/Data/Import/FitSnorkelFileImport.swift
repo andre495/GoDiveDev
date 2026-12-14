@@ -145,6 +145,11 @@ enum FitSnorkelFileImport {
         let importedBuddyIDs = Set(activity.buddies.compactMap(\.buddyID))
         modelContext.insert(activity)
         SnorkelProfilePointStore.insertStagedPointsAndSyncTrack(for: activity, into: modelContext)
+        GarminSourceGearLink.ensureInLocker(
+            model: activity.garminSourceModel,
+            owner: owner,
+            modelContext: modelContext
+        )
 
         var catalogSites = try DiveActivitySiteAssociation.fetchCatalogSites(modelContext: modelContext)
         DiveActivitySiteAssociation.applyBestMatch(
