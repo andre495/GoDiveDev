@@ -120,33 +120,6 @@ struct TripDetailSharedActivitiesPage: View {
         return timed.map(\.2)
     }
 
-    private func cornerSharers(for group: ActivityGroupMatching.Group) -> [TripActivitySharePresentation.TripAllSharerBadge] {
-        var badges: [TripActivitySharePresentation.TripAllSharerBadge] = []
-        var seen = Set<String>()
-        let ordered = group.participants.sorted { lhs, rhs in
-            if lhs.isViewer != rhs.isViewer { return lhs.isViewer }
-            return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
-        }
-        for participant in ordered {
-            let id = participant.isViewer ? viewerBadge.id : participant.ownerKey
-            guard seen.insert(id).inserted else { continue }
-            if participant.isViewer {
-                badges.append(viewerBadge)
-            } else {
-                let photo = buddyRows.first { $0.friendUID == participant.ownerKey }?.friendPhotoURL
-                badges.append(
-                    TripActivitySharePresentation.TripAllSharerBadge(
-                        id: id,
-                        displayName: participant.displayName,
-                        photoURL: photo,
-                        isViewer: false
-                    )
-                )
-            }
-        }
-        return badges
-    }
-
     @ViewBuilder
     private var allContent: some View {
         if isLoadingBuddies, buddyRows.isEmpty, linkedDiveRows.isEmpty, ownSnorkelRows.isEmpty {
@@ -183,13 +156,15 @@ struct TripDetailSharedActivitiesPage: View {
     private func allEntry(_ entry: ActivityGroupMatching.FeedEntry) -> some View {
         switch entry {
         case .group(let group):
-            ActivityGroupCardView(
-                group: group,
-                onOpen: openGroupedParticipant,
-                onLeave: { leave(group) },
-                cornerSharers: cornerSharers(for: group),
-                viewerProfilePhoto: ownerProfilePhoto
-            )
+            ActivityGroupCardView(group: group, onLeave: { leave(group) }) { participant in
+                Button {
+                    openGroupedParticipant(participant)
+                } label: {
+                    participantCard(participant)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("ActivityGroupCard.Member.\(participant.activityDocumentID)")
+            }
         case .single(let id):
             if let diveID = ActivityGroupMatching.parseViewerDiveID(id),
                let row = linkedDiveRows.first(where: { $0.id == diveID }) {
@@ -215,6 +190,19 @@ struct TripDetailSharedActivitiesPage: View {
                 }
                 .buttonStyle(.plain)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func participantCard(_ participant: ActivityGroupMatching.Participant) -> some View {
+        if let diveID = ActivityGroupMatching.parseViewerDiveID(participant.id),
+           let row = linkedDiveRows.first(where: { $0.id == diveID }) {
+            ownDiveAllRow(row)
+        } else if let snorkelID = ActivityGroupMatching.parseViewerSnorkelID(participant.id),
+                  let row = ownSnorkelRows.first(where: { $0.id == snorkelID }) {
+            ownSnorkelRow(row, showsCornerAvatar: true)
+        } else if let row = buddyRowsByID[participant.id] {
+            TripDetailBuddyActivityRow(row: row, usesCornerAvatar: true)
         }
     }
 

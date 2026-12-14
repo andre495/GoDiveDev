@@ -103,4 +103,55 @@ enum TripDetailBuddyActivitiesPresentation: Sendable {
         }
         return parts.joined(separator: " · ")
     }
+
+    /// All-tab card copy aligned with the trip Me rows: logbook dive card, or the snorkel row.
+    /// **`featuredMedia`** is the thumbnail shown on the trailing edge.
+    struct AllActivityCardContent: Equatable, Sendable {
+        var title: String
+        var detailLine: String
+        /// Dive-number chip. Nil on snorkel cards.
+        var diveNumberLabel: String?
+        var leadingSymbolName: String
+        var usesLogbookDiveLayout: Bool
+        var featuredMedia: FriendSharedMediaPresentation.DisplayItem?
+    }
+
+    nonisolated static func allActivityCardContent(
+        for row: LogbookBuddyFeedPresentation.Row,
+        unitSystem: DiveDisplayUnitSystem
+    ) -> AllActivityCardContent {
+        let dive = row.dive
+        let media = FriendSharedMediaPresentation.tileFeaturedDisplayItem(for: dive)
+        if dive.resolvedActivityKind == .snorkel {
+            let detail: String
+            if let start = dive.startTime {
+                detail = TripActivitySharePresentation.ownSnorkelSubtitle(
+                    siteName: dive.siteName,
+                    startTime: start
+                )
+            } else {
+                detail = subtitleLine(for: row)
+            }
+            return AllActivityCardContent(
+                title: "Snorkel",
+                detailLine: detail,
+                diveNumberLabel: nil,
+                leadingSymbolName: LogbookActivityRowPresentation.snorkelLeadingSymbolName,
+                usesLogbookDiveLayout: false,
+                featuredMedia: media
+            )
+        }
+        let numberLabel = dive.diveNumber.map { "#\($0)" } ?? "-"
+        return AllActivityCardContent(
+            title: GoDiveSharedDiveProjectionMapping.displayTitle(for: dive),
+            detailLine: FriendProfileSharedDiveListPresentation.scubaDetailLine(
+                for: dive,
+                unitSystem: unitSystem
+            ),
+            diveNumberLabel: numberLabel,
+            leadingSymbolName: LogbookActivityRowPresentation.scubaDiveLeadingSymbolName,
+            usesLogbookDiveLayout: true,
+            featuredMedia: media
+        )
+    }
 }

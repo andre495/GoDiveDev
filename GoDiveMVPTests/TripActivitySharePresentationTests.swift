@@ -569,4 +569,90 @@ struct TripActivitySharePresentationTests {
         )
         #expect(optedOut.isEmpty)
     }
+
+    @Test func tripAllBuddyCardUsesMeFieldsAndKeepsTrailingMedia() {
+        let start = Date(timeIntervalSince1970: 1_750_000_000)
+        let thumb = "https://firebasestorage.googleapis.com/v0/b/t/o/thumb.jpg?alt=media"
+        let dive = GoDiveSharedDiveProjectionMapping.FriendVisibleDive(
+            id: "dive-1",
+            startTime: start,
+            durationMinutes: 40,
+            maxDepthMeters: 18,
+            averageDepthMeters: nil,
+            diveNumber: 12,
+            siteName: "Salt Pier",
+            locationName: nil,
+            entryLatitude: nil,
+            entryLongitude: nil,
+            notes: nil,
+            activityTagNames: [],
+            sightings: [],
+            taggedBuddies: [],
+            equipmentSummary: [],
+            mediaItems: [
+                .photoThumbnailOnly(mediaID: "m1", thumbnailURL: thumb)
+            ],
+            mediaPreviews: [],
+            featuredMediaPhotoID: "m1",
+            profileTrackBase64: nil,
+            gasType: nil,
+            oxygenMix: nil,
+            tankVolumeDescription: nil,
+            waterTempMinCelsius: nil,
+            bottomTimeSeconds: nil
+        )
+        let row = LogbookBuddyFeedPresentation.Row(
+            id: "friend-dive-1",
+            friendUID: "friend-a",
+            friendDisplayName: "Alex",
+            friendPhotoURL: nil,
+            dive: dive
+        )
+        let card = TripDetailBuddyActivitiesPresentation.allActivityCardContent(
+            for: row,
+            unitSystem: .metric
+        )
+        #expect(card.usesLogbookDiveLayout)
+        #expect(card.title == "Salt Pier")
+        #expect(card.diveNumberLabel == "#12")
+        #expect(card.leadingSymbolName == LogbookActivityRowPresentation.scubaDiveLeadingSymbolName)
+        #expect(
+            card.detailLine == FriendProfileSharedDiveListPresentation.scubaDetailLine(
+                for: dive,
+                unitSystem: .metric
+            )
+        )
+        #expect(card.featuredMedia?.mediaID == "m1")
+        #expect(card.featuredMedia?.thumbnailURL == thumb)
+
+        var snorkel = dive
+        snorkel.id = "snorkel-1"
+        snorkel.activityKind = .snorkel
+        snorkel.mediaItems = [
+            .photoThumbnailOnly(mediaID: "s1", thumbnailURL: thumb)
+        ]
+        snorkel.featuredMediaPhotoID = "s1"
+        let snorkelRow = LogbookBuddyFeedPresentation.Row(
+            id: "friend-snorkel-1",
+            friendUID: "friend-a",
+            friendDisplayName: "Alex",
+            friendPhotoURL: nil,
+            dive: snorkel
+        )
+        let snorkelCard = TripDetailBuddyActivitiesPresentation.allActivityCardContent(
+            for: snorkelRow,
+            unitSystem: .metric
+        )
+        #expect(!snorkelCard.usesLogbookDiveLayout)
+        #expect(snorkelCard.title == "Snorkel")
+        #expect(snorkelCard.diveNumberLabel == nil)
+        #expect(snorkelCard.leadingSymbolName == LogbookActivityRowPresentation.snorkelLeadingSymbolName)
+        #expect(
+            snorkelCard.detailLine == TripActivitySharePresentation.ownSnorkelSubtitle(
+                siteName: "Salt Pier",
+                startTime: start
+            )
+        )
+        #expect(snorkelCard.featuredMedia?.mediaID == "s1")
+    }
 }
