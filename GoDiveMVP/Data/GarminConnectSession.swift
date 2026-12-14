@@ -1,0 +1,213 @@
+import AuthenticationServices
+import FirebaseAuth
+import FirebaseFunctions
+import Foundation
+import os
+import UIKit
+
+enum GarminConnectResult: Equatable, Sendable {
+    case connected
+    case cancelled
+    case failed
+}
+
+/// A cancel that arrives immediately is the system rejecting the sign-in sheet, not a tap on Cancel.
+enum GarminAuthSessionEnd: Sendable {
+    nonisolated static let minimumUserCancelInterval: TimeInterval = 1
+
+    nonisolated static func classify(isUserCancel: Bool, elapsed: TimeInterval) -> GarminConnectResult {
+        if isUserCancel, elapsed >= minimumUserCancelInterval {
+            return .cancelled
+        }
+        return .failed
+    }
+}
+
+protocol GarminConnectTransport: Sendable {
+    func authorizationURL(codeChallenge: String, state: String) async throws -> URL
+    func exchange(code: String, codeVerifier: String) async throws
+    func disconnect() async throws
+}
+
+enum GarminConnectTransportError: Error {
+    case unavailable
+}
+
+struct GarminFirebaseConnectTransport: GarminConnectTransport {
+    private static let log = Logger(subsystem: "PrimoSoftware.GoDiveMVP", category: "GarminConnect")
+
+    func authorizationURL(codeChallenge: String, state: String) async throws -> URL {
+        let data = try await call(
+            "prepareGarminAuthorization",
+            ["codeChallenge": codeChallenge, "state": state]
+        )
+        guard let raw = data["authorizationURL"] as? String,
+              let url = GarminAuthorizationURL.validated(raw)
+        else {
+            Self.log.error("Garmin authorize URL was rejected")
+            throw GarminConnectTransportError.unavailable
+        }
+        return url
+    }
+
+    func exchange(code: String, codeVerifier: String) async throws {
+        let data = try await call(
+            "exchangeGarminAuthorizationCode",
+            ["code": code, "codeVerifier": codeVerifier]
+        )
+        guard (data["connected"] as? Bool) == true else {
+            Self.log.error("Garmin token exchange did not confirm a connection")
+            throw GarminConnectTransportError.unavailable
+        }
+    }
+
+    func disconnect() async throws {
+        _ = try await call("disconnectGarminAuthorization", [:])
+    }
+
+    private func call(_ name: String, _ payload: [String: String]) async throws -> [String: Any] {
+        GoDiveFirebaseBootstrap.configureIfNeeded()
+        guard GoDiveFirebaseBootstrap.isConfigured, Auth.auth().currentUser != nil else {
+            Self.log.error("Garmin connect skipped: Firebase session unavailable")
+            throw GarminConnectTransportError.unavailable
+        }
+        do {
+            let result = try await Functions.functions(region: "us-central1")
+                .httpsCallable(name)
+                .call(payload)
+            return result.data as? [String: Any] ?? [:]
+        } catch {
+            Self.log.error("Garmin callable failed")
+            throw GarminConnectTransportError.unavailable
+        }
+    }
+}
+
+@MainActor
+final class GarminConnectSession: NSObject, ASWebAuthenticationPresentationContextProviding {
+    private let transport: GarminConnectTransport
+    private var webSession: ASWebAuthenticationSession?
+    private var pending: GarminOAuthPKCE.Pending?
+
+    override init() {
+        transport = GarminFirebaseConnectTransport()
+        super.init()
+    }
+
+    init(transport: GarminConnectTransport) {
+        self.transport = transport
+        super.init()
+    }
+
+    func connect() async -> GarminConnectResult {
+        let pending = GarminOAuthPKCE.makePending()
+        self.pending = pending
+        let authorizeURL: URL
+        do {
+            authorizeURL = try await transport.authorizationURL(
+                codeChallenge: pending.challenge,
+                state: pending.state
+            )
+        } catch {
+            return .failed
+        }
+
+        let callback = await waitForCallback(url: authorizeURL)
+        webSession = nil
+        switch callback {
+        case .cancelled:
+            return .cancelled
+        case .failed:
+            return .failed
+        case .url(let url):
+            guard case .success(let parsed) = GarminOAuthCallback.parse(url),
+                  GarminOAuthCallback.matchesState(parsed.state, expected: pending.state)
+            else {
+                return .failed
+            }
+            do {
+                try await transport.exchange(code: parsed.code, codeVerifier: pending.verifier)
+                return .connected
+            } catch {
+                return .failed
+            }
+        }
+    }
+
+    func disconnect() async -> Bool {
+        do {
+            try await transport.disconnect()
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    nonisolated func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        MainActor.assumeIsolated {
+            if let window = Self.keyWindow() {
+                return window
+            }
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else {
+                preconditionFailure("Garmin sign-in needs a window scene")
+            }
+            return scene.windows.first ?? UIWindow(windowScene: scene)
+        }
+    }
+
+    private enum Callback {
+        case url(URL)
+        case cancelled
+        case failed
+    }
+
+    private func waitForCallback(url: URL) async -> Callback {
+        let startedAt = Date()
+        return await withCheckedContinuation { continuation in
+            let resumed = OSAllocatedUnfairLock(initialState: false)
+            let finish: @Sendable (Callback) -> Void = { value in
+                let shouldResume = resumed.withLock { flag -> Bool in
+                    if flag { return false }
+                    flag = true
+                    return true
+                }
+                if shouldResume {
+                    continuation.resume(returning: value)
+                }
+            }
+            let session = ASWebAuthenticationSession(
+                url: url,
+                callbackURLScheme: "godive",
+                completionHandler: { callbackURL, error in
+                    if let callbackURL {
+                        finish(.url(callbackURL))
+                        return
+                    }
+                    let code = (error as NSError?)?.code
+                    let isUserCancel = code == ASWebAuthenticationSessionError.canceledLogin.rawValue
+                    let elapsed = Date().timeIntervalSince(startedAt)
+                    switch GarminAuthSessionEnd.classify(isUserCancel: isUserCancel, elapsed: elapsed) {
+                    case .cancelled:
+                        finish(.cancelled)
+                    case .connected, .failed:
+                        finish(.failed)
+                    }
+                }
+            )
+            session.presentationContextProvider = self
+            session.prefersEphemeralWebBrowserSession = false
+            webSession = session
+            if !session.start() {
+                finish(.failed)
+            }
+        }
+    }
+
+    private static func keyWindow() -> UIWindow? {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)
+    }
+}

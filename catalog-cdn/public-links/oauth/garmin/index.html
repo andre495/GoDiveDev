@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GoDive Garmin</title>
+  <meta name="robots" content="noindex">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 2rem; line-height: 1.5; color: #0d3b4c; }
+    a { color: #00897b; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Return to GoDive</h1>
+  <p id="status">If GoDive didn’t open, tap the button below.</p>
+  <p><a id="open" href="godive://oauth/garmin">Open GoDive</a></p>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var code = params.get("code") || "";
+      var state = params.get("state") || "";
+      var error = params.get("error") || "";
+      var token = /^[A-Za-z0-9._~-]+$/;
+      if (code && (code.length < 8 || code.length > 512 || !token.test(code))) return;
+      if (error && (error.length < 1 || error.length > 80 || !token.test(error))) return;
+      if (!state || state.length < 43 || state.length > 128 || !token.test(state)) return;
+      if (!code && !error) return;
+      var next = new URLSearchParams();
+      if (code) next.set("code", code);
+      if (error) next.set("error", error);
+      next.set("state", state);
+      var target = "godive://oauth/garmin?" + next.toString();
+      document.getElementById("open").href = target;
+      window.location.replace(target);
+    })();
+  </script>
+</body>
+</html>

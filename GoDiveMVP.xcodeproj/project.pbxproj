@@ -16,6 +16,7 @@
 		C1F2E3D4C5B6A79887766555 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = D2E3D4C5B6A7988776655444 /* FirebaseMessaging */; };
 		D2065B3ADAE6718AE39B3A36 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = B237F6CBEAB2E359CA50369F /* FirebaseCore */; };
 		F1WEATHER0012F9A1000000001 /* WeatherKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F1WEATHER0022F9A1000000002 /* WeatherKit.framework */; };
+		G1ARMINF12F9A1000000001 /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = G1ARMINF22F9A1000000002 /* FirebaseFunctions */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -90,6 +91,7 @@
 				B0FDAC622F8EE45900698E65 /* GoogleMaps in Frameworks */,
 				D2065B3ADAE6718AE39B3A36 /* FirebaseCore in Frameworks */,
 				BEFCD8A35880F62A7B677A48 /* FirebaseAuth in Frameworks */,
+				G1ARMINF12F9A1000000001 /* FirebaseFunctions in Frameworks */,
 				74F7E139D71BFE40DAE3987F /* FirebaseFirestore in Frameworks */,
 				A1F2E3D4C5B6A79887766554 /* FirebaseStorage in Frameworks */,
 				C1F2E3D4C5B6A79887766555 /* FirebaseMessaging in Frameworks */,
@@ -168,6 +170,7 @@
 				B0FDAC612F8EE45900698E64 /* GoogleMaps */,
 				B237F6CBEAB2E359CA50369F /* FirebaseCore */,
 				8ED65D8CD55B1FB8C73C581E /* FirebaseAuth */,
+				G1ARMINF22F9A1000000002 /* FirebaseFunctions */,
 				873FE6B21549065754F05DA2 /* FirebaseFirestore */,
 				B2E3D4C5B6A7988776655443 /* FirebaseStorage */,
 				D2E3D4C5B6A7988776655444 /* FirebaseMessaging */,
@@ -731,6 +734,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C78AD83853009B0267A65D98 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseMessaging;
+		};
+		G1ARMINF22F9A1000000002 /* FirebaseFunctions */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C78AD83853009B0267A65D98 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFunctions;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
