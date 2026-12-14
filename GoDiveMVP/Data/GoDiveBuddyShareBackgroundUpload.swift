@@ -12,9 +12,9 @@ import UIKit
 ///
 /// - **`BGContinuedProcessingTask`** — a share or Retry the person just started keeps running after they leave, with system progress.
 /// - **`UIApplication` background task** — covers the short gap until that task starts, and silent resumes.
-/// - **`BGProcessingTask`** — opportunistic wake to drain pending projection upserts + content tiers.
-/// - **Launch / foreground resume** — replays disk-backed pending work from **`GoDiveBuddySharePendingWorkStore`**
-///   and incomplete rows in **`GoDiveSharedMediaPublishState`**.
+/// - **`BGProcessingTask`** — opportunistic wake to drain pending projection upserts. It does not start content encodes.
+/// - **Launch / foreground / Wi-Fi return** — replays disk-backed pending upserts and continues content tiers
+///   that were interrupted and have not failed on their own.
 enum GoDiveBuddyShareBackgroundUpload: Sendable {
     nonisolated static let processingTaskIdentifier = "PrimoSoftware.GoDiveMVP.buddy-share-upload"
     nonisolated static let processingEarliestInterval: TimeInterval = 5 * 60
@@ -90,11 +90,13 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
     }
 
     /// Drain pending buddy-share uploads after launch, foreground, Wi‑Fi reconnect, or BG processing.
+    /// `contentResume` continues interrupted media only for a foreground or Wi-Fi return.
     @MainActor
     static func resumePendingWork(
         ownerProfileID: UUID,
         modelContext: ModelContext,
-        userDefaults: UserDefaults = .standard
+        userDefaults: UserDefaults = .standard,
+        contentResume: GoDiveSharedMediaContentResume = .leaveUnfinished
     ) async {
         guard AppUserSettings.shareDivesWithFriends(userDefaults: userDefaults) else { return }
         GoDiveFirebaseBootstrap.configureIfNeeded()
@@ -116,7 +118,7 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
         let activityIDs = GoDiveBuddySharePendingWorkStore.pendingUpsertActivityIDs(
             ownerProfileID: ownerProfileID
         )
-        let uploadsMedia = GoDiveBuddyShareBackgroundUploadPresentation.resumesContentUploadWithoutUserPrompt()
+        let uploadsMedia = GoDiveBuddyShareBackgroundUploadPresentation.upsertsRestartContentExport()
 
         if !activityIDs.isEmpty {
             var completedUpserts: Set<UUID> = []
@@ -161,48 +163,41 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
             )
         }
 
-        var gaveUpActivityIDs: [UUID] = []
-        if !uploadsMedia {
+        if GoDiveBuddyShareBackgroundUploadPresentation.resumesInterruptedContent(contentResume),
+           GoDiveSharedMediaUpload.allowsContentUpload(userDefaults: userDefaults) {
             for activityID in GoDiveSharedMediaPublishState.allActivityIDs(ownerUID: ownerUID) {
-                var record = GoDiveSharedMediaPublishState.loadActivityRecord(
+                let record = GoDiveSharedMediaPublishState.loadActivityRecord(
                     ownerUID: ownerUID,
                     activityID: activityID
                 )
-                guard GoDiveSharedMediaPublishState.hasIncompleteContentItems(in: record) else { continue }
+                let incomplete = GoDiveSharedMediaPublishState.hasIncompleteContentItems(in: record)
+                let gaveUp = record.contentUploadGaveUp == true
                 let pending = await GoDiveSharedMediaUploadQueue.shared.hasPendingUpload(for: activityID)
                 let sessionOwns = GoDiveBuddyShareContinuedUpload.sessionOwns(activityID: activityID)
-                guard GoDiveSharedMediaUploadFailurePolicy.shouldRecordFailure(
-                    hasPendingUpload: pending,
-                    continuedSessionOwnsActivity: sessionOwns
-                ) else {
-                    if sessionOwns {
-                        GoDiveSharedMediaUpload.suppressFailureWhileUploadContinues(
-                            ownerUID: ownerUID,
-                            activityID: activityID,
-                            userDefaults: userDefaults
-                        )
+                if pending || sessionOwns {
+                    if incomplete, !gaveUp {
+                        await GoDiveSharedMediaUploadQueue.shared.awaitUploadFinished(for: activityID)
                     }
                     continue
                 }
-                if record.contentUploadGaveUp != true {
-                    record.contentUploadGaveUp = true
-                    GoDiveSharedMediaPublishState.saveActivityRecord(
-                        ownerUID: ownerUID,
-                        activityID: activityID,
-                        record: record
-                    )
-                }
-                gaveUpActivityIDs.append(activityID)
+                guard GoDiveSharedMediaUploadFailurePolicy.shouldResumeInterruptedContent(
+                    allowsResume: true,
+                    hasIncompleteContent: incomplete,
+                    contentUploadGaveUp: gaveUp,
+                    hasPendingUpload: false,
+                    continuedSessionOwnsActivity: false
+                ) else { continue }
+                await GoDiveSharedMediaUpload.resumeIncompleteContentPhase(
+                    ownerUID: ownerUID,
+                    activityID: activityID,
+                    userDefaults: userDefaults,
+                    userInitiated: false,
+                    replaceExisting: false
+                )
+                // One activity at a time so two dives do not encode video together.
+                await GoDiveSharedMediaUploadQueue.shared.awaitUploadFinished(for: activityID)
             }
         }
-
-        await notifyGaveUpSharedMedia(
-            ownerUID: ownerUID,
-            activityIDs: gaveUpActivityIDs,
-            ownerProfileID: ownerProfileID,
-            modelContext: modelContext,
-            userDefaults: userDefaults
-        )
 
         await refreshBackgroundExecutionIdleState(
             ownerProfileID: ownerProfileID,
@@ -292,71 +287,6 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
     }
 
     @MainActor
-    private static func notifyGaveUpSharedMedia(
-        ownerUID: String,
-        activityIDs: [UUID],
-        ownerProfileID: UUID,
-        modelContext: ModelContext,
-        userDefaults: UserDefaults
-    ) async {
-        guard !activityIDs.isEmpty else { return }
-        let dives = (try? modelContext.fetch(FetchDescriptor<DiveActivity>()))?
-            .filter { $0.ownerProfileID == ownerProfileID } ?? []
-        let snorkels = (try? modelContext.fetch(FetchDescriptor<SnorkelActivity>()))?
-            .filter { $0.ownerProfileID == ownerProfileID } ?? []
-        let diveByID = Dictionary(uniqueKeysWithValues: dives.map { ($0.id, $0) })
-        let snorkelByID = Dictionary(uniqueKeysWithValues: snorkels.map { ($0.id, $0) })
-
-        for activityID in activityIDs {
-            let pending = await GoDiveSharedMediaUploadQueue.shared.hasPendingUpload(for: activityID)
-            let sessionOwns = GoDiveBuddyShareContinuedUpload.sessionOwns(activityID: activityID)
-            guard GoDiveSharedMediaUploadFailurePolicy.shouldRecordFailure(
-                hasPendingUpload: pending,
-                continuedSessionOwnsActivity: sessionOwns
-            ) else {
-                continue
-            }
-            var record = GoDiveSharedMediaPublishState.loadActivityRecord(
-                ownerUID: ownerUID,
-                activityID: activityID
-            )
-            let label: String
-            if let dive = diveByID[activityID] {
-                label = GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
-                    siteName: dive.resolvedSiteName,
-                    startTime: dive.startTime,
-                    timeZoneOffsetSeconds: dive.timeZoneOffsetSeconds
-                )
-            } else if let snorkel = snorkelByID[activityID] {
-                label = GoDiveSharedMediaUploadFailureNotificationPresentation.activityLabel(
-                    siteName: snorkel.resolvedSiteName,
-                    startTime: snorkel.startTime,
-                    timeZoneOffsetSeconds: snorkel.timeZoneOffsetSeconds
-                )
-            } else if let stored = record.activityLabel?.trimmingCharacters(in: .whitespacesAndNewlines),
-                      !stored.isEmpty {
-                label = stored
-            } else {
-                label = GoDiveSharedMediaUploadFailureNotificationPresentation.fallbackActivityLabel
-            }
-            if record.activityLabel != label {
-                record.activityLabel = label
-                GoDiveSharedMediaPublishState.saveActivityRecord(
-                    ownerUID: ownerUID,
-                    activityID: activityID,
-                    record: record
-                )
-            }
-            await GoDiveSharedMediaUploadFailureNotifier.notifyIfNeeded(
-                ownerUID: ownerUID,
-                activityID: activityID,
-                activityLabel: label,
-                userDefaults: userDefaults
-            )
-        }
-    }
-
-    @MainActor
     static func refreshBackgroundExecutionIdleState(
         ownerProfileID: UUID,
         ownerUID: String
@@ -423,6 +353,14 @@ enum GoDiveBuddyShareBackgroundUpload: Sendable {
     }
 }
 
+/// Whether a wake should continue media that was interrupted before any item failed on its own.
+nonisolated enum GoDiveSharedMediaContentResume: Sendable {
+    /// Person is in the app, or Wi-Fi just became available.
+    case continueInterrupted
+    /// App backgrounded, or a discretionary processing wake.
+    case leaveUnfinished
+}
+
 /// Presentation / test hooks for buddy-share background upload scheduling.
 enum GoDiveBuddyShareBackgroundUploadPresentation: Sendable {
     nonisolated static var permittedTaskIdentifiers: [String] {
@@ -436,6 +374,18 @@ enum GoDiveBuddyShareBackgroundUploadPresentation: Sendable {
 
     nonisolated static func processingRequiresNetworkConnectivity() -> Bool { true }
 
-    /// Full-size media starts from Share or Retry. A later wake does not start that job again.
-    nonisolated static func resumesContentUploadWithoutUserPrompt() -> Bool { false }
+    /// Save-triggered projection upserts reuse cached media rows. They do not start a content export.
+    nonisolated static func upsertsRestartContentExport() -> Bool { false }
+
+    /// Foreground and Wi-Fi return continue an interrupted share. A background wake does not.
+    nonisolated static func resumesInterruptedContent(
+        _ resume: GoDiveSharedMediaContentResume
+    ) -> Bool {
+        switch resume {
+        case .continueInterrupted:
+            return true
+        case .leaveUnfinished:
+            return false
+        }
+    }
 }

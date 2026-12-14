@@ -415,24 +415,63 @@ enum DiveMediaReferenceLoader {
         return result
     }
 
-    /// Background video export (friend-share) — skips the MainActor Home carousel gate/caches.
+    /// Friend-share export source. Medium rendition, its own timeout, and the request is cancelled
+    /// when the wait ends so the next clip does not pile onto a download we already gave up on.
+    /// Not the Home carousel gate — that gate's 15s / 90s budget is for playback streams.
     nonisolated static func loadVideoAssetForBackgroundExport(
-        localIdentifier: String,
-        timeoutSeconds: Double? = nil,
-        quality: DiveMediaVideoRequestQuality = .fullQuality
+        localIdentifier: String
     ) async -> AVAsset? {
-        let timeout = timeoutSeconds ?? quality.requestTimeoutSeconds
-        guard let phAsset = asset(localIdentifier: localIdentifier) else { return nil }
-        let options = makeVideoRequestOptions(quality: quality)
-        let networkAllowed = options.isNetworkAccessAllowed
-        return await requestAVAssetFromPhotoKit(
-            asset: phAsset,
-            options: options,
-            timeoutSeconds: timeout,
-            localIdentifier: localIdentifier,
-            quality: quality,
-            networkAllowed: networkAllowed
-        )
+        let localID = localIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !localID.isEmpty, let phAsset = asset(localIdentifier: localID) else { return nil }
+        let options = PHVideoRequestOptions()
+        options.isNetworkAccessAllowed = photoKitAllowsNetworkAccess
+        options.deliveryMode = GoDiveSharedVideoPhotoKitLoad.usesMediumRendition
+            ? .mediumQualityFormat
+            : .highQualityFormat
+        return await requestSharedExportVideoAsset(asset: phAsset, options: options)
+    }
+
+    nonisolated private static func requestSharedExportVideoAsset(
+        asset: PHAsset,
+        options: PHVideoRequestOptions
+    ) async -> AVAsset? {
+        let session = SharedExportVideoRequestSession()
+        let started = Date()
+        let progressState = VideoRequestProgressState()
+        options.progressHandler = { progress, _, _, _ in
+            if progress > 0 {
+                progressState.noteProgress()
+            }
+        }
+
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<AVAsset?, Never>) in
+                session.arm(continuation)
+                let requestID = PHImageManager.default().requestAVAsset(
+                    forVideo: asset,
+                    options: options
+                ) { avAsset, _, _ in
+                    session.finish(with: avAsset)
+                }
+                session.storeRequestID(requestID)
+                let timeout = Task.detached {
+                    while !Task.isCancelled {
+                        try? await Task.sleep(nanoseconds: 2_000_000_000)
+                        if Task.isCancelled { return }
+                        let elapsed = Date().timeIntervalSince(started)
+                        guard GoDiveSharedVideoPhotoKitLoad.shouldFail(
+                            elapsedSeconds: elapsed,
+                            hasSeenProgress: progressState.hasSeenProgress
+                        ) else { continue }
+                        session.finish(with: nil)
+                        return
+                    }
+                }
+                session.storeTimeout(timeout)
+            }
+        } onCancel: {
+            session.finish(with: nil)
+        }
     }
 
     /// Loads an **`AVAsset`** from PhotoKit for export / Fishial / session warm-cache that needs tracks.
@@ -799,6 +838,71 @@ enum DiveMediaReferenceLoader {
     }
     #endif
 }
+
+#if canImport(Photos) && canImport(AVFoundation)
+/// One-shot PhotoKit video request for friend-share export. Cancels the library request on timeout
+/// or task cancel, and resumes the continuation exactly once.
+private final class SharedExportVideoRequestSession: @unchecked Sendable {
+    private let lock = NSLock()
+    private nonisolated(unsafe) var requestID: PHImageRequestID?
+    private nonisolated(unsafe) var timeoutTask: Task<Void, Never>?
+    private nonisolated(unsafe) var continuation: CheckedContinuation<AVAsset?, Never>?
+    private nonisolated(unsafe) var finished = false
+
+    nonisolated init() {}
+
+    nonisolated func arm(_ continuation: CheckedContinuation<AVAsset?, Never>) {
+        lock.lock()
+        if finished {
+            lock.unlock()
+            continuation.resume(returning: nil)
+            return
+        }
+        self.continuation = continuation
+        lock.unlock()
+    }
+
+    nonisolated func storeRequestID(_ id: PHImageRequestID) {
+        lock.lock()
+        requestID = id
+        let shouldCancel = finished
+        lock.unlock()
+        if shouldCancel {
+            PHImageManager.default().cancelImageRequest(id)
+        }
+    }
+
+    nonisolated func storeTimeout(_ task: Task<Void, Never>) {
+        lock.lock()
+        timeoutTask = task
+        let shouldCancel = finished
+        lock.unlock()
+        if shouldCancel {
+            task.cancel()
+        }
+    }
+
+    nonisolated func finish(with asset: AVAsset?) {
+        lock.lock()
+        guard !finished else {
+            lock.unlock()
+            return
+        }
+        finished = true
+        let continuation = self.continuation
+        self.continuation = nil
+        let timeoutTask = self.timeoutTask
+        self.timeoutTask = nil
+        let requestID = self.requestID
+        lock.unlock()
+        timeoutTask?.cancel()
+        if asset == nil, let requestID {
+            PHImageManager.default().cancelImageRequest(requestID)
+        }
+        continuation?.resume(returning: asset)
+    }
+}
+#endif
 
 #if canImport(Photos)
 /// Thread-safe single-use latch so PhotoKit load handlers resume a continuation exactly once.

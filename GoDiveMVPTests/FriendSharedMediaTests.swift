@@ -2036,6 +2036,26 @@ struct FriendSharedMediaTests {
             #expect(GoDiveSharedVideoExportTier.hd720.height == 720)
         }
 
+        @Test func sharedVideoExportPolicy_encodeTargetStaysUnderTheStorageCap() {
+            let maxBytes = GoDiveSharedMediaLimits.videoStorageMaxBytes
+            let limit = GoDiveSharedVideoExportPolicy.exportFileLengthLimit(maxBytes: maxBytes)
+            #expect(limit == 48_000_000)
+            #expect(limit < Int64(maxBytes))
+            #expect(GoDiveSharedVideoExportPolicy.exportFileLengthLimit(maxBytes: 100) == 90)
+        }
+
+        @Test func sharedVideoPhotoKitLoad_waitsLongerThanPlaybackAndUsesAMediumRendition() {
+            #expect(GoDiveSharedVideoPhotoKitLoad.usesMediumRendition)
+            #expect(!GoDiveSharedVideoPhotoKitLoad.usesHomeCarouselPhotoKitGate)
+            #expect(GoDiveSharedVideoPhotoKitLoad.softTimeoutSeconds > DiveMediaVideoLoad.softTimeoutSeconds)
+            #expect(GoDiveSharedVideoPhotoKitLoad.hardTimeoutSeconds > DiveMediaVideoLoad.hardTimeoutSeconds)
+            #expect(!GoDiveSharedVideoPhotoKitLoad.shouldFail(elapsedSeconds: 20, hasSeenProgress: false))
+            #expect(GoDiveSharedVideoPhotoKitLoad.shouldFail(elapsedSeconds: 45, hasSeenProgress: false))
+            #expect(!GoDiveSharedVideoPhotoKitLoad.shouldFail(elapsedSeconds: 90, hasSeenProgress: true))
+            #expect(DiveMediaVideoLoad.shouldFailVideoRequest(elapsedSeconds: 90, hasSeenProgress: true))
+            #expect(GoDiveSharedVideoPhotoKitLoad.shouldFail(elapsedSeconds: 8 * 60, hasSeenProgress: true))
+        }
+
         @Test func sharedMediaUploadFailureNotice_bodyNamesTheActivity() {
             let start = Date(timeIntervalSince1970: 1_767_000_000)
             let formatted = DiveActivityTimePresentation.formatDateOnly(

@@ -89,16 +89,31 @@ enum GoDiveBuddyShareLiveActivityTapPresentation: Sendable {
     }
 }
 
-/// A failure notice means this activity's upload has stopped with items still missing.
-/// The notice, the gave-up flag, and the Live Activity have to agree: while a content task
-/// is still queued, or the continued-processing session still owns the activity, the upload
-/// is in progress and must not be reported as failed.
+/// A failure notice means an item failed export or upload and the pass has stopped.
+/// Wi-Fi deferral, a still-queued pass, and the continued-processing session are not failures.
+/// A batch interrupted by suspension stays resumable until a pass records a real item failure.
 enum GoDiveSharedMediaUploadFailurePolicy: Sendable {
     nonisolated static func shouldRecordFailure(
         hasPendingUpload: Bool,
+        continuedSessionOwnsActivity: Bool,
+        networkAllowsContentUpload: Bool = true
+    ) -> Bool {
+        !hasPendingUpload && !continuedSessionOwnsActivity && networkAllowsContentUpload
+    }
+
+    /// Foreground and Wi-Fi return continue items that have not failed on their own.
+    nonisolated static func shouldResumeInterruptedContent(
+        allowsResume: Bool,
+        hasIncompleteContent: Bool,
+        contentUploadGaveUp: Bool,
+        hasPendingUpload: Bool,
         continuedSessionOwnsActivity: Bool
     ) -> Bool {
-        !hasPendingUpload && !continuedSessionOwnsActivity
+        allowsResume
+            && hasIncompleteContent
+            && !contentUploadGaveUp
+            && !hasPendingUpload
+            && !continuedSessionOwnsActivity
     }
 }
 

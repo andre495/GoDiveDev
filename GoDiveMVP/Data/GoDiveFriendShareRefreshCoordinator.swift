@@ -71,7 +71,8 @@ enum GoDiveFriendShareRefreshCoordinator {
                 else { return }
                 await GoDiveBuddyShareBackgroundUpload.resumePendingWork(
                     ownerProfileID: ownerProfileID,
-                    modelContext: modelContext
+                    modelContext: modelContext,
+                    contentResume: .continueInterrupted
                 )
             }
         }
@@ -293,7 +294,7 @@ enum GoDiveFriendShareRefreshCoordinator {
             let upserted = await GoDiveSharedDiveProjectionSync.upsertDive(
                 dive,
                 modelContext: modelContext,
-                uploadsMedia: GoDiveBuddyShareBackgroundUploadPresentation.resumesContentUploadWithoutUserPrompt()
+                uploadsMedia: GoDiveBuddyShareBackgroundUploadPresentation.upsertsRestartContentExport()
             )
             if upserted {
                 await GoDiveSharedMediaUploadQueue.shared.awaitPendingUpload(for: dive.id)
@@ -308,7 +309,7 @@ enum GoDiveFriendShareRefreshCoordinator {
             let upserted = await GoDiveSharedDiveProjectionSync.upsertSnorkel(
                 snorkel,
                 modelContext: modelContext,
-                uploadsMedia: GoDiveBuddyShareBackgroundUploadPresentation.resumesContentUploadWithoutUserPrompt()
+                uploadsMedia: GoDiveBuddyShareBackgroundUploadPresentation.upsertsRestartContentExport()
             )
             if upserted {
                 await GoDiveSharedMediaUploadQueue.shared.awaitPendingUpload(for: snorkel.id)

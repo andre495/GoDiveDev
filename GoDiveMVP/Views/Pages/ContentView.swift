@@ -660,7 +660,8 @@ struct ContentView: View {
         Task {
             await GoDiveBuddyShareBackgroundUpload.resumePendingWork(
                 ownerProfileID: ownerID,
-                modelContext: modelContext
+                modelContext: modelContext,
+                contentResume: .continueInterrupted
             )
         }
         if let profile = accountSession.currentProfile {

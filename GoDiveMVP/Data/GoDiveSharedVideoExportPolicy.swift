@@ -66,9 +66,41 @@ enum GoDiveSharedPhotoExportPolicy: Sendable {
     }
 }
 
+/// PhotoKit load for a friend-share video. Home playback keeps its own short timeouts.
+enum GoDiveSharedVideoPhotoKitLoad: Sendable {
+    /// Medium rendition, same idea as Home carousel. The 4K original is not what we upload.
+    nonisolated static let usesMediumRendition = true
+    /// A multi-minute iCloud download must not block Home playback on the shared PhotoKit gate.
+    nonisolated static let usesHomeCarouselPhotoKitGate = false
+    /// No byte progress yet. Longer than Home's 15s so a medium iCloud file can start.
+    nonisolated static let softTimeoutSeconds: Double = 45
+    /// Keep waiting while iCloud is still delivering bytes.
+    nonisolated static let hardTimeoutSeconds: Double = 8 * 60
+
+    nonisolated static func shouldFail(
+        elapsedSeconds: Double,
+        hasSeenProgress: Bool
+    ) -> Bool {
+        DiveMediaVideoLoad.shouldFailVideoRequest(
+            elapsedSeconds: elapsedSeconds,
+            hasSeenProgress: hasSeenProgress,
+            softTimeoutSeconds: softTimeoutSeconds,
+            hardTimeoutSeconds: hardTimeoutSeconds
+        )
+    }
+}
+
 /// Chooses whether a transcoded MP4 is uploaded, retried smaller, or abandoned.
 enum GoDiveSharedVideoExportPolicy: Sendable {
     nonisolated static let attemptOrder: [GoDiveSharedVideoExportTier] = [.fullHD, .hd720]
+
+    /// Encoder target under the Storage cap. AVFoundation may write slightly past `fileLengthLimit`.
+    nonisolated static func exportFileLengthLimit(
+        maxBytes: Int = GoDiveSharedMediaLimits.videoStorageMaxBytes
+    ) -> Int64 {
+        let margin = min(2_000_000, max(maxBytes / 10, 1))
+        return Int64(max(maxBytes - margin, 1))
+    }
 
     /// `exportedByteCount == nil` means the preset produced no file.
     nonisolated static func decision(

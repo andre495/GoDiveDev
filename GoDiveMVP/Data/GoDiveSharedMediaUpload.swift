@@ -8,10 +8,10 @@ import os
 /// Phase one never touches the expensive exports — it uploads stored 256 px preview bytes and
 /// checkpoints publish state after **every** item, so an interrupted publish resumes where it
 /// stopped instead of re-uploading. Content jobs carry only a Photos identifier; the queue exports
-/// (4096 px JPEG / 1080p MP4) lazily and patches Firestore when each object lands.
+/// one item at a time (4096 px JPEG / 1080p MP4) and uploads the previous file while the next
+/// one exports. Firestore is patched when the pass finishes.
 enum GoDiveSharedMediaUpload: Sendable {
     nonisolated private static let log = Logger(subsystem: "PrimoSoftware.GoDiveMVP", category: "FriendShareMediaUpload")
-    nonisolated private static let maxConcurrentContentUploads = 2
 
     struct ContentUploadJob: Sendable {
         var mediaID: UUID
@@ -256,7 +256,8 @@ enum GoDiveSharedMediaUpload: Sendable {
         ownerUID: String,
         activityID: UUID,
         userDefaults: UserDefaults = .standard,
-        userInitiated: Bool = false
+        userInitiated: Bool = false,
+        replaceExisting: Bool = true
     ) async {
         let jobs = pendingContentJobs(ownerUID: ownerUID, activityID: activityID)
         guard !jobs.isEmpty else { return }
@@ -265,7 +266,8 @@ enum GoDiveSharedMediaUpload: Sendable {
             activityID: activityID,
             jobs: jobs,
             userDefaults: userDefaults,
-            userInitiated: userInitiated
+            userInitiated: userInitiated,
+            replaceExisting: replaceExisting
         )
     }
 
@@ -315,57 +317,61 @@ enum GoDiveSharedMediaUpload: Sendable {
         userDefaults: UserDefaults,
         attemptGeneration: UInt64? = nil
     ) async {
-        guard allowsContentUpload(userDefaults: userDefaults) else {
-            finishContentAttempt(
-                ownerUID: ownerUID,
-                activityID: activityID,
-                gaveUp: true,
-                userDefaults: userDefaults,
-                attemptGeneration: attemptGeneration
-            )
-            return
-        }
+        // Waiting for Wi-Fi is not a failed upload. The next foreground or Wi-Fi return continues it.
+        guard allowsContentUpload(userDefaults: userDefaults) else { return }
 
         var patchedAnyRecord = false
         publishItemCounts(ownerUID: ownerUID, activityID: activityID)
 
-        await withTaskGroup(of: GoDiveSharedMediaPublishState.PublishedMediaRecord?.self) { group in
-            var iterator = jobs.makeIterator()
-            var inFlight = 0
-
-            func enqueueNext() {
-                guard !Task.isCancelled,
-                      inFlight < maxConcurrentContentUploads,
-                      let job = iterator.next()
-                else { return }
-                inFlight += 1
-                group.addTask {
-                    guard let record = await uploadContentJob(job, ownerUID: ownerUID, activityID: activityID)
-                    else { return nil }
-                    // Save this item before the next one finishes so a stall keeps the ones already done.
-                    guard checkpointContentItem(
-                        ownerUID: ownerUID,
-                        activityID: activityID,
-                        record: record
-                    ) else { return nil }
-                    return record
-                }
-            }
-
-            for _ in 0 ..< min(maxConcurrentContentUploads, jobs.count) {
-                enqueueNext()
-            }
-
-            for await record in group {
-                inFlight -= 1
-                if record != nil {
+        // One export at a time. The previous file uploads, and is checkpointed, while the next item exports.
+        var readyToUpload: PreparedSharedContent?
+        for job in jobs {
+            async let nextExport = prepareContentExport(job)
+            if let pendingUpload = readyToUpload {
+                async let uploaded = uploadPreparedContent(
+                    pendingUpload,
+                    ownerUID: ownerUID,
+                    activityID: activityID
+                )
+                let exported = await nextExport
+                if await uploaded {
                     patchedAnyRecord = true
                 }
-                enqueueNext()
+                if Task.isCancelled {
+                    if let exported {
+                        discardPreparedFile(exported)
+                    }
+                    return
+                }
+                readyToUpload = exported
+            } else {
+                let exported = await nextExport
+                if Task.isCancelled {
+                    if let exported {
+                        discardPreparedFile(exported)
+                    }
+                    return
+                }
+                readyToUpload = exported
+            }
+        }
+
+        if let readyToUpload {
+            if Task.isCancelled {
+                discardPreparedFile(readyToUpload)
+                return
+            }
+            if await uploadPreparedContent(
+                readyToUpload,
+                ownerUID: ownerUID,
+                activityID: activityID
+            ) {
+                patchedAnyRecord = true
             }
         }
 
         guard patchedAnyRecord, !Task.isCancelled else {
+            guard !Task.isCancelled else { return }
             finishRemainingContent(
                 ownerUID: ownerUID,
                 activityID: activityID,
@@ -508,7 +514,8 @@ enum GoDiveSharedMediaUpload: Sendable {
         let sessionOwns = GoDiveBuddyShareContinuedUpload.sessionOwns(activityID: activityID)
         guard GoDiveSharedMediaUploadFailurePolicy.shouldRecordFailure(
             hasPendingUpload: pending,
-            continuedSessionOwnsActivity: sessionOwns
+            continuedSessionOwnsActivity: sessionOwns,
+            networkAllowsContentUpload: allowsContentUpload(userDefaults: userDefaults)
         ) else { return }
         await recordContentUploadFailure(
             ownerUID: ownerUID,
@@ -534,7 +541,8 @@ enum GoDiveSharedMediaUpload: Sendable {
                 let sessionOwns = GoDiveBuddyShareContinuedUpload.sessionOwns(activityID: activityID)
                 guard GoDiveSharedMediaUploadFailurePolicy.shouldRecordFailure(
                     hasPendingUpload: superseded,
-                    continuedSessionOwnsActivity: sessionOwns
+                    continuedSessionOwnsActivity: sessionOwns,
+                    networkAllowsContentUpload: allowsContentUpload(userDefaults: userDefaults)
                 ) else {
                     suppressFailureWhileUploadContinues(
                         ownerUID: ownerUID,
@@ -603,8 +611,12 @@ enum GoDiveSharedMediaUpload: Sendable {
             activityID: activityID,
             generation: attemptGeneration
         )
-        let pending = attemptGeneration == nil
-            && await GoDiveSharedMediaUploadQueue.shared.hasPendingUpload(for: activityID)
+        let pending: Bool
+        if attemptGeneration == nil {
+            pending = await GoDiveSharedMediaUploadQueue.shared.hasPendingUpload(for: activityID)
+        } else {
+            pending = false
+        }
         guard sessionOwns || superseded || pending else { return }
         revertContentUploadFailure(
             ownerUID: ownerUID,
@@ -668,18 +680,21 @@ enum GoDiveSharedMediaUpload: Sendable {
         )
     }
 
-    nonisolated static func uploadContentJob(
-        _ job: ContentUploadJob,
-        ownerUID: String,
-        activityID: UUID
-    ) async -> GoDiveSharedMediaPublishState.PublishedMediaRecord? {
-        let contentURL: String?
-        let contentBytes: Int?
-        var width: Int?
-        var height: Int?
-        var durationSeconds: Double?
-        let exportFingerprint: String
+    private struct PreparedSharedContent: Sendable {
+        var job: ContentUploadJob
+        var jpeg: Data?
+        var video: GoDiveSharedVideoExportPayload?
+    }
 
+    nonisolated private static func discardPreparedFile(_ prepared: PreparedSharedContent) {
+        guard let fileURL = prepared.video?.fileURL else { return }
+        try? FileManager.default.removeItem(at: fileURL)
+    }
+
+    nonisolated private static func prepareContentExport(
+        _ job: ContentUploadJob
+    ) async -> PreparedSharedContent? {
+        guard !Task.isCancelled else { return nil }
         switch job.kind {
         case .photo:
             guard let jpeg = await GoDiveSharedMediaExport.exportPhotoContentJPEG(
@@ -690,6 +705,40 @@ enum GoDiveSharedMediaUpload: Sendable {
                 )
                 return nil
             }
+            return PreparedSharedContent(job: job, jpeg: jpeg, video: nil)
+        case .video:
+            guard let mp4 = await GoDiveSharedMediaExport.exportSharedVideoMP4(
+                photosLocalIdentifier: job.photosLocalIdentifier,
+                mediaID: job.mediaID
+            ) else { return nil }
+            guard !Task.isCancelled else {
+                try? FileManager.default.removeItem(at: mp4.fileURL)
+                return nil
+            }
+            return PreparedSharedContent(job: job, jpeg: nil, video: mp4)
+        }
+    }
+
+    /// Uploads one prepared item and checkpoints it before returning, so a later export stall
+    /// keeps items whose Storage upload already finished.
+    nonisolated private static func uploadPreparedContent(
+        _ prepared: PreparedSharedContent,
+        ownerUID: String,
+        activityID: UUID
+    ) async -> Bool {
+        defer { discardPreparedFile(prepared) }
+        guard !Task.isCancelled else { return false }
+
+        let job = prepared.job
+        let contentURL: String?
+        let contentBytes: Int?
+        var width: Int?
+        var height: Int?
+        var durationSeconds: Double?
+        let exportFingerprint: String
+
+        if let jpeg = prepared.jpeg {
+            exportFingerprint = GoDiveSharedMediaPublishState.sha256Hex(jpeg)
             contentURL = await GoDiveSharedMediaStorage.uploadTier(
                 ownerUID: ownerUID,
                 activityID: activityID,
@@ -701,40 +750,34 @@ enum GoDiveSharedMediaUpload: Sendable {
             let dimensions = GoDiveSharedMediaExport.jpegDimensions(jpeg)
             width = dimensions?.width
             height = dimensions?.height
-            exportFingerprint = GoDiveSharedMediaPublishState.sha256Hex(jpeg)
-        case .video:
-            do {
-                guard let mp4 = await GoDiveSharedMediaExport.exportSharedVideoMP4(
-                    photosLocalIdentifier: job.photosLocalIdentifier,
-                    mediaID: job.mediaID
-                ) else { return nil }
-                defer { try? FileManager.default.removeItem(at: mp4.fileURL) }
-                guard let fingerprint = GoDiveSharedMediaPublishState.sha256Hex(fileURL: mp4.fileURL) else {
-                    log.error(
-                        "Shared video fingerprint failed media=\(job.mediaID.uuidString, privacy: .private)"
-                    )
-                    return nil
-                }
-                contentURL = await GoDiveSharedMediaStorage.uploadFile(
-                    ownerUID: ownerUID,
-                    activityID: activityID,
-                    mediaID: job.mediaID,
-                    tier: .video,
-                    fileURL: mp4.fileURL
+        } else if let mp4 = prepared.video {
+            guard let fingerprint = GoDiveSharedMediaPublishState.sha256Hex(fileURL: mp4.fileURL) else {
+                log.error(
+                    "Shared video fingerprint failed media=\(job.mediaID.uuidString, privacy: .private)"
                 )
-                contentBytes = contentURL == nil ? nil : mp4.byteCount
-                width = mp4.width
-                height = mp4.height
-                durationSeconds = GoDiveSharedMediaLimits.maxSharedVideoDurationSeconds
-                exportFingerprint = fingerprint
+                return false
             }
+            exportFingerprint = fingerprint
+            contentURL = await GoDiveSharedMediaStorage.uploadFile(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                mediaID: job.mediaID,
+                tier: .video,
+                fileURL: mp4.fileURL
+            )
+            contentBytes = contentURL == nil ? nil : mp4.byteCount
+            width = mp4.width
+            height = mp4.height
+            durationSeconds = GoDiveSharedMediaLimits.maxSharedVideoDurationSeconds
+        } else {
+            return false
         }
 
         guard let contentURL else {
             log.error(
                 "Shared media content upload failed media=\(job.mediaID.uuidString, privacy: .private)"
             )
-            return nil
+            return false
         }
 
         let activity = GoDiveSharedMediaPublishState.loadActivityRecord(
@@ -742,7 +785,7 @@ enum GoDiveSharedMediaUpload: Sendable {
             activityID: activityID
         )
         guard var existing = GoDiveSharedMediaPublishState.record(for: job.mediaID, in: activity) else {
-            return nil
+            return false
         }
         existing.contentURL = contentURL
         existing.contentBytes = contentBytes
@@ -750,7 +793,11 @@ enum GoDiveSharedMediaUpload: Sendable {
         existing.height = height ?? existing.height
         existing.durationSeconds = durationSeconds ?? existing.durationSeconds
         existing.exportFingerprint = exportFingerprint
-        return existing
+        return checkpointContentItem(
+            ownerUID: ownerUID,
+            activityID: activityID,
+            record: existing
+        )
     }
 
     nonisolated static func patchFirestoreMediaItems(
@@ -835,10 +882,12 @@ actor GoDiveSharedMediaUploadQueue {
         activityID: UUID,
         jobs: [GoDiveSharedMediaUpload.ContentUploadJob],
         userDefaults: UserDefaults,
-        userInitiated: Bool = false
+        userInitiated: Bool = false,
+        replaceExisting: Bool = true
     ) async {
         guard !jobs.isEmpty else { return }
         let key = activityID.uuidString
+        if !replaceExisting, tasks[key] != nil { return }
         nextGeneration += 1
         let generation = nextGeneration
         tasks[key]?.task.cancel()

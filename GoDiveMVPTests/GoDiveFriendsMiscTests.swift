@@ -1355,7 +1355,13 @@ struct GoDiveFriendsMiscTests {
                 #expect(GoDiveBuddyShareBackgroundUploadPresentation.processingRequiresNetworkConnectivity())
                 #expect(!GoDiveBuddyShareBackgroundUploadPresentation.processingRequiresExternalPower())
                 #expect(GoDiveBuddyShareBackgroundUpload.processingEarliestInterval == 5 * 60)
-                #expect(!GoDiveBuddyShareBackgroundUploadPresentation.resumesContentUploadWithoutUserPrompt())
+                #expect(!GoDiveBuddyShareBackgroundUploadPresentation.upsertsRestartContentExport())
+                #expect(
+                    GoDiveBuddyShareBackgroundUploadPresentation.resumesInterruptedContent(.continueInterrupted)
+                )
+                #expect(
+                    !GoDiveBuddyShareBackgroundUploadPresentation.resumesInterruptedContent(.leaveUnfinished)
+                )
             }
             @Test func buddyShareContinuedUpload_submitsOnlyForAShareThePersonJustStarted() {
                 #expect(
@@ -1509,6 +1515,53 @@ struct GoDiveFriendsMiscTests {
                 ))
                 #expect(!GoDiveSharedMediaUploadFailurePolicy.shouldRecordFailure(
                     hasPendingUpload: true,
+                    continuedSessionOwnsActivity: true
+                ))
+                #expect(!GoDiveSharedMediaUploadFailurePolicy.shouldRecordFailure(
+                    hasPendingUpload: false,
+                    continuedSessionOwnsActivity: false,
+                    networkAllowsContentUpload: false
+                ))
+                #expect(GoDiveSharedMediaUploadFailurePolicy.shouldResumeInterruptedContent(
+                    allowsResume: true,
+                    hasIncompleteContent: true,
+                    contentUploadGaveUp: false,
+                    hasPendingUpload: false,
+                    continuedSessionOwnsActivity: false
+                ))
+                #expect(!GoDiveSharedMediaUploadFailurePolicy.shouldResumeInterruptedContent(
+                    allowsResume: false,
+                    hasIncompleteContent: true,
+                    contentUploadGaveUp: false,
+                    hasPendingUpload: false,
+                    continuedSessionOwnsActivity: false
+                ))
+                #expect(!GoDiveSharedMediaUploadFailurePolicy.shouldResumeInterruptedContent(
+                    allowsResume: true,
+                    hasIncompleteContent: true,
+                    contentUploadGaveUp: true,
+                    hasPendingUpload: false,
+                    continuedSessionOwnsActivity: false
+                ))
+                #expect(!GoDiveSharedMediaUploadFailurePolicy.shouldResumeInterruptedContent(
+                    allowsResume: true,
+                    hasIncompleteContent: false,
+                    contentUploadGaveUp: false,
+                    hasPendingUpload: false,
+                    continuedSessionOwnsActivity: false
+                ))
+                #expect(!GoDiveSharedMediaUploadFailurePolicy.shouldResumeInterruptedContent(
+                    allowsResume: true,
+                    hasIncompleteContent: true,
+                    contentUploadGaveUp: false,
+                    hasPendingUpload: true,
+                    continuedSessionOwnsActivity: false
+                ))
+                #expect(!GoDiveSharedMediaUploadFailurePolicy.shouldResumeInterruptedContent(
+                    allowsResume: true,
+                    hasIncompleteContent: true,
+                    contentUploadGaveUp: false,
+                    hasPendingUpload: false,
                     continuedSessionOwnsActivity: true
                 ))
                 #expect(GoDiveSharedMediaUploadQueueSlot.shouldRelease(

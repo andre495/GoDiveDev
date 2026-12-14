@@ -29,8 +29,7 @@ nonisolated struct GoDiveSharedMediaPublishedMediaRecord: Codable, Equatable, Se
 
 nonisolated struct GoDiveSharedMediaActivityRecord: Equatable, Sendable {
     var items: [GoDiveSharedMediaPublishedMediaRecord]
-    /// `nil` on publish blobs saved before failure tracking (treat as a stuck legacy share).
-    /// `false` while a content attempt may still resume. `true` after an attempt gave up.
+    /// `nil` or `false` while a content attempt may still resume. `true` after an item failed export or upload.
     var contentUploadGaveUp: Bool?
     var activityLabel: String?
 

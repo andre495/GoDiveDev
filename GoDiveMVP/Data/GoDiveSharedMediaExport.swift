@@ -90,8 +90,7 @@ enum GoDiveSharedMediaExport: Sendable {
 
     /// 1080p / 30 s MP4 for the content tier, falling back to 720p (background queue).
     ///
-    /// PhotoKit load is serialized on **`DiveMediaVideoPhotoKitGate`**. Transcode runs after the gate
-    /// is released so a second clip can start fetching while this file encodes.
+    /// The Photos load uses a medium rendition and does not take the Home carousel PhotoKit gate.
     nonisolated static func exportSharedVideoMP4(
         photosLocalIdentifier: String,
         mediaID: UUID
@@ -102,12 +101,19 @@ enum GoDiveSharedMediaExport: Sendable {
             return nil
         }
         #if canImport(Photos) && canImport(AVFoundation)
-        let asset = await DiveMediaVideoPhotoKitGate.withExclusiveAccess {
-            await DiveMediaReferenceLoader.loadVideoAssetForBackgroundExport(
-                localIdentifier: localID,
-                quality: .fullQuality
+        let asset: AVAsset?
+        if GoDiveSharedVideoPhotoKitLoad.usesHomeCarouselPhotoKitGate {
+            asset = await DiveMediaVideoPhotoKitGate.withExclusiveAccess {
+                await DiveMediaReferenceLoader.loadVideoAssetForBackgroundExport(
+                    localIdentifier: localID
+                )
+            }
+        } else {
+            asset = await DiveMediaReferenceLoader.loadVideoAssetForBackgroundExport(
+                localIdentifier: localID
             )
         }
+        guard !Task.isCancelled else { return nil }
         guard let asset else {
             logExportFailure(.assetUnavailable, mediaID: mediaID)
             return nil
@@ -284,6 +290,8 @@ enum GoDiveSharedMediaExport: Sendable {
         export.outputURL = outputURL
         export.outputFileType = .mp4
         export.shouldOptimizeForNetworkUse = true
+        // Bitrate follows the cap during the encode, so an oversize 1080p file is not finished and discarded.
+        export.fileLengthLimit = GoDiveSharedVideoExportPolicy.exportFileLengthLimit()
 
         if #available(iOS 18.0, *) {
             do {

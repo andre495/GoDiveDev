@@ -119,7 +119,8 @@ private struct ProductionAppRoot: View {
                         Task {
                             await GoDiveBuddyShareBackgroundUpload.resumePendingWork(
                                 ownerProfileID: ownerID,
-                                modelContext: ModelContext(container)
+                                modelContext: ModelContext(container),
+                                contentResume: .continueInterrupted
                             )
                         }
                         Task { @MainActor in
@@ -159,7 +160,8 @@ private struct ProductionAppRoot: View {
                         Task {
                             await GoDiveBuddyShareBackgroundUpload.resumePendingWork(
                                 ownerProfileID: ownerID,
-                                modelContext: ModelContext(container)
+                                modelContext: ModelContext(container),
+                                contentResume: .leaveUnfinished
                             )
                         }
                     }
