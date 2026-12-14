@@ -5,7 +5,18 @@ import FirebaseFirestore
 import AuthenticationServices
 import os
 
-/// Permanently removes the signed-in diver’s local SwiftData (CloudKit-synced), Firestore social profile, Firebase Auth user, and Apple Sign in tokens.
+/// Runs Garmin token removal before the rest of the cloud wipe so a failure leaves the account intact.
+enum AccountDeletionRemoteOrder {
+    static func wipe(
+        deleteGarminTokens: () async throws -> Void,
+        continueDeletion: () async throws -> Void
+    ) async throws {
+        try await deleteGarminTokens()
+        try await continueDeletion()
+    }
+}
+
+/// Permanently removes the signed-in diver’s local SwiftData (CloudKit-synced), Firestore social profile, Firebase Auth user, Apple Sign in tokens, and stored Garmin tokens.
 enum GoDiveAccountDeletion: Sendable {
 
     private nonisolated static let log = Logger(subsystem: "PrimoSoftware.GoDiveMVP", category: "AccountDeletion")
@@ -15,6 +26,7 @@ enum GoDiveAccountDeletion: Sendable {
         case missingAppleAuthorizationCode
         case missingFirebaseUser
         case firestoreFailed(String)
+        case garminTokensFailed
         case appleRevokeFailed(String)
         case firebaseDeleteFailed(String)
         case localDeleteFailed(String)
@@ -28,6 +40,7 @@ enum GoDiveAccountDeletion: Sendable {
             case .missingFirebaseUser:
                 return "Firebase session missing. Sign in again, then retry delete."
             case .firestoreFailed,
+                 .garminTokensFailed,
                  .appleRevokeFailed,
                  .firebaseDeleteFailed,
                  .localDeleteFailed:
@@ -42,6 +55,7 @@ enum GoDiveAccountDeletion: Sendable {
             case .missingAppleAuthorizationCode: return "missingAppleCode"
             case .missingFirebaseUser: return "missingFirebaseUser"
             case .firestoreFailed: return "firestore"
+            case .garminTokensFailed: return "garminTokens"
             case .appleRevokeFailed: return "appleRevoke"
             case .firebaseDeleteFailed: return "firebaseDelete"
             case .localDeleteFailed: return "localDelete"
@@ -77,12 +91,19 @@ enum GoDiveAccountDeletion: Sendable {
                     appleCredential: appleCredential,
                     rawNonce: rawNonce
                 )
-                await GoDiveFriendGraphService.deleteAllSocialGraphForCurrentUser()
-                await GoDiveSharedDiveProjectionSync.deleteAllSharedDivesForCurrentUser()
-                try await deleteFirestoreSocialProfileIfNeeded()
-                await GoDiveFirebaseProfilePhotoStorage.deleteProfilePhotoIfPresent()
-                await GoDiveFirebaseProfileHeroStorage.deleteAllHeroMediaIfPresent()
-                try await revokeAppleTokenAndDeleteFirebaseUser(authorizationCode: authCode)
+                try await AccountDeletionRemoteOrder.wipe(
+                    deleteGarminTokens: {
+                        try await deleteStoredGarminConnection()
+                    },
+                    continueDeletion: {
+                        await GoDiveFriendGraphService.deleteAllSocialGraphForCurrentUser()
+                        await GoDiveSharedDiveProjectionSync.deleteAllSharedDivesForCurrentUser()
+                        try await deleteFirestoreSocialProfileIfNeeded()
+                        await GoDiveFirebaseProfilePhotoStorage.deleteProfilePhotoIfPresent()
+                        await GoDiveFirebaseProfileHeroStorage.deleteAllHeroMediaIfPresent()
+                        try await revokeAppleTokenAndDeleteFirebaseUser(authorizationCode: authCode)
+                    }
+                )
             }
 
             do {
@@ -141,6 +162,20 @@ enum GoDiveAccountDeletion: Sendable {
             fullName: appleCredential.fullName
         )
         _ = try await user.reauthenticate(with: credential)
+    }
+
+    /// Removes server-side Garmin tokens while the Firebase user still exists.
+    /// The client cannot delete `garminConnections` itself.
+    @MainActor
+    static func deleteStoredGarminConnection() async throws {
+        guard Auth.auth().currentUser != nil else { return }
+        do {
+            try await GarminFirebaseConnectTransport().disconnect()
+            UserDefaults.standard.set(false, forKey: AppUserSettings.garminConnectedKey)
+        } catch {
+            log.error("Garmin token deletion failed")
+            throw DeletionError.garminTokensFailed
+        }
     }
 
     @MainActor

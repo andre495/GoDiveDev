@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated:** August 7, 2026  
+**Last updated:** December 14, 2026  
 **Applies to:** the GoDive website ([godiveios.com](https://godiveios.com)) and the GoDive iOS app  
 **Operator:** Primo Software (“we,” “us,” or “our”)
 
@@ -117,6 +117,9 @@ Your **featured Profile header media** (tagged photo or video) may be uploaded t
 - Deletes your Firebase social directory, friendships, invites, and friend-visible dive projections (and opt-in shared media previews)  
 - Deletes your on-device dive log and related user data (including the diagnostic-events journal for your account); private CloudKit sync mirrors those deletes when enabled  
 - Clears Keychain session identifiers and signs you out  
+- Deletes stored Garmin tokens, the Garmin user id link, and any FIT files still waiting to import  
+
+Imported dives and snorkels are part of the on-device log and are deleted with the account.
 
 Catalog reference data that ships with the app may remain on the device. Local crash reports live in a separate diagnostics store — clear them under **Settings → Crash Reports** if you want them removed.
 

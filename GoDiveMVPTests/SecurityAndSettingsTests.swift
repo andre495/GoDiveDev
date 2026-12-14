@@ -60,6 +60,33 @@ struct SecurityAndSettingsTests {
                 GoDiveAccountDeletion.DeletionError.firestoreFailed("secret stack").errorDescription
                     == GoDiveUserFacingError.accountDeletionFailed
             )
+            let garminFailure = GoDiveAccountDeletion.DeletionError.garminTokensFailed
+            #expect(garminFailure.errorDescription == GoDiveUserFacingError.accountDeletionFailed)
+            #expect(garminFailure.securityEventDetail == "garminTokens")
+            #expect(garminFailure.errorDescription?.localizedCaseInsensitiveContains("token") != true)
+        }
+
+        @Test @MainActor
+        func accountDeletion_removesGarminTokensBeforeOtherCloudData() async throws {
+            var order: [String] = []
+            try await AccountDeletionRemoteOrder.wipe(
+                deleteGarminTokens: { order.append("garmin") },
+                continueDeletion: { order.append("rest") }
+            )
+            #expect(order == ["garmin", "rest"])
+        }
+
+        @Test @MainActor
+        func accountDeletion_stopsWhenGarminTokensCannotBeRemoved() async {
+            struct Stop: Error {}
+            var continued = false
+            await #expect(throws: Stop.self) {
+                try await AccountDeletionRemoteOrder.wipe(
+                    deleteGarminTokens: { throw Stop() },
+                    continueDeletion: { continued = true }
+                )
+            }
+            #expect(continued == false)
         }
 
         @Test func appUserSettings_automaticallyRenumberDivesKey_matchesAppStorage() {
