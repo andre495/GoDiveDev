@@ -49,6 +49,17 @@ enum TripActivitySharePresentation: Sendable {
         return localTripID.uuidString
     }
 
+    /// Owner of the canonical shared trip. An accepted copy points at the sharer; the creator points at the signed-in user.
+    nonisolated static func sharedTripOwnerUID(
+        currentUID: String,
+        sharedFromFirebaseUID: String?
+    ) -> String {
+        let sharer = sharedFromFirebaseUID?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !sharer.isEmpty { return sharer }
+        return currentUID.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// Sharing stays on until the member sets the trip toggle. A missing or zeroed flag from an older install is not an opt-out.
     nonisolated static func effectiveSharesActivities(
         sharesActivities: Bool,

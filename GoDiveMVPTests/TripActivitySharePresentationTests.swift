@@ -113,6 +113,27 @@ struct TripActivitySharePresentationTests {
         )
     }
 
+    @Test func sharedTripOwnerUIDPointsInviteesAtTheSharer() {
+        #expect(
+            TripActivitySharePresentation.sharedTripOwnerUID(
+                currentUID: " dre ",
+                sharedFromFirebaseUID: nil
+            ) == "dre"
+        )
+        #expect(
+            TripActivitySharePresentation.sharedTripOwnerUID(
+                currentUID: "kathleen",
+                sharedFromFirebaseUID: "  "
+            ) == "kathleen"
+        )
+        #expect(
+            TripActivitySharePresentation.sharedTripOwnerUID(
+                currentUID: "kathleen",
+                sharedFromFirebaseUID: "dre"
+            ) == "dre"
+        )
+    }
+
     @Test func memberListExcludesTheSignedInUserAndDropsOptOuts() {
         let members = TripActivitySharePresentation.memberUIDs(
             from: .init(

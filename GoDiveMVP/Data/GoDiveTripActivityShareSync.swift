@@ -11,6 +11,8 @@ enum GoDiveTripActivityShareSync: Sendable {
     nonisolated static let subcollection = "tripActivityShares"
     nonisolated static let activitiesSubcollection = "activities"
     nonisolated static let shareActivitiesField = "shareActivities"
+    /// Canonical trip owner. Rules use this to find `sharedTrips.activityMemberUIDs` when the reader is not friends with the publisher.
+    nonisolated static let sharedTripOwnerUIDField = "sharedTripOwnerUID"
     /// Parent doc version. Activity rows use the shared-dive projection schema, which can move independently.
     nonisolated static let parentSchemaVersion = 1
 
@@ -145,7 +147,10 @@ enum GoDiveTripActivityShareSync: Sendable {
     }
 
     @MainActor
-    private static func clearActivities(parent: DocumentReference) async {
+    private static func clearActivities(
+        parent: DocumentReference,
+        sharedTripOwnerUID: String
+    ) async {
         do {
             let existing = try await parent.collection(activitiesSubcollection).getDocuments()
             for document in existing.documents {
@@ -154,6 +159,7 @@ enum GoDiveTripActivityShareSync: Sendable {
             try await parent.setData(
                 [
                     shareActivitiesField: false,
+                    sharedTripOwnerUIDField: sharedTripOwnerUID,
                     "schemaVersion": parentSchemaVersion,
                     "updatedAt": FieldValue.serverTimestamp(),
                 ],
@@ -416,6 +422,10 @@ enum GoDiveTripActivityShareSync: Sendable {
         guard isLatest() else { return }
 
         let parent = activitiesParent(ownerUID: uid, canonicalTripID: canonicalID)
+        let tripOwnerUID = TripActivitySharePresentation.sharedTripOwnerUID(
+            currentUID: uid,
+            sharedFromFirebaseUID: trip.sharedFromFirebaseUID
+        )
         let publish = TripActivitySharePresentation.shouldPublish(
             isSharedTrip: shared,
             sharesActivities: trip.sharesActivitiesWithTripBuddies,
@@ -423,7 +433,7 @@ enum GoDiveTripActivityShareSync: Sendable {
         )
 
         if !publish {
-            await clearActivities(parent: parent)
+            await clearActivities(parent: parent, sharedTripOwnerUID: tripOwnerUID)
             if trip.didPublishTripActivities {
                 trip.didPublishTripActivities = false
                 try? modelContext.save()
@@ -461,6 +471,7 @@ enum GoDiveTripActivityShareSync: Sendable {
             try await parent.setData(
                 [
                     shareActivitiesField: true,
+                    sharedTripOwnerUIDField: tripOwnerUID,
                     "schemaVersion": parentSchemaVersion,
                     "updatedAt": FieldValue.serverTimestamp(),
                 ],

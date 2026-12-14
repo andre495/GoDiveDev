@@ -128,25 +128,70 @@ service cloud.firestore {
         allow update: if false;
       }
 
-      // Shared trip details — owner writes canonical title/dates/countries/sites;
-      // active friends (or owner) may read so invitees can materialize / stay in sync.
+      // True when the signed-in user is listed on the owner's canonical shared trip.
+      function isListedOnSharedTrip(ownerUID, tripId) {
+        let path = /databases/$(database)/documents/users/$(ownerUID)/sharedTrips/$(tripId);
+        return ownerUID is string
+          && ownerUID.size() > 0
+          && exists(path)
+          && get(path).data.activityMemberUIDs is list
+          && request.auth.uid in get(path).data.activityMemberUIDs;
+      }
+
+      // Owner UID stored on a member's tripActivityShares parent. Empty when that doc has no pointer yet.
+      function storedTripOwnerUID(publisherUID, tripId) {
+        let path = /databases/$(database)/documents/users/$(publisherUID)/tripActivityShares/$(tripId);
+        return exists(path) && get(path).data.sharedTripOwnerUID is string
+          ? get(path).data.sharedTripOwnerUID
+          : '';
+      }
+
+      // Publisher, an active friend of the publisher, or any member of the shared trip.
+      function canReadTripActivityShare(publisherUID, tripId, ownerUID) {
+        return signedIn() && (
+          request.auth.uid == publisherUID
+          || areFriends(request.auth.uid, publisherUID)
+          || isListedOnSharedTrip(publisherUID, tripId)
+          || isListedOnSharedTrip(ownerUID, tripId)
+        );
+      }
+
+      // Shared trip details — owner writes canonical title/dates/countries/sites.
+      // Friends and listed trip members may read so invitees can materialize / stay in sync.
       match /sharedTrips/{tripId} {
         allow read: if signedIn()
-          && (request.auth.uid == userId || areFriends(request.auth.uid, userId));
+          && (
+            request.auth.uid == userId
+            || areFriends(request.auth.uid, userId)
+            || (
+              resource.data.activityMemberUIDs is list
+              && request.auth.uid in resource.data.activityMemberUIDs
+            )
+          );
         allow create, update, delete: if signedIn() && request.auth.uid == userId;
       }
 
-      // Per-trip activity projections — owner writes; active friends read.
+      // Per-trip activity projections — owner writes.
+      // Trip members can read even when they are not friends with the publisher.
       // shareActivities defaults on; opt-out deletes activity docs and sets the flag false.
       // Notes are not written. Media URLs are included while sharing is on.
+      // sharedTripOwnerUID points at the canonical sharedTrips owner.
       match /tripActivityShares/{tripId} {
-        allow read: if signedIn()
-          && (request.auth.uid == userId || areFriends(request.auth.uid, userId));
+        allow read: if canReadTripActivityShare(
+          userId,
+          tripId,
+          'sharedTripOwnerUID' in resource.data && resource.data.sharedTripOwnerUID is string
+            ? resource.data.sharedTripOwnerUID
+            : ''
+        );
         allow create, update, delete: if signedIn() && request.auth.uid == userId;
 
         match /activities/{activityId} {
-          allow read: if signedIn()
-            && (request.auth.uid == userId || areFriends(request.auth.uid, userId));
+          allow read: if canReadTripActivityShare(
+            userId,
+            tripId,
+            storedTripOwnerUID(userId, tripId)
+          );
           allow create, update, delete: if signedIn() && request.auth.uid == userId;
         }
       }
