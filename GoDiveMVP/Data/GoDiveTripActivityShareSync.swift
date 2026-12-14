@@ -5,10 +5,14 @@ import os
 import SwiftData
 
 /// Publishes and reads per-member trip activity projections (`users/{uid}/tripActivityShares/{tripId}`).
+///
+/// Documents newer than this build’s schema are skipped. A member still on the previous app has no parent doc; their friend-shared dives in the trip dates are used instead.
 enum GoDiveTripActivityShareSync: Sendable {
     nonisolated static let subcollection = "tripActivityShares"
     nonisolated static let activitiesSubcollection = "activities"
     nonisolated static let shareActivitiesField = "shareActivities"
+    /// Parent doc version. Activity rows use the shared-dive projection schema, which can move independently.
+    nonisolated static let parentSchemaVersion = 1
 
     private static let log = Logger(subsystem: "PrimoSoftware.GoDiveMVP", category: "TripActivityShare")
 
@@ -23,99 +27,27 @@ enum GoDiveTripActivityShareSync: Sendable {
         for trip: DiveTrip,
         modelContext: ModelContext
     ) async {
-        GoDiveFirebaseBootstrap.configureIfNeeded()
-        guard GoDiveFirebaseBootstrap.isConfigured else { return }
-        guard let uid = Auth.auth().currentUser?.uid, !uid.isEmpty else { return }
-        guard let ownerID = trip.ownerProfileID else { return }
-
-        let shared = TripActivitySharePresentation.isSharedTrip(
-            isAcceptedInvitee: DiveTripShareLineagePresentation.isAcceptedInvite(trip),
-            sharedWithFriendCount: trip.sharedWithFriendUIDs.count,
-            goDiveBuddyCount: TripActivitySharePresentation.goDiveBuddyCount(
-                linkedUIDs: DiveTripPlannedBuddyLinking.plannedBuddies(for: trip).map {
-                    DiveBuddyFriendLinkPresentation.linkedFirebaseUID(for: $0)
-                }
-            )
-        )
-        guard TripActivitySharePresentation.shouldSyncRemote(
-            isSharedTrip: shared,
-            didPublishTripActivities: trip.didPublishTripActivities
-        ) else { return }
-
-        let canonicalID = TripActivitySharePresentation.canonicalTripID(
-            localTripID: trip.id,
-            sharedTripSourceID: trip.sharedTripSourceID
-        )
-        if !DiveTripShareLineagePresentation.isSharedInviteeCopy(trip),
-           !trip.sharedWithFriendUIDs.isEmpty {
-            await GoDiveTripShareSync.publishActivityMemberUIDs(ownerUID: uid, trip: trip)
+        let tripID = trip.id
+        let requestID = UUID()
+        publishRequests[tripID] = requestID
+        let previous = publishChains[tripID]
+        let task = Task { @MainActor in
+            await previous?.value
+            guard publishRequests[tripID] == requestID else { return }
+            await performSync(tripID: tripID, requestID: requestID, modelContext: modelContext)
         }
-        let parent = activitiesParent(ownerUID: uid, canonicalTripID: canonicalID)
-        let publish = TripActivitySharePresentation.shouldPublish(
-            isSharedTrip: shared,
-            sharesActivities: trip.sharesActivitiesWithTripBuddies
-        )
-
-        if !publish {
-            await clearActivities(parent: parent)
-            if trip.didPublishTripActivities {
-                trip.didPublishTripActivities = false
-                try? modelContext.save()
-            }
-            return
-        }
-
-        let snorkels = snorkelsInWindow(for: trip, ownerID: ownerID, modelContext: modelContext)
-        let dives = trip.linkedActivities.filter { $0.ownerProfileID == ownerID }
-        let keepIDs = Set(dives.map(\.id.uuidString) + snorkels.map(\.id.uuidString))
-
-        do {
-            let existing = try await parent.collection(activitiesSubcollection).getDocuments()
-            for document in existing.documents where !keepIDs.contains(document.documentID) {
-                try await document.reference.delete()
-            }
-            for dive in dives {
-                guard !Task.isCancelled else { return }
-                let fields = await GoDiveSharedDiveProjectionSync.tripActivityShareFields(
-                    from: dive,
-                    ownerUID: uid,
-                    modelContext: modelContext
-                )
-                try await parent.collection(activitiesSubcollection)
-                    .document(dive.id.uuidString)
-                    .setData(fields, merge: true)
-            }
-            for snorkel in snorkels {
-                guard !Task.isCancelled else { return }
-                let fields = await GoDiveSharedDiveProjectionSync.tripActivityShareFields(
-                    from: snorkel,
-                    ownerUID: uid,
-                    modelContext: modelContext
-                )
-                try await parent.collection(activitiesSubcollection)
-                    .document(snorkel.id.uuidString)
-                    .setData(fields, merge: true)
-            }
-            try await parent.setData(
-                [
-                    shareActivitiesField: true,
-                    "schemaVersion": 1,
-                    "updatedAt": FieldValue.serverTimestamp(),
-                ],
-                merge: true
-            )
-            if !trip.didPublishTripActivities {
-                trip.didPublishTripActivities = true
-                try? modelContext.save()
-            }
-        } catch {
-            log.error("Trip activity share publish failed: \(String(describing: error), privacy: .private)")
+        publishChains[tripID] = task
+        await task.value
+        if publishRequests[tripID] == requestID {
+            publishChains[tripID] = nil
         }
     }
 
     nonisolated static func fetchMemberActivities(
         canonicalTripID: String,
-        memberUIDs: [String]
+        memberUIDs: [String],
+        tripStart: Date,
+        tripEnd: Date
     ) async -> [MemberActivities] {
         GoDiveFirebaseBootstrap.configureIfNeeded()
         guard GoDiveFirebaseBootstrap.isConfigured else { return [] }
@@ -128,7 +60,12 @@ enum GoDiveTripActivityShareSync: Sendable {
         await withTaskGroup(of: MemberActivities?.self) { group in
             for uid in memberUIDs {
                 group.addTask {
-                    await fetchOneMember(ownerUID: uid, canonicalTripID: tripID)
+                    await fetchOneMember(
+                        ownerUID: uid,
+                        canonicalTripID: tripID,
+                        tripStart: tripStart,
+                        tripEnd: tripEnd
+                    )
                 }
             }
             for await member in group {
@@ -145,23 +82,57 @@ enum GoDiveTripActivityShareSync: Sendable {
 
     private static func fetchOneMember(
         ownerUID: String,
-        canonicalTripID: String
+        canonicalTripID: String,
+        tripStart: Date,
+        tripEnd: Date
     ) async -> MemberActivities? {
         let uid = ownerUID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !uid.isEmpty else { return nil }
         let parent = activitiesParent(ownerUID: uid, canonicalTripID: canonicalTripID)
         do {
             let parentSnap = try await parent.getDocument()
-            if parentSnap.exists, parentSnap.data()?[shareActivitiesField] as? Bool == false {
+            let parentData = parentSnap.data() ?? [:]
+            let optedOut = TripActivitySharePresentation.memberOptedOutOfTripActivities(
+                parentExists: parentSnap.exists,
+                parentSchemaVersion: GoDiveDocumentSchemaCompatibility.schemaVersion(in: parentData),
+                maxParentSchemaVersion: parentSchemaVersion,
+                shareActivities: optionalBool(parentData[shareActivitiesField])
+            )
+            if optedOut {
                 return MemberActivities(friendUID: uid, optedOut: true, dives: [])
             }
             let snap = try await parent.collection(activitiesSubcollection).getDocuments()
-            let dives = snap.documents.map {
-                GoDiveSharedDiveProjectionMapping.parseFriendVisibleDive(
-                    id: $0.documentID,
-                    data: $0.data()
+            var sawNewerSchema = false
+            var tripScoped: [GoDiveSharedDiveProjectionMapping.FriendVisibleDive] = []
+            tripScoped.reserveCapacity(snap.documents.count)
+            for document in snap.documents {
+                let data = document.data()
+                let version = GoDiveDocumentSchemaCompatibility.schemaVersion(in: data)
+                guard GoDiveDocumentSchemaCompatibility.isReadable(
+                    schemaVersion: version,
+                    maxSupported: GoDiveSharedDiveProjectionMapping.schemaVersion
+                ) else {
+                    sawNewerSchema = true
+                    continue
+                }
+                tripScoped.append(
+                    GoDiveSharedDiveProjectionMapping.parseFriendVisibleDive(
+                        id: document.documentID,
+                        data: data
+                    )
                 )
             }
+            let legacy = tripScoped.isEmpty && !parentSnap.exists && !sawNewerSchema
+                ? await GoDiveSharedDiveProjectionSync.fetchFriendSharedDives(friendUID: uid)
+                : []
+            let dives = TripDetailBuddyActivitiesPresentation.activitiesForSharedTrip(
+                tripScoped: tripScoped,
+                optedOut: false,
+                parentExists: parentSnap.exists,
+                legacyFriendFeed: legacy,
+                tripStart: tripStart,
+                tripEnd: tripEnd
+            )
             return MemberActivities(
                 friendUID: uid,
                 optedOut: false,
@@ -183,7 +154,7 @@ enum GoDiveTripActivityShareSync: Sendable {
             try await parent.setData(
                 [
                     shareActivitiesField: false,
-                    "schemaVersion": 1,
+                    "schemaVersion": parentSchemaVersion,
                     "updatedAt": FieldValue.serverTimestamp(),
                 ],
                 merge: true
@@ -224,7 +195,7 @@ enum GoDiveTripActivityShareSync: Sendable {
         return snorkels.filter { allowed.contains($0.id) }
     }
 
-    /// Shared trips whose published activities changed with this save (linked dives, in-window snorkels, their media and sightings).
+    /// Shared trips whose published activities changed with this save (linked or in-window dives, in-window snorkels, their media and sightings).
     @MainActor
     static func affectedTripIDs(
         from models: [any PersistentModel],
@@ -240,6 +211,34 @@ enum GoDiveTripActivityShareSync: Sendable {
         func consider(_ trip: DiveTrip?) {
             guard let trip, trip.ownerProfileID == ownerProfileID, shouldSync(trip) else { return }
             ids.insert(trip.id)
+        }
+
+        func considerLink(_ link: DiveTripActivityLink) {
+            if let trip = link.trip {
+                consider(trip)
+                return
+            }
+            guard let tripID = link.tripID else { return }
+            consider(trips.first { $0.id == tripID })
+        }
+
+        func considerOwnedDive(_ dive: DiveActivity) {
+            guard dive.ownerProfileID == ownerProfileID else { return }
+            let links = dive.tripActivityLinks
+            if links.isEmpty {
+                for trip in shared where DiveTripDateRange.contains(
+                    dive.startTime,
+                    start: trip.startDate,
+                    end: trip.endDate,
+                    calendar: calendar
+                ) {
+                    ids.insert(trip.id)
+                }
+            } else {
+                for link in links {
+                    considerLink(link)
+                }
+            }
         }
 
         func considerSnorkel(_ snorkel: SnorkelActivity) {
@@ -259,28 +258,21 @@ enum GoDiveTripActivityShareSync: Sendable {
             case let trip as DiveTrip:
                 consider(trip)
             case let link as DiveTripActivityLink:
-                consider(link.trip)
+                considerLink(link)
             case let dive as DiveActivity:
-                guard dive.ownerProfileID == ownerProfileID else { continue }
-                for link in dive.tripActivityLinks {
-                    consider(link.trip)
-                }
+                considerOwnedDive(dive)
             case let snorkel as SnorkelActivity:
                 considerSnorkel(snorkel)
             case let sighting as SightingInstance:
                 if let dive = sighting.diveActivity {
-                    for link in dive.tripActivityLinks {
-                        consider(link.trip)
-                    }
+                    considerOwnedDive(dive)
                 }
                 if let snorkel = sighting.snorkelActivity {
                     considerSnorkel(snorkel)
                 }
             case let photo as DiveMediaPhoto:
                 if let dive = photo.dive {
-                    for link in dive.tripActivityLinks {
-                        consider(link.trip)
-                    }
+                    considerOwnedDive(dive)
                 }
             case let photo as SnorkelMediaPhoto:
                 if let snorkel = photo.snorkelActivity {
@@ -375,6 +367,192 @@ enum GoDiveTripActivityShareSync: Sendable {
             || model is SightingInstance
             || model is DiveMediaPhoto
             || model is SnorkelMediaPhoto
+    }
+
+    @MainActor
+    private static var publishRequests: [UUID: UUID] = [:]
+    @MainActor
+    private static var publishChains: [UUID: Task<Void, Never>] = [:]
+
+    @MainActor
+    private static func performSync(
+        tripID: UUID,
+        requestID: UUID,
+        modelContext: ModelContext
+    ) async {
+        func isLatest() -> Bool { publishRequests[tripID] == requestID }
+
+        GoDiveFirebaseBootstrap.configureIfNeeded()
+        guard GoDiveFirebaseBootstrap.isConfigured else { return }
+        guard let uid = Auth.auth().currentUser?.uid, !uid.isEmpty else { return }
+        guard let trip = (try? modelContext.fetch(FetchDescriptor<DiveTrip>()))?.first(where: { $0.id == tripID }) else {
+            return
+        }
+        guard let ownerID = trip.ownerProfileID else { return }
+        guard isLatest() else { return }
+
+        let shared = TripActivitySharePresentation.isSharedTrip(
+            isAcceptedInvitee: DiveTripShareLineagePresentation.isAcceptedInvite(trip),
+            sharedWithFriendCount: trip.sharedWithFriendUIDs.count,
+            goDiveBuddyCount: TripActivitySharePresentation.goDiveBuddyCount(
+                linkedUIDs: DiveTripPlannedBuddyLinking.plannedBuddies(for: trip).map {
+                    DiveBuddyFriendLinkPresentation.linkedFirebaseUID(for: $0)
+                }
+            )
+        )
+        guard TripActivitySharePresentation.shouldSyncRemote(
+            isSharedTrip: shared,
+            didPublishTripActivities: trip.didPublishTripActivities
+        ) else { return }
+
+        let canonicalID = TripActivitySharePresentation.canonicalTripID(
+            localTripID: trip.id,
+            sharedTripSourceID: trip.sharedTripSourceID
+        )
+        if !DiveTripShareLineagePresentation.isSharedInviteeCopy(trip),
+           !trip.sharedWithFriendUIDs.isEmpty {
+            await GoDiveTripShareSync.publishActivityMemberUIDs(ownerUID: uid, trip: trip)
+        }
+        guard isLatest() else { return }
+
+        let parent = activitiesParent(ownerUID: uid, canonicalTripID: canonicalID)
+        let publish = TripActivitySharePresentation.shouldPublish(
+            isSharedTrip: shared,
+            sharesActivities: trip.sharesActivitiesWithTripBuddies,
+            preferenceConfigured: trip.hasTripActivitySharePreference
+        )
+
+        if !publish {
+            await clearActivities(parent: parent)
+            if trip.didPublishTripActivities {
+                trip.didPublishTripActivities = false
+                try? modelContext.save()
+            }
+            return
+        }
+
+        if !trip.hasTripActivitySharePreference {
+            trip.sharesActivitiesWithTripBuddies = true
+            trip.hasTripActivitySharePreference = true
+            try? modelContext.save()
+        }
+
+        let snorkels = snorkelsInWindow(for: trip, ownerID: ownerID, modelContext: modelContext)
+        let dives = divesToPublish(for: trip, ownerID: ownerID, modelContext: modelContext)
+        let keepIDs = Set(dives.map(\.id.uuidString) + snorkels.map(\.id.uuidString))
+
+        do {
+            let wrote = try await writeActivities(
+                dives: dives,
+                snorkels: snorkels,
+                ownerUID: uid,
+                parent: parent,
+                modelContext: modelContext,
+                uploadsMedia: false,
+                isLatest: isLatest
+            )
+            guard wrote, isLatest() else { return }
+
+            let existing = try await parent.collection(activitiesSubcollection).getDocuments()
+            guard isLatest() else { return }
+            for document in existing.documents where !keepIDs.contains(document.documentID) {
+                try await document.reference.delete()
+            }
+            try await parent.setData(
+                [
+                    shareActivitiesField: true,
+                    "schemaVersion": parentSchemaVersion,
+                    "updatedAt": FieldValue.serverTimestamp(),
+                ],
+                merge: true
+            )
+            if !trip.didPublishTripActivities {
+                trip.didPublishTripActivities = true
+                try? modelContext.save()
+            }
+            guard isLatest() else { return }
+            _ = try await writeActivities(
+                dives: dives,
+                snorkels: snorkels,
+                ownerUID: uid,
+                parent: parent,
+                modelContext: modelContext,
+                uploadsMedia: true,
+                isLatest: isLatest
+            )
+        } catch {
+            log.error("Trip activity share publish failed: \(String(describing: error), privacy: .private)")
+        }
+    }
+
+    @MainActor
+    private static func divesToPublish(
+        for trip: DiveTrip,
+        ownerID: UUID,
+        modelContext: ModelContext
+    ) -> [DiveActivity] {
+        let owned = (try? DiveActivityOwnership.activities(
+            forOwnerProfileID: ownerID,
+            modelContext: modelContext
+        )) ?? []
+        let candidates = owned.map { dive in
+            TripActivitySharePresentation.DivePublishCandidate(
+                id: dive.id,
+                start: dive.startTime,
+                linkedTripIDs: dive.tripActivityLinks.compactMap(\.tripID)
+            )
+        }
+        let allowed = Set(
+            TripActivitySharePresentation.diveIDsToPublish(
+                candidates,
+                on: trip.id,
+                tripStart: trip.startDate,
+                tripEnd: trip.endDate
+            )
+        )
+        return owned.filter { allowed.contains($0.id) }
+    }
+
+    @MainActor
+    private static func writeActivities(
+        dives: [DiveActivity],
+        snorkels: [SnorkelActivity],
+        ownerUID: String,
+        parent: DocumentReference,
+        modelContext: ModelContext,
+        uploadsMedia: Bool,
+        isLatest: @escaping () -> Bool
+    ) async throws -> Bool {
+        let collection = parent.collection(activitiesSubcollection)
+        for dive in dives {
+            guard isLatest() else { return false }
+            let fields = await GoDiveSharedDiveProjectionSync.tripActivityShareFields(
+                from: dive,
+                ownerUID: ownerUID,
+                modelContext: modelContext,
+                uploadsMedia: uploadsMedia
+            )
+            guard isLatest() else { return false }
+            try await collection.document(dive.id.uuidString).setData(fields, merge: true)
+        }
+        for snorkel in snorkels {
+            guard isLatest() else { return false }
+            let fields = await GoDiveSharedDiveProjectionSync.tripActivityShareFields(
+                from: snorkel,
+                ownerUID: ownerUID,
+                modelContext: modelContext,
+                uploadsMedia: uploadsMedia
+            )
+            guard isLatest() else { return false }
+            try await collection.document(snorkel.id.uuidString).setData(fields, merge: true)
+        }
+        return isLatest()
+    }
+
+    nonisolated private static func optionalBool(_ value: Any?) -> Bool? {
+        if let bool = value as? Bool { return bool }
+        if let number = value as? NSNumber { return number.boolValue }
+        return nil
     }
 
     static func waitUntilSignedIn() async -> Bool {

@@ -216,9 +216,15 @@ struct TripEditSheetView: View {
 
     private var shareActivitiesBinding: Binding<Bool> {
         Binding(
-            get: { trip.sharesActivitiesWithTripBuddies },
+            get: {
+                TripActivitySharePresentation.effectiveSharesActivities(
+                    sharesActivities: trip.sharesActivitiesWithTripBuddies,
+                    preferenceConfigured: trip.hasTripActivitySharePreference
+                )
+            },
             set: { newValue in
                 trip.sharesActivitiesWithTripBuddies = newValue
+                trip.hasTripActivitySharePreference = true
                 trip.updatedAt = .now
                 try? modelContext.save()
             }

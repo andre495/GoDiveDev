@@ -346,6 +346,24 @@ struct TripActivitySharePresentationTests {
                 calendar: calendar
             ).isEmpty
         )
+
+        let unlinked = DiveActivity(
+            source: .manual,
+            startTime: calendar.date(from: DateComponents(year: 2026, month: 6, day: 4, hour: 9))!,
+            durationMinutes: 30,
+            maxDepthMeters: 8
+        )
+        unlinked.ownerProfileID = profile.id
+        context.insert(unlinked)
+        try context.save()
+        #expect(
+            GoDiveTripActivityShareSync.affectedTripIDs(
+                from: [unlinked],
+                ownerProfileID: profile.id,
+                trips: [shared, personal],
+                calendar: calendar
+            ) == [shared.id]
+        )
     }
 
     @Test func visibleActivityCountFollowsMeAndAll() {
@@ -376,5 +394,179 @@ struct TripActivitySharePresentationTests {
                 buddyActivityCount: 4
             ) == 3
         )
+    }
+
+    @Test func unsetSharePreferenceStaysOnUntilTheMemberChooses() {
+        #expect(
+            TripActivitySharePresentation.effectiveSharesActivities(
+                sharesActivities: false,
+                preferenceConfigured: false
+            )
+        )
+        #expect(
+            !TripActivitySharePresentation.effectiveSharesActivities(
+                sharesActivities: false,
+                preferenceConfigured: true
+            )
+        )
+        #expect(
+            TripActivitySharePresentation.shouldPublish(
+                isSharedTrip: true,
+                sharesActivities: false,
+                preferenceConfigured: false
+            )
+        )
+        #expect(
+            !TripActivitySharePresentation.shouldPublish(
+                isSharedTrip: true,
+                sharesActivities: false,
+                preferenceConfigured: true
+            )
+        )
+    }
+
+    @Test func divePublishIncludesLinkedAndInWindowDivesNotOnAnotherTrip() {
+        let tripID = UUID()
+        let otherTripID = UUID()
+        let linkedOutside = UUID()
+        let inWindow = UUID()
+        let onAnotherTrip = UUID()
+        let outside = UUID()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let tripStart = calendar.date(from: DateComponents(year: 2026, month: 6, day: 1))!
+        let tripEnd = calendar.date(from: DateComponents(year: 2026, month: 6, day: 3))!
+        let inside = calendar.date(from: DateComponents(year: 2026, month: 6, day: 2, hour: 9))!
+        let after = calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 9))!
+
+        let ids = TripActivitySharePresentation.diveIDsToPublish(
+            [
+                .init(id: linkedOutside, start: after, linkedTripIDs: [tripID]),
+                .init(id: inWindow, start: inside, linkedTripIDs: []),
+                .init(id: onAnotherTrip, start: inside, linkedTripIDs: [otherTripID]),
+                .init(id: outside, start: after, linkedTripIDs: []),
+            ],
+            on: tripID,
+            tripStart: tripStart,
+            tripEnd: tripEnd,
+            calendar: calendar
+        )
+        #expect(ids == [linkedOutside, inWindow])
+    }
+
+    @Test func newerSchemaIsSkippedAndOlderSchemaStillReads() {
+        #expect(GoDiveDocumentSchemaCompatibility.isReadable(schemaVersion: nil, maxSupported: 3))
+        #expect(GoDiveDocumentSchemaCompatibility.isReadable(schemaVersion: 1, maxSupported: 3))
+        #expect(GoDiveDocumentSchemaCompatibility.isReadable(schemaVersion: 3, maxSupported: 3))
+        #expect(!GoDiveDocumentSchemaCompatibility.isReadable(schemaVersion: 4, maxSupported: 3))
+        #expect(
+            GoDiveDocumentSchemaCompatibility.schemaVersion(
+                in: ["schemaVersion": NSNumber(value: 3)]
+            ) == 3
+        )
+        #expect(GoDiveDocumentSchemaCompatibility.schemaVersion(in: [:]) == nil)
+    }
+
+    @Test func unreadableParentDoesNotCountAsOptOut() {
+        #expect(
+            TripActivitySharePresentation.memberOptedOutOfTripActivities(
+                parentExists: true,
+                parentSchemaVersion: 1,
+                maxParentSchemaVersion: 1,
+                shareActivities: false
+            )
+        )
+        #expect(
+            !TripActivitySharePresentation.memberOptedOutOfTripActivities(
+                parentExists: true,
+                parentSchemaVersion: 2,
+                maxParentSchemaVersion: 1,
+                shareActivities: false
+            )
+        )
+        #expect(
+            !TripActivitySharePresentation.memberOptedOutOfTripActivities(
+                parentExists: false,
+                parentSchemaVersion: nil,
+                maxParentSchemaVersion: 1,
+                shareActivities: false
+            )
+        )
+    }
+
+    @Test func emptyTripShareFallsBackToThePreviousFriendFeed() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let tripStart = calendar.date(from: DateComponents(year: 2026, month: 6, day: 1))!
+        let tripEnd = calendar.date(from: DateComponents(year: 2026, month: 6, day: 3))!
+        let inside = calendar.date(from: DateComponents(year: 2026, month: 6, day: 2, hour: 9))!
+        let outside = calendar.date(from: DateComponents(year: 2026, month: 7, day: 1, hour: 9))!
+
+        func dive(id: String, start: Date?, notes: String?) -> GoDiveSharedDiveProjectionMapping.FriendVisibleDive {
+            GoDiveSharedDiveProjectionMapping.FriendVisibleDive(
+                id: id,
+                startTime: start,
+                durationMinutes: nil,
+                maxDepthMeters: nil,
+                siteName: "Reef",
+                locationName: nil,
+                notes: notes,
+                activityTagNames: [],
+                sightings: [],
+                taggedBuddies: [],
+                equipmentSummary: [],
+                mediaPreviews: [],
+                profileTrackBase64: nil
+            )
+        }
+
+        let tripScoped = dive(id: "trip", start: inside, notes: nil)
+        let legacyInside = dive(id: "legacy", start: inside, notes: "private note")
+        let legacyOutside = dive(id: "later", start: outside, notes: "later")
+
+        let preferred = TripDetailBuddyActivitiesPresentation.activitiesForSharedTrip(
+            tripScoped: [tripScoped],
+            optedOut: false,
+            parentExists: true,
+            legacyFriendFeed: [legacyInside],
+            tripStart: tripStart,
+            tripEnd: tripEnd,
+            calendar: calendar
+        )
+        #expect(preferred.map(\.id) == ["trip"])
+
+        let fallback = TripDetailBuddyActivitiesPresentation.activitiesForSharedTrip(
+            tripScoped: [],
+            optedOut: false,
+            parentExists: false,
+            legacyFriendFeed: [legacyInside, legacyOutside],
+            tripStart: tripStart,
+            tripEnd: tripEnd,
+            calendar: calendar
+        )
+        #expect(fallback.map(\.id) == ["legacy"])
+        #expect(fallback.first?.notes == nil)
+
+        let publishedEmpty = TripDetailBuddyActivitiesPresentation.activitiesForSharedTrip(
+            tripScoped: [],
+            optedOut: false,
+            parentExists: true,
+            legacyFriendFeed: [legacyInside],
+            tripStart: tripStart,
+            tripEnd: tripEnd,
+            calendar: calendar
+        )
+        #expect(publishedEmpty.isEmpty)
+
+        let optedOut = TripDetailBuddyActivitiesPresentation.activitiesForSharedTrip(
+            tripScoped: [],
+            optedOut: true,
+            parentExists: false,
+            legacyFriendFeed: [legacyInside],
+            tripStart: tripStart,
+            tripEnd: tripEnd,
+            calendar: calendar
+        )
+        #expect(optedOut.isEmpty)
     }
 }

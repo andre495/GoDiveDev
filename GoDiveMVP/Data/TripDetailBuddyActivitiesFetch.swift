@@ -104,7 +104,9 @@ enum TripDetailBuddyActivitiesFetch: Sendable {
         )
         let fetched = await GoDiveTripActivityShareSync.fetchMemberActivities(
             canonicalTripID: canonicalID,
-            memberUIDs: memberUIDs
+            memberUIDs: memberUIDs,
+            tripStart: trip.startDate,
+            tripEnd: trip.endDate
         )
         let visible = fetched.filter { !$0.optedOut && !$0.dives.isEmpty }
         guard !visible.isEmpty else { return [] }

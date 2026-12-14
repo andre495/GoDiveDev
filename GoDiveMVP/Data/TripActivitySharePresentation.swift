@@ -49,11 +49,65 @@ enum TripActivitySharePresentation: Sendable {
         return localTripID.uuidString
     }
 
+    /// Sharing stays on until the member sets the trip toggle. A missing or zeroed flag from an older install is not an opt-out.
+    nonisolated static func effectiveSharesActivities(
+        sharesActivities: Bool,
+        preferenceConfigured: Bool
+    ) -> Bool {
+        preferenceConfigured ? sharesActivities : true
+    }
+
     nonisolated static func shouldPublish(
         isSharedTrip: Bool,
-        sharesActivities: Bool
+        sharesActivities: Bool,
+        preferenceConfigured: Bool = true
     ) -> Bool {
-        isSharedTrip && sharesActivities
+        isSharedTrip && effectiveSharesActivities(
+            sharesActivities: sharesActivities,
+            preferenceConfigured: preferenceConfigured
+        )
+    }
+
+    /// Parent `shareActivities == false` is an opt-out only when this build understands that document.
+    nonisolated static func memberOptedOutOfTripActivities(
+        parentExists: Bool,
+        parentSchemaVersion: Int?,
+        maxParentSchemaVersion: Int,
+        shareActivities: Bool?
+    ) -> Bool {
+        guard parentExists else { return false }
+        guard GoDiveDocumentSchemaCompatibility.isReadable(
+            schemaVersion: parentSchemaVersion,
+            maxSupported: maxParentSchemaVersion
+        ) else { return false }
+        return shareActivities == false
+    }
+
+    struct DivePublishCandidate: Equatable, Sendable {
+        var id: UUID
+        var start: Date
+        /// Trips this dive is already linked to. Empty means it is not on a trip yet.
+        var linkedTripIDs: [UUID]
+    }
+
+    /// Dives to publish: already linked here (even if the calendar day disagrees), plus in-window dives that are not on another trip.
+    nonisolated static func diveIDsToPublish(
+        _ dives: [DivePublishCandidate],
+        on tripID: UUID,
+        tripStart: Date,
+        tripEnd: Date,
+        calendar: Calendar = .current
+    ) -> [UUID] {
+        dives.compactMap { dive in
+            if dive.linkedTripIDs.contains(tripID) { return dive.id }
+            if dive.linkedTripIDs.contains(where: { $0 != tripID }) { return nil }
+            return DiveTripDateRange.contains(
+                dive.start,
+                start: tripStart,
+                end: tripEnd,
+                calendar: calendar
+            ) ? dive.id : nil
+        }
     }
 
     /// Write or delete remote docs when this trip is shared, or when a previous publish must be cleared.

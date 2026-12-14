@@ -77,6 +77,8 @@ final class DiveTrip {
     var tripShareSyncedFingerprint: String?
     /// Per-trip opt-out. On by default: this member’s dives, snorkels, and media show on the shared trip.
     var sharesActivitiesWithTripBuddies: Bool = true
+    /// Set when this member uses the trip share toggle. Until then, sharing stays on so an older install’s missing flag is not treated as opt-out.
+    var hasTripActivitySharePreference: Bool = false
     /// True after this device has written trip-activity docs for this trip (used to clear them on opt-out).
     var didPublishTripActivities: Bool = false
 
@@ -117,6 +119,7 @@ final class DiveTrip {
         tripShareAcceptedFriendUIDs: [String] = [],
         tripShareSyncedFingerprint: String? = nil,
         sharesActivitiesWithTripBuddies: Bool = true,
+        hasTripActivitySharePreference: Bool = false,
         didPublishTripActivities: Bool = false,
         createdAt: Date = .now,
         updatedAt: Date = .now
@@ -137,6 +140,7 @@ final class DiveTrip {
         self.tripShareAcceptedFriendUIDs = tripShareAcceptedFriendUIDs
         self.tripShareSyncedFingerprint = tripShareSyncedFingerprint
         self.sharesActivitiesWithTripBuddies = sharesActivitiesWithTripBuddies
+        self.hasTripActivitySharePreference = hasTripActivitySharePreference
         self.didPublishTripActivities = didPublishTripActivities
         self.createdAt = createdAt
         self.updatedAt = updatedAt

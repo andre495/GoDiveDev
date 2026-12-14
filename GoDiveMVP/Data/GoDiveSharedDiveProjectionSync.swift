@@ -564,26 +564,58 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
         )
     }
 
+    /// Cached media URLs first so the activity document can land before photo export. `uploadsMedia` runs the export.
+    @MainActor
+    private static func tripActivityMediaItems(
+        activityID: UUID,
+        ownerUID: String,
+        options: GoDiveSharedDiveProjectionMapping.ShareOptions,
+        uploadsMedia: Bool,
+        repair: () -> Void,
+        upload: () async -> [GoDiveSharedDiveProjectionMapping.MediaItemSnapshot]
+    ) async -> [GoDiveSharedDiveProjectionMapping.MediaItemSnapshot] {
+        guard options.includeMedia else { return [] }
+        if uploadsMedia {
+            repair()
+            return await upload()
+        }
+        return GoDiveSharedMediaPublishState.loadActivity(
+            ownerUID: ownerUID,
+            activityID: activityID
+        ).items.map { $0.snapshot() }
+    }
+
     /// Trip-scoped projection: media included, notes omitted. Does not write `sharedDives` or send a push.
     @MainActor
     static func tripActivityShareFields(
         from dive: DiveActivity,
         ownerUID: String,
-        modelContext: ModelContext
+        modelContext: ModelContext,
+        uploadsMedia: Bool = true
     ) async -> [String: Any] {
         let options = TripActivitySharePresentation.shareOptions()
-        for photo in dive.mediaPhotos {
-            DiveMediaLibraryIdentifierRepair.resolveLocalIdentifierIfNeeded(
-                for: photo,
-                modelContext: modelContext
-            )
-        }
-        let mediaItems = await GoDiveSharedMediaUpload.uploadMediaItems(
+        let mediaItems = await tripActivityMediaItems(
             activityID: dive.id,
-            on: dive,
             ownerUID: ownerUID,
-            selectedMediaIDs: options.selectedMediaIDs,
-            restrictsToExplicitSelection: options.restrictsMediaToExplicitSelection
+            options: options,
+            uploadsMedia: uploadsMedia,
+            repair: {
+                for photo in dive.mediaPhotos {
+                    DiveMediaLibraryIdentifierRepair.resolveLocalIdentifierIfNeeded(
+                        for: photo,
+                        modelContext: modelContext
+                    )
+                }
+            },
+            upload: {
+                await GoDiveSharedMediaUpload.uploadMediaItems(
+                    activityID: dive.id,
+                    on: dive,
+                    ownerUID: ownerUID,
+                    selectedMediaIDs: options.selectedMediaIDs,
+                    restrictsToExplicitSelection: options.restrictsMediaToExplicitSelection
+                )
+            }
         )
         let snapshot = await makeSnapshot(
             from: dive,
@@ -604,21 +636,32 @@ enum GoDiveSharedDiveProjectionSync: Sendable {
     static func tripActivityShareFields(
         from snorkel: SnorkelActivity,
         ownerUID: String,
-        modelContext: ModelContext
+        modelContext: ModelContext,
+        uploadsMedia: Bool = true
     ) async -> [String: Any] {
         let options = TripActivitySharePresentation.shareOptions()
-        for photo in snorkel.mediaPhotos {
-            SnorkelMediaLibraryIdentifierRepair.resolveLocalIdentifierIfNeeded(
-                for: photo,
-                modelContext: modelContext
-            )
-        }
-        let mediaItems = await GoDiveSharedMediaUpload.uploadMediaItems(
+        let mediaItems = await tripActivityMediaItems(
             activityID: snorkel.id,
-            on: snorkel,
             ownerUID: ownerUID,
-            selectedMediaIDs: options.selectedMediaIDs,
-            restrictsToExplicitSelection: options.restrictsMediaToExplicitSelection
+            options: options,
+            uploadsMedia: uploadsMedia,
+            repair: {
+                for photo in snorkel.mediaPhotos {
+                    SnorkelMediaLibraryIdentifierRepair.resolveLocalIdentifierIfNeeded(
+                        for: photo,
+                        modelContext: modelContext
+                    )
+                }
+            },
+            upload: {
+                await GoDiveSharedMediaUpload.uploadMediaItems(
+                    activityID: snorkel.id,
+                    on: snorkel,
+                    ownerUID: ownerUID,
+                    selectedMediaIDs: options.selectedMediaIDs,
+                    restrictsToExplicitSelection: options.restrictsMediaToExplicitSelection
+                )
+            }
         )
         let snapshot = await makeSnorkelSnapshot(
             from: snorkel,

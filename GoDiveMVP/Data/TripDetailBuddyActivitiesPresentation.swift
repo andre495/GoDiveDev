@@ -30,6 +30,32 @@ enum TripDetailBuddyActivitiesPresentation: Sendable {
         return uids
     }
 
+    /// Trip-scoped rows when this build can read them. A missing parent doc means the previous app; use that friend feed inside the trip dates, with notes removed.
+    nonisolated static func activitiesForSharedTrip(
+        tripScoped: [GoDiveSharedDiveProjectionMapping.FriendVisibleDive],
+        optedOut: Bool,
+        parentExists: Bool,
+        legacyFriendFeed: [GoDiveSharedDiveProjectionMapping.FriendVisibleDive],
+        tripStart: Date,
+        tripEnd: Date,
+        calendar: Calendar = .current
+    ) -> [GoDiveSharedDiveProjectionMapping.FriendVisibleDive] {
+        if optedOut { return [] }
+        if parentExists || !tripScoped.isEmpty { return tripScoped }
+        return legacyFriendFeed.compactMap { dive in
+            guard let start = dive.startTime else { return nil }
+            guard DiveTripDateRange.contains(
+                start,
+                start: tripStart,
+                end: tripEnd,
+                calendar: calendar
+            ) else { return nil }
+            var copy = dive
+            copy.notes = nil
+            return copy
+        }
+    }
+
     /// Activities already published on this shared trip.
     ///
     /// A second calendar-window pass drops dives a buddy linked to the trip when devices disagree on the day, and drops rows whose start time did not parse. Those rows are how All activities, marine life, and media are filled.
