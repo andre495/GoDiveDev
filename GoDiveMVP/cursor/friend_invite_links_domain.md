@@ -7,7 +7,7 @@ HTTPS invites and Universal Links for Profile → Friends QR / share.
 | Piece | Location |
 |--------|-----------|
 | Invite URLs | `https://links.godiveios.com/invite/{token}` |
-| Hosting site | Firebase **`godive-links`** → `public-links/` (invite + AASA only) |
+| Hosting site | Firebase **`godive-links`** → `public-links/` (invite, AASA, Garmin OAuth callback) |
 | Catalog JSON | Separate site **`godive-1cff8`** → `public/` — **not** on `links.godiveios.com` |
 | App parsing + preferred URL | `GoDiveFriendInviteURL` |
 | Universal Link delivery | `AppSessionRootView` — `onContinueUserActivity(NSUserActivityTypeBrowsingWeb)` |
@@ -45,7 +45,8 @@ Invite-only changes: `deploy --only hosting:links`. Catalog publish: `hosting:ca
 ### 4. Verify web
 
 - `https://links.godiveios.com/` — short invite helper text only (no catalog index).
-- `https://links.godiveios.com/.well-known/apple-app-site-association` — JSON.
+- `https://links.godiveios.com/.well-known/apple-app-site-association` — JSON. Paths include `/invite/*` and `/oauth/garmin` (Garmin’s sign-in sheet will not open without that path).
+- `https://links.godiveios.com/oauth/garmin` — Garmin OAuth callback page (no tokens in the page).
 - `https://godive-1cff8.web.app/catalog/v1/manifest.json` — catalog (app CDN base; not linked from `links`).
 
 ### 5. Build & test on a physical iPhone
