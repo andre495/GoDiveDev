@@ -111,7 +111,18 @@ private actor PhotosSpeciesCaptionQueue {
     }
 }
 
-private enum PhotosSpeciesCaptionLibrary {
+struct PhotosSpeciesCaptionLibraryJob: Sendable {
+    var localIdentifier: String
+    var commonNames: [String]
+}
+
+enum PhotosSpeciesCaptionLibraryApplyResult: Sendable {
+    case applied
+    case missingAsset
+    case failed
+}
+
+enum PhotosSpeciesCaptionLibrary {
     nonisolated private static let log = Logger(
         subsystem: "PrimoSoftware.GoDiveMVP",
         category: "PhotosSpeciesCaption"
@@ -142,6 +153,82 @@ private enum PhotosSpeciesCaptionLibrary {
             }
         } catch {
             log.error("Photos caption update failed")
+        }
+    }
+
+    /// Photos caption edits need iOS 27 and an existing read-write grant. This does not prompt.
+    nonisolated static func libraryAccess() -> PhotosSpeciesCaptionCatchUpLibraryAccess {
+        if GoDiveUnitTestHost.isActive() { return .unavailable }
+        guard #available(iOS 27, *) else { return .unavailable }
+        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+        case .authorized, .limited:
+            return .ready
+        default:
+            return .permissionMissing
+        }
+    }
+
+    /// Writes every species name for each asset. One library fetch covers the whole batch.
+    nonisolated static func applyAdding(
+        jobs: [PhotosSpeciesCaptionLibraryJob]
+    ) async -> [String: PhotosSpeciesCaptionLibraryApplyResult] {
+        guard !jobs.isEmpty else { return [:] }
+        if GoDiveUnitTestHost.isActive() {
+            return failedResults(for: jobs)
+        }
+        guard #available(iOS 27, *) else {
+            return failedResults(for: jobs)
+        }
+        let fetched = PHAsset.fetchAssets(
+            withLocalIdentifiers: jobs.map(\.localIdentifier),
+            options: nil
+        )
+        var byID: [String: PHAsset] = [:]
+        byID.reserveCapacity(jobs.count)
+        fetched.enumerateObjects { asset, _, _ in
+            byID[asset.localIdentifier] = asset
+        }
+        var results: [String: PhotosSpeciesCaptionLibraryApplyResult] = [:]
+        results.reserveCapacity(jobs.count)
+        for job in jobs {
+            results[job.localIdentifier] = await applyAdding(job: job, asset: byID[job.localIdentifier])
+        }
+        return results
+    }
+
+    nonisolated private static func failedResults(
+        for jobs: [PhotosSpeciesCaptionLibraryJob]
+    ) -> [String: PhotosSpeciesCaptionLibraryApplyResult] {
+        var blocked: [String: PhotosSpeciesCaptionLibraryApplyResult] = [:]
+        blocked.reserveCapacity(jobs.count)
+        for job in jobs {
+            blocked[job.localIdentifier] = .failed
+        }
+        return blocked
+    }
+
+    nonisolated private static func applyAdding(
+        job: PhotosSpeciesCaptionLibraryJob,
+        asset: PHAsset?
+    ) async -> PhotosSpeciesCaptionLibraryApplyResult {
+        guard #available(iOS 27, *) else { return .failed }
+        guard let asset else { return .missingAsset }
+        guard asset.canPerform(.properties) else { return .failed }
+        let existing = asset.extendedMetadata.caption
+        var updated = existing
+        for name in job.commonNames {
+            updated = PhotosSpeciesCaptionText.adding(name, to: updated)
+        }
+        guard !sameCaption(existing, updated) else { return .applied }
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                let request = PHAssetChangeRequest(for: asset)
+                request.caption = updated
+            }
+            return .applied
+        } catch {
+            log.error("Photos caption update failed")
+            return .failed
         }
     }
 

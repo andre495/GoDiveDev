@@ -30,6 +30,17 @@ enum ReleaseNotesCatalog: Sendable {
                     ),
                 ]
             )
+        case "0.1.2":
+            ReleaseNotes(
+                version: "0.1.2",
+                title: "What's new",
+                features: [
+                    ReleaseNoteFeature(
+                        name: "Photo captions",
+                        detail: "On iOS 27, a species tagged on a photo or video is written into that item’s Photos caption. Names already on your photos are added too. Other caption text stays."
+                    ),
+                ]
+            )
         default:
             nil
         }

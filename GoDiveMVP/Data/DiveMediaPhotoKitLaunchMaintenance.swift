@@ -69,6 +69,7 @@ enum DiveMediaPhotoKitLaunchMaintenance: Sendable {
         DiveMediaCloudIdentifierBackfill.backfillIfNeeded(modelContext: context)
         let pruned = DiveMediaReferencePruning.pruneMissingLibraryAssets(modelContext: context)
         log.notice("photoKit_maintenance pruned=\(pruned)")
+        await PhotosSpeciesCaptionCatchUp.backfillIfNeeded(modelContext: context)
         #else
         _ = context
         #endif

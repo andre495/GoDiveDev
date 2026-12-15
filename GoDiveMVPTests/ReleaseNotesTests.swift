@@ -14,8 +14,18 @@ struct ReleaseNotesTests {
         #expect(feature?.detail.localizedCaseInsensitiveContains("caption") == false)
     }
 
+    @Test func notesForPhotoCaptions() {
+        let notes = ReleaseNotesCatalog.notes(for: "0.1.2")
+        #expect(notes?.title == "What's new")
+        #expect(notes?.version == "0.1.2")
+        let feature = notes?.features.first
+        #expect(feature?.name == "Photo captions")
+        #expect(feature?.detail.localizedCaseInsensitiveContains("caption") == true)
+        #expect(feature?.detail.localizedCaseInsensitiveContains("iOS 27") == true)
+    }
+
     @Test func versionWithNoEntryShowsNothing() {
-        #expect(ReleaseNotesCatalog.notes(for: "0.1.2") == nil)
+        #expect(ReleaseNotesCatalog.notes(for: "0.1.3") == nil)
     }
 
     @Test func existingInstallWithNoStoredVersionSeesThisRelease() {

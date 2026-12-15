@@ -5,6 +5,6 @@ import Foundation
 /// Leave a switch off in the release that should not include it. Flip it on in the
 /// release that ships it. Do not tie the switch to the version string.
 enum GoDiveReleaseFeatures: Sendable {
-    /// Species names in the Photos caption. Off for 0.1.1. Turn on in 0.1.2 with the catch-up pass.
-    nonisolated static let photosSpeciesCaptionsEnabled = false
+    /// Species names in the Photos caption, including the one-time catch-up for tags already saved.
+    nonisolated static let photosSpeciesCaptionsEnabled = true
 }

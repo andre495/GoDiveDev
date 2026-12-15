@@ -4,7 +4,7 @@ Open **Profile → menu (☰) → Settings**.
 
 The **Settings** title uses the same collapsible large-title header as Certifications and Friends — it compacts when you scroll and expands when you return to the top.
 
-Settings are grouped into **Preferences**, **Garmin**, **Activity Sharing**, **Notifications**, and **Advanced**, with compact rows and an **info** (ⓘ) button on some items for longer explanations. The bottom of the screen shows the installed version and build, such as **GoDive 0.1.1 (1)**, and **Primo Software LLC**.
+Settings are grouped into **Preferences**, **Garmin**, **Activity Sharing**, **Notifications**, and **Advanced**, with compact rows and an **info** (ⓘ) button on some items for longer explanations. The bottom of the screen shows the installed version and build, such as **GoDive 0.1.2 (2)**, and **Primo Software LLC**.
 
 When you’re signed into **iCloud**, most Preferences and notification choices (units, default tank, renumber, auto-upload media, default weights, bulk UDDF “create dive sites”, and the all-notifications / gear / trip toggles) sync across **your** Apple devices with your dive log. **Share crash reports**, **Share diagnostic events**, and friend-share toggles stay on this device only.
 
