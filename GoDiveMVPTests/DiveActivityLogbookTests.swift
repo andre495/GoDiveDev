@@ -1646,6 +1646,59 @@ struct DiveActivityLogbookTests {
             )
             #expect(group.dives.map(\.id) == [diveA, diveB])
 
+            let snorkelID = UUID(uuidString: "00000000-0000-0000-0000-000000000003")!
+            let snorkelTime = Date(timeIntervalSince1970: 150_000)
+            let snorkelSeed = LogbookActivitySnapshotSeed(
+                id: snorkelID,
+                kind: .snorkel,
+                sourceDiveId: nil,
+                sourceActivityId: nil,
+                startTime: snorkelTime,
+                maxDepthMeters: 0,
+                swimDistanceMeters: nil,
+                durationMinutes: 30,
+                bottomTimeSeconds: nil,
+                diveNumber: nil,
+                diveNumberExplicitlyNone: true,
+                displayName: "Salt Pier",
+                formattedStartDateOnly: "Jan 1, 1970",
+                resolvedSiteNameLowercased: "salt pier",
+                activityTagNames: [],
+                buddyDisplayNames: [],
+                previewMediaPhotoID: nil,
+                linkedTripID: tripID,
+                previewMediaIsSnorkel: true
+            )
+            let snorkelRow = DiveLogbookRowDisplayData(
+                id: snorkelID,
+                activityKind: .snorkel,
+                displayName: "Salt Pier",
+                diveNumberLabel: "",
+                diveNumberLeadingSymbolName: nil,
+                detailLine: "snorkel",
+                showsDuplicateHint: false,
+                previewMediaPhotoID: nil,
+                previewMediaIsSnorkel: true,
+                startTime: snorkelTime
+            )
+            let withSnorkel = LogbookTripGrouping.buildListItems(
+                rows: rows + [snorkelRow],
+                seeds: seeds + [snorkelSeed],
+                tripSeeds: tripSeeds
+            )
+            guard case .tripGroup(let mixed) = withSnorkel.first else {
+                Issue.record("Expected snorkel inside the trip group")
+                return
+            }
+            #expect(mixed.dives.map(\.id) == [diveA, snorkelID, diveB])
+            #expect(
+                LogbookTripGrouping.formattedGroupHeaderTitle(
+                    displayTitle: mixed.title,
+                    diveCount: 2,
+                    snorkelCount: 1
+                ) == "Bonaire 2026 · 2 dives, 1 snorkel"
+            )
+
             seeds[1] = logbookSnapshotSeed(id: diveB, resolvedSiteNameLowercased: "hilma hooker", linkedTripID: nil, startTime: older)
             let ungrouped = LogbookTripGrouping.buildListItems(rows: rows, seeds: seeds, tripSeeds: tripSeeds)
             #expect(ungrouped.count == 2)

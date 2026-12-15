@@ -24,9 +24,12 @@ struct LogbookTripGroupHeaderView: View, Equatable {
     }
 
     private var headerTitle: String {
-        LogbookTripGrouping.formattedGroupHeaderTitle(
+        let diveCount = group.dives.filter { $0.activityKind == .scubaDive }.count
+        let snorkelCount = group.dives.filter { $0.activityKind == .snorkel }.count
+        return LogbookTripGrouping.formattedGroupHeaderTitle(
             displayTitle: group.title,
-            diveCount: group.dives.count
+            diveCount: diveCount,
+            snorkelCount: snorkelCount
         )
     }
 
@@ -61,6 +64,7 @@ struct LogbookTripGroupedDivesView: View, Equatable {
     let group: LogbookTripGroupDisplayData
     let onOpenTrip: (UUID) -> Void
     let onOpenDive: (UUID) -> Void
+    let onOpenSnorkel: (UUID) -> Void
     let onSelectMediaPreview: (DiveLogbookRowDisplayData) -> Void
 
     static func == (lhs: LogbookTripGroupedDivesView, rhs: LogbookTripGroupedDivesView) -> Bool {
@@ -77,7 +81,12 @@ struct LogbookTripGroupedDivesView: View, Equatable {
                 VStack(spacing: AppTheme.Spacing.sm) {
                     ForEach(group.dives, id: \.id) { row in
                         Button {
-                            onOpenDive(row.id)
+                            switch row.activityKind {
+                            case .scubaDive:
+                                onOpenDive(row.id)
+                            case .snorkel:
+                                onOpenSnorkel(row.id)
+                            }
                         } label: {
                             LogbookActivityRow(
                                 data: row,

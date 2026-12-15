@@ -160,7 +160,36 @@ struct LogbookView: View {
 
     /// Trip rows / dive ↔ trip links can change without **`activities.count`** changing.
     private var logbookTripGroupingSyncToken: String {
-        LogbookTripGroupingSync.syncToken(ownerTrips: ownerTrips, activities: visibleActivities)
+        LogbookTripGroupingSync.syncToken(
+            ownerTrips: ownerTrips,
+            activities: visibleActivities,
+            snorkels: visibleSnorkelActivities
+        )
+    }
+
+    /// Restarts when a snorkel or trip link appears so in-window snorkels join the current trip.
+    private var snorkelTripAutoLinkToken: String {
+        let tripPart = ownerTrips
+            .map { "\($0.id.uuidString):\($0.activityLinks.count)" }
+            .sorted()
+            .joined(separator: ",")
+        let snorkelPart = visibleSnorkelActivities
+            .map(\.id.uuidString)
+            .sorted()
+            .joined(separator: ",")
+        return "\(tripPart)|\(snorkelPart)"
+    }
+
+    private func syncSnorkelsOntoStartedTrips() {
+        guard let ownerProfileID else { return }
+        guard !ownerTrips.isEmpty, !visibleSnorkelActivities.isEmpty else { return }
+        _ = try? DiveTripActivityLinking.applyAutoLinkForOwner(
+            ownerProfileID: ownerProfileID,
+            trips: ownerTrips,
+            activities: visibleActivities,
+            snorkels: visibleSnorkelActivities,
+            modelContext: modelContext
+        )
     }
 
     var body: some View {
@@ -227,6 +256,9 @@ struct LogbookView: View {
             }
             .task(id: ownerProfileID) {
                 diveSiteCatalog = await DiveSiteCatalogLoader.loadSortedCatalog(modelContext: modelContext)
+            }
+            .task(id: snorkelTripAutoLinkToken) {
+                syncSnorkelsOntoStartedTrips()
             }
             .onChange(of: activities.count) { _, _ in
                 handleActivitiesCountChange()
@@ -1704,6 +1736,7 @@ private struct LogbookListSurface: View, Equatable {
             group: group,
             onOpenTrip: onOpenTrip,
             onOpenDive: onOpenDive,
+            onOpenSnorkel: onOpenSnorkel,
             onSelectMediaPreview: onSelectMediaPreview
         )
         .equatable()

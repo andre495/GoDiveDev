@@ -283,15 +283,16 @@ enum TripPlannerPresentation: Sendable {
         carouselSlides: [TripPlannerListCarouselSlide] = []
     ) -> TripPlannerListRowDisplayData {
         let dateRange = DiveTripPresentation.formattedDateRange(start: trip.startDate, end: trip.endDate)
-        let diveCount = linkedDiveCount ?? trip.activityLinks.count
+        let counts = linkedActivityCounts(on: trip)
+        let diveCount = linkedDiveCount ?? counts.dives
+        let snorkelCount = linkedDiveCount == nil ? counts.snorkels : 0
+        let countLabel = linkedActivityCountLabel(diveCount: diveCount, snorkelCount: snorkelCount)
         return TripPlannerListRowDisplayData(
             title: trip.displayTitle,
             dateRangeLine: dateRange,
             countriesLine: formattedCountries(from: trip.countries),
-            linkedDiveCountLabel: showsLinkedDiveCount(for: phase)
-                ? linkedDiveCountLabel(count: diveCount)
-                : nil,
-            listCardDiveCountLabel: linkedDiveCountLabel(count: diveCount),
+            linkedDiveCountLabel: showsLinkedDiveCount(for: phase) ? countLabel : nil,
+            listCardDiveCountLabel: countLabel,
             previewMediaPhotoID: showsLinkedDiveCount(for: phase) ? previewMediaPhotoID : nil,
             inviteBadgeTitle: DiveTripShareLineagePresentation.isPendingInvite(trip)
                 ? DiveTripShareInvitePresentation.pendingListBadgeTitle
@@ -506,8 +507,25 @@ enum TripPlannerPresentation: Sendable {
         }
     }
 
+    nonisolated static func linkedActivityCounts(on trip: DiveTrip) -> (dives: Int, snorkels: Int) {
+        var dives = 0
+        var snorkels = 0
+        for link in trip.activityLinks {
+            if link.snorkelActivityID != nil {
+                snorkels += 1
+            } else if link.diveActivityID != nil {
+                dives += 1
+            }
+        }
+        return (dives, snorkels)
+    }
+
     nonisolated static func linkedDiveCountLabel(count: Int) -> String {
-        count == 1 ? "1 dive" : "\(count) dives"
+        LogbookTripGrouping.activityCountLabel(diveCount: count, snorkelCount: 0)
+    }
+
+    nonisolated static func linkedActivityCountLabel(diveCount: Int, snorkelCount: Int) -> String {
+        LogbookTripGrouping.activityCountLabel(diveCount: diveCount, snorkelCount: snorkelCount)
     }
 
     nonisolated static func formattedCountries(from countries: [String]) -> String? {

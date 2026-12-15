@@ -84,8 +84,26 @@ enum LogbookListDisplayItem: Equatable, Identifiable, Sendable {
 
 enum LogbookTripGrouping {
 
-  nonisolated static func formattedGroupHeaderTitle(displayTitle: String, diveCount: Int) -> String {
-    let countLabel = diveCount == 1 ? "1 dive" : "\(diveCount) dives"
+  nonisolated static func activityCountLabel(diveCount: Int, snorkelCount: Int) -> String {
+    let dives = max(diveCount, 0)
+    let snorkels = max(snorkelCount, 0)
+    if snorkels == 0 {
+      return dives == 1 ? "1 dive" : "\(dives) dives"
+    }
+    if dives == 0 {
+      return snorkels == 1 ? "1 snorkel" : "\(snorkels) snorkels"
+    }
+    let divePart = dives == 1 ? "1 dive" : "\(dives) dives"
+    let snorkelPart = snorkels == 1 ? "1 snorkel" : "\(snorkels) snorkels"
+    return "\(divePart), \(snorkelPart)"
+  }
+
+  nonisolated static func formattedGroupHeaderTitle(
+    displayTitle: String,
+    diveCount: Int,
+    snorkelCount: Int = 0
+  ) -> String {
+    let countLabel = activityCountLabel(diveCount: diveCount, snorkelCount: snorkelCount)
     return "\(displayTitle) · \(countLabel)"
   }
 
@@ -244,7 +262,11 @@ enum LogbookTripGrouping {
 enum LogbookTripGroupingSync {
     /// Changes when owner trips or dive ↔ trip links change — drives logbook cache refresh.
     @MainActor
-    static func syncToken(ownerTrips: [DiveTrip], activities: [DiveActivity]) -> String {
+    static func syncToken(
+        ownerTrips: [DiveTrip],
+        activities: [DiveActivity],
+        snorkels: [SnorkelActivity] = []
+    ) -> String {
         let tripPart = ownerTrips
             .map { "\($0.id.uuidString):\($0.activityLinks.count)" }
             .sorted()
@@ -258,7 +280,16 @@ enum LogbookTripGroupingSync {
             }
             .sorted()
             .joined(separator: ",")
-        return "\(tripPart)|\(linkPart)"
+        let snorkelPart = snorkels
+            .flatMap { activity in
+                activity.tripActivityLinks.compactMap { link -> String? in
+                    guard let tripID = link.trip?.id ?? link.tripID else { return nil }
+                    return "\(activity.id.uuidString)>\(tripID.uuidString)"
+                }
+            }
+            .sorted()
+            .joined(separator: ",")
+        return "\(tripPart)|\(linkPart)|\(snorkelPart)"
     }
 }
 
@@ -290,7 +321,17 @@ enum LogbookTripSnapshotSeeding {
 
     @MainActor
     static func primaryLinkedTripID(for activity: DiveActivity) -> UUID? {
-        activity.tripActivityLinks
+        primaryLinkedTripID(from: activity.tripActivityLinks)
+    }
+
+    @MainActor
+    static func primaryLinkedTripID(for activity: SnorkelActivity) -> UUID? {
+        primaryLinkedTripID(from: activity.tripActivityLinks)
+    }
+
+    @MainActor
+    static func primaryLinkedTripID(from links: [DiveTripActivityLink]) -> UUID? {
+        links
             .compactMap(\.trip)
             .max(by: { lhs, rhs in
                 if lhs.startDate != rhs.startDate { return lhs.startDate < rhs.startDate }

@@ -118,6 +118,15 @@ final class SnorkelActivity {
     @Relationship
     var owner: UserProfile?
 
+    /// Trips this snorkel is linked to (at most one **`DiveTripActivityLink`**).
+    @Relationship
+    var tripActivityLinksStorage: [DiveTripActivityLink]? = []
+    @Transient
+    var tripActivityLinks: [DiveTripActivityLink] {
+        get { tripActivityLinksStorage ?? [] }
+        set { tripActivityLinksStorage = newValue }
+    }
+
     var rawImportVersion: String?
 
     init(

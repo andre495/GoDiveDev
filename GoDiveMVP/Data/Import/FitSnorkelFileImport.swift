@@ -206,6 +206,10 @@ enum FitSnorkelFileImport {
         }
 
         try modelContext.save()
+        try DiveTripActivityLinking.applyAutoLinkForOwner(
+            ownerProfileID: owner.id,
+            modelContext: modelContext
+        )
         await OntologySiteReportContributionSync.syncAfterSnorkelPersisted(
             snorkel: activity,
             modelContext: modelContext

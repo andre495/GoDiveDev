@@ -60,6 +60,10 @@ enum SnorkelActivityManualCreation {
             modelContext.insert(activity)
             try applySiteSelection(siteSelection, to: activity, modelContext: modelContext)
             try modelContext.save()
+            try DiveTripActivityLinking.applyAutoLinkForOwner(
+                ownerProfileID: owner.id,
+                modelContext: modelContext
+            )
             let snorkelID = activity.id
             Task { @MainActor in
                 var descriptor = FetchDescriptor<SnorkelActivity>(

@@ -38,7 +38,7 @@ final class DiveTrip {
         set { plannedSiteIDsData = AppSwiftDataCloudKitArrayStorage.encodeUUIDList(newValue) }
     }
 
-    /// Logbook dives associated with this trip after it happens.
+    /// Logbook dives and snorkels associated with this trip after it happens.
     @Relationship(deleteRule: .cascade)
     var activityLinksStorage: [DiveTripActivityLink]? = []
     @Transient

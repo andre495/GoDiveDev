@@ -637,18 +637,30 @@ enum AppSwiftDataDualStoreMigrator {
         }
 
         for link in try source.fetch(FetchDescriptor<DiveTripActivityLink>()) {
-            guard let trip = link.tripID.flatMap({ tripsByID[$0] }) ?? link.trip.flatMap({ tripsByID[$0.id] }),
-                  let dive = link.diveActivityID.flatMap({ divesByID[$0] })
-                    ?? link.diveActivity.flatMap({ divesByID[$0.id] })
-            else { continue }
-            let copy = DiveTripActivityLink(
-                id: link.id,
-                trip: trip,
-                diveActivity: dive,
-                linkedAt: link.linkedAt
-            )
-            destination.insert(copy)
-            result.totalInsertedCount += 1
+            guard let trip = link.tripID.flatMap({ tripsByID[$0] }) ?? link.trip.flatMap({ tripsByID[$0.id] }) else {
+                continue
+            }
+            if let dive = link.diveActivityID.flatMap({ divesByID[$0] })
+                ?? link.diveActivity.flatMap({ divesByID[$0.id] }) {
+                let copy = DiveTripActivityLink(
+                    id: link.id,
+                    trip: trip,
+                    diveActivity: dive,
+                    linkedAt: link.linkedAt
+                )
+                destination.insert(copy)
+                result.totalInsertedCount += 1
+            } else if let snorkel = link.snorkelActivityID.flatMap({ snorkelsByID[$0] })
+                ?? link.snorkelActivity.flatMap({ snorkelsByID[$0.id] }) {
+                let copy = DiveTripActivityLink(
+                    id: link.id,
+                    trip: trip,
+                    snorkelActivity: snorkel,
+                    linkedAt: link.linkedAt
+                )
+                destination.insert(copy)
+                result.totalInsertedCount += 1
+            }
         }
 
         for link in try source.fetch(FetchDescriptor<DiveTripBuddyLink>()) {

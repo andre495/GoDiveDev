@@ -284,6 +284,9 @@ struct TripPlannerTests {
         @Test func tripPlannerPresentation_linkedDiveCountLabel_pluralizes() {
             #expect(TripPlannerPresentation.linkedDiveCountLabel(count: 1) == "1 dive")
             #expect(TripPlannerPresentation.linkedDiveCountLabel(count: 4) == "4 dives")
+            #expect(TripPlannerPresentation.linkedActivityCountLabel(diveCount: 2, snorkelCount: 1) == "2 dives, 1 snorkel")
+            #expect(TripPlannerPresentation.linkedActivityCountLabel(diveCount: 0, snorkelCount: 1) == "1 snorkel")
+            #expect(TripPlannerPresentation.linkedActivityCountLabel(diveCount: 0, snorkelCount: 2) == "2 snorkels")
             #expect(TripPlannerPresentation.buddyOthersLabel(additionalCount: 0) == nil)
             #expect(TripPlannerPresentation.buddyOthersLabel(additionalCount: 1) == "+1 other")
             #expect(TripPlannerPresentation.buddyOthersLabel(additionalCount: 3) == "+3 others")
@@ -2559,6 +2562,66 @@ struct TripPlannerTests {
                 )
                 #expect(duplicateLinked == 0)
                 #expect(pastTrip.activityLinks.count == 1)
+            }
+            @Test @MainActor func diveTripActivityLinking_autoLinksInRangeSnorkelOntoStartedTrip() throws {
+                let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
+                let context = container.mainContext
+                let profile = UserProfile(appleUserIdentifier: "trip-snorkel-auto-link", displayName: "Diver")
+                context.insert(profile)
+
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+                let reference = calendar.date(from: DateComponents(year: 2026, month: 6, day: 15))!
+                let start = calendar.date(from: DateComponents(year: 2026, month: 6, day: 1))!
+                let end = calendar.date(from: DateComponents(year: 2026, month: 6, day: 7))!
+                let trip = DiveTrip(startDate: start, endDate: end, countries: ["Bonaire"], owner: profile)
+                context.insert(trip)
+
+                let inRange = SnorkelActivity(
+                    source: .manual,
+                    startTime: calendar.date(from: DateComponents(year: 2026, month: 6, day: 3, hour: 9))!,
+                    durationMinutes: 40
+                )
+                inRange.owner = profile
+                inRange.ownerProfileID = profile.id
+                let outOfRange = SnorkelActivity(
+                    source: .manual,
+                    startTime: calendar.date(from: DateComponents(year: 2026, month: 6, day: 20, hour: 9))!,
+                    durationMinutes: 20
+                )
+                outOfRange.owner = profile
+                outOfRange.ownerProfileID = profile.id
+                context.insert(inRange)
+                context.insert(outOfRange)
+                try context.save()
+
+                let linked = DiveTripActivityLinking.applyAutoLink(
+                    to: trip,
+                    activities: [],
+                    snorkels: [inRange, outOfRange],
+                    modelContext: context,
+                    referenceDate: reference,
+                    calendar: calendar
+                )
+                #expect(linked == 1)
+                #expect(trip.activityLinks.map(\.snorkelActivityID) == [inRange.id])
+                #expect(inRange.tripActivityLinks.map(\.tripID) == [trip.id])
+                #expect(outOfRange.tripActivityLinks.isEmpty)
+
+                let row = TripPlannerPresentation.listRowDisplayData(for: trip, phase: .active)
+                #expect(row.linkedDiveCountLabel == "1 snorkel")
+                #expect(row.listCardDiveCountLabel == "1 snorkel")
+
+                let again = DiveTripActivityLinking.applyAutoLink(
+                    to: trip,
+                    activities: [],
+                    snorkels: [inRange, outOfRange],
+                    modelContext: context,
+                    referenceDate: reference,
+                    calendar: calendar
+                )
+                #expect(again == 0)
+                #expect(trip.activityLinks.count == 1)
             }
             @Test @MainActor func diveTripActivityLinking_linkMovesDiveFromPreviousTrip() throws {
                 let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)

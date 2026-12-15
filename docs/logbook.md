@@ -48,7 +48,7 @@ Each row shows a type chip, site or session title, stats, and an optional thumbn
 - **Date**, optional **swim distance** (meters or yards per Settings) and shallow **depth**, and **duration**
 - Tap the row to open **snorkel detail** — same three-tab overview as a dive (**Map**, **Heart rate**, **Media**). On the **large** sheet (not the header map/chart, and not the compact minimized sheet), **swipe left/right** to move between those tabs — same idea as swiping **Me** / **Buddies** in Logbook. On **Map**, **⋯** on the duration, distance, depth, and temperature block edits those stats. The hero shows your GPS **swim track**; expand the sheet to **large** for a **Weather** section (Apple Weather at entry time) when GPS or a linked site provides coordinates; imported snorkels keep a stored snapshot from import. Below Weather, **Buddies**, **Marine Life**, and **Tags** sections match scuba dive detail — tap **+** on each header to tag buddies, tag species, or add reusable activity tags. An empty **Marine Life** section says **Tap + to tag marine life**. The picker uses the Field Guide categories, then groups, then species, and its bottom search lists matches the same way as the **Search** tab. A **Notes** card follows — tap the card or **⋯** to edit in the same blue sheet (empty shows **—**). The **Heart rate** tab shows a full-bleed **heart-rate chart** in the hero (edge-to-edge like the dive depth chart; touch-and-hold scrub shows **time** and **bpm**, with the same deep-blue under-curve fill) and avg/max stats plus calories in the panel (instead of tank and gas). **Media** works like dive photos: add from your library, tag **marine life** (same Field Guide category picker) and **buddies**, use **Fishial** identify when configured, and pick a **featured** thumbnail for the logbook row. Tap a thumbnail to open **Media** on that photo.
 
-Rows grouped under the same **trip** show a colored line along the left and a header with the trip name, dive count, and date range. Tap that header to open trip detail.
+Rows grouped under the same **trip** show a colored line along the left and a header with the trip name, how many dives and snorkels are in it, and the date range. Tap that header to open trip detail.
 
 An **upcoming trip** banner may appear at the top when you have a planned trip whose start date is still in the future.
 
@@ -112,7 +112,7 @@ If two dives look like the same import (same file ID or very similar time, depth
 
 ## Trips in Logbook
 
-Dives linked to a trip appear under that trip’s header with a distinct accent color. Linking happens from **Trips** (planned or active) or automatically when a dive’s date falls inside an active trip window.
+Dives and snorkels linked to a trip appear under that trip’s header with a distinct accent color. Linking happens automatically when a dive or snorkel’s date falls inside a trip that has already started. The header counts both, for example **2 dives, 1 snorkel**.
 
 ## Empty logbook
 

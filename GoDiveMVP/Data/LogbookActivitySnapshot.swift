@@ -122,7 +122,7 @@ enum LogbookActivitySnapshotSeeding {
                     .filter { !$0.isEmpty }
                     .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending },
                 previewMediaPhotoID: SnorkelActivityMediaPresentation.featuredPhotoID(on: activity),
-                linkedTripID: nil,
+                linkedTripID: LogbookTripSnapshotSeeding.primaryLinkedTripID(for: activity),
                 previewMediaIsSnorkel: true
             )
         }
