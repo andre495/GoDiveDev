@@ -64,6 +64,9 @@ protocol GarminConnectTransport: Sendable {
     func authorizationURL(codeChallenge: String, state: String) async throws -> URL
     func exchange(code: String, codeVerifier: String) async throws
     func disconnect() async throws
+    func chooseHistoryImport(_ choice: GarminHistoryImportChoice) async throws
+    func listHistoryActivities() async throws -> [GarminHistoryActivity]
+    func importHistoryActivities(summaryIds: [String]) async throws -> Int
 }
 
 enum GarminConnectTransportError: Error {
@@ -102,7 +105,33 @@ struct GarminFirebaseConnectTransport: GarminConnectTransport {
         _ = try await call("disconnectGarminAuthorization", [:])
     }
 
+    func chooseHistoryImport(_ choice: GarminHistoryImportChoice) async throws {
+        let data = try await call("chooseGarminHistoryImport", ["mode": choice.rawValue])
+        let started = (data["started"] as? Bool) == true
+            || (data["started"] as? NSNumber)?.boolValue == true
+        if choice != .none, !started {
+            Self.log.error("Garmin history import did not start")
+            throw GarminConnectTransportError.unavailable
+        }
+    }
+
+    func listHistoryActivities() async throws -> [GarminHistoryActivity] {
+        let data = try await call("listGarminHistoryChoices", [:])
+        return GarminHistoryActivity.decodedList(from: data)
+    }
+
+    func importHistoryActivities(summaryIds: [String]) async throws -> Int {
+        let data = try await callAny("importSelectedGarminActivities", ["summaryIds": summaryIds])
+        if let staged = data["staged"] as? Int { return staged }
+        if let staged = data["staged"] as? NSNumber { return staged.intValue }
+        return 0
+    }
+
     private func call(_ name: String, _ payload: [String: String]) async throws -> [String: Any] {
+        try await callAny(name, payload)
+    }
+
+    private func callAny(_ name: String, _ payload: [String: Any]) async throws -> [String: Any] {
         GoDiveFirebaseBootstrap.configureIfNeeded()
         guard GoDiveFirebaseBootstrap.isConfigured, Auth.auth().currentUser != nil else {
             Self.log.error("Garmin connect skipped: Firebase session unavailable")
@@ -175,6 +204,34 @@ final class GarminConnectSession: NSObject, ASWebAuthenticationPresentationConte
         do {
             try await transport.disconnect()
             return true
+        } catch {
+            return false
+        }
+    }
+
+    func chooseHistoryImport(_ choice: GarminHistoryImportChoice) async -> GarminHistoryImportStart {
+        do {
+            try await transport.chooseHistoryImport(choice)
+            return choice == .none ? .skipped : .started
+        } catch {
+            return .failed
+        }
+    }
+
+    func listHistoryActivities() async -> [GarminHistoryActivity]? {
+        do {
+            return try await transport.listHistoryActivities()
+        } catch {
+            return nil
+        }
+    }
+
+    func importHistoryActivities(summaryIds: [String]) async -> Bool {
+        let ids = summaryIds.filter(GarminHistoryPresentation.isSummaryID)
+        guard !ids.isEmpty else { return false }
+        do {
+            let staged = try await transport.importHistoryActivities(summaryIds: ids)
+            return staged > 0
         } catch {
             return false
         }

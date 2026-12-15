@@ -9,11 +9,30 @@ const { getFirestore, Timestamp, FieldValue } = require("firebase-admin/firestor
 const { getMessaging } = require("firebase-admin/messaging");
 const { getStorage } = require("firebase-admin/storage");
 const crypto = require("crypto");
+const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
+const { defineSecret } = require("firebase-functions/params");
 const {
   buildSpeciesSimilarity,
   publicFieldsFromPrivate,
   publicFieldsFromSiteReportPrivate,
 } = require("./speciesSimilarity");
+const {
+  exchangeAuthorizationCode,
+  clientResultFromTokenResponse,
+  authorizationURL,
+} = require("./garminOAuth");
+const {
+  finishGarminSignIn,
+  processGarminNotification,
+  normalizeHistoryImport,
+  historyFloorSeconds,
+  HISTORY_CHUNKS_PER_RUN,
+  runHistoryBackfill,
+  stageSelectedGarminActivities,
+} = require("./garminActivity");
+
+const garminClientId = defineSecret("GARMIN_CLIENT_ID");
+const garminClientSecret = defineSecret("GARMIN_CLIENT_SECRET");
 
 initializeApp();
 
@@ -1445,3 +1464,422 @@ exports.notifyActivityShareInvite = onDocumentCreated(
     }
   }
 );
+
+/**
+ * Trade a Garmin OAuth authorization code for tokens.
+ * Tokens are stored on garminConnections/{firebaseUid}. The app receives { connected: true } only.
+ */
+exports.exchangeGarminAuthorizationCode = onCall(
+  { secrets: [garminClientId, garminClientSecret] },
+  async (request) => {
+    if (!request.auth?.uid) {
+      throw new HttpsError("unauthenticated", "Sign in required.");
+    }
+    const result = await exchangeAuthorizationCode({
+      fetchImpl: fetch,
+      clientId: garminClientId.value(),
+      clientSecret: garminClientSecret.value(),
+      code: request.data?.code,
+      codeVerifier: request.data?.codeVerifier,
+    });
+    if (!result.ok) {
+      const reason = result.reason || "upstream";
+      console.warn(`garmin oauth exchange failed status=${result.status} reason=${reason}`);
+      throw new HttpsError("failed-precondition", "Garmin connection failed.");
+    }
+    const finished = await finishGarminSignIn({
+      tokens: result.tokens,
+      fetchImpl: fetch,
+      nowMs: Date.now(),
+    });
+    if (!finished.ok) {
+      console.warn(`garmin user id lookup failed status=${finished.status}`);
+      throw new HttpsError("failed-precondition", "Garmin connection failed.");
+    }
+    const db = getFirestore();
+    await db.collection("garminConnections").doc(request.auth.uid).set(
+      {
+        ...finished.record,
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+    await db.collection("garminUserLinks").doc(finished.record.garminUserId).set({
+      firebaseUid: request.auth.uid,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    return clientResultFromTokenResponse();
+  }
+);
+
+/**
+ * Build the Garmin authorize URL. The client id stays in Secret Manager.
+ * Returns the URL only. No tokens.
+ */
+exports.prepareGarminAuthorization = onCall(
+  { secrets: [garminClientId] },
+  async (request) => {
+    if (!request.auth?.uid) {
+      throw new HttpsError("unauthenticated", "Sign in required.");
+    }
+    const url = authorizationURL({
+      clientId: garminClientId.value(),
+      codeChallenge: request.data?.codeChallenge,
+      state: request.data?.state,
+    });
+    if (!url) {
+      console.warn("garmin oauth prepare rejected");
+      throw new HttpsError("invalid-argument", "Garmin connection failed.");
+    }
+    return { authorizationURL: url };
+  }
+);
+
+/**
+ * Delete stored Garmin tokens for the signed-in Firebase user.
+ * Does not call Garmin's deregistration API.
+ */
+exports.disconnectGarminAuthorization = onCall(async (request) => {
+  if (!request.auth?.uid) {
+    throw new HttpsError("unauthenticated", "Sign in required.");
+  }
+  await deleteGarminConnection(request.auth.uid);
+  return { connected: false };
+});
+
+async function deleteGarminConnection(firebaseUid) {
+  const db = getFirestore();
+  const connectionRef = db.collection("garminConnections").doc(firebaseUid);
+  const snap = await connectionRef.get();
+  const garminUserId = snap.get("garminUserId");
+  if (typeof garminUserId === "string" && garminUserId) {
+    await db.collection("garminUserLinks").doc(garminUserId).delete();
+  }
+  await deleteGarminInbox(firebaseUid);
+  await deleteGarminHistoryItems(firebaseUid);
+  await db.collection("garminHistoryJobs").doc(firebaseUid).delete();
+  await connectionRef.delete();
+}
+
+async function deleteGarminInbox(firebaseUid) {
+  const db = getFirestore();
+  const inbox = await db.collection("garminInbox").where("firebaseUid", "==", firebaseUid).get();
+  const bucket = getStorage().bucket();
+  const prefix = `users/${firebaseUid}/garminInbox/`;
+  for (const doc of inbox.docs) {
+    const storagePath = doc.get("storagePath");
+    if (typeof storagePath === "string" && storagePath.startsWith(prefix)) {
+      await bucket.file(storagePath).delete({ ignoreNotFound: true });
+    }
+    await doc.ref.delete();
+  }
+}
+
+
+async function deleteGarminHistoryItems(firebaseUid) {
+  const db = getFirestore();
+  const items = await db.collection("garminHistoryItems").where("firebaseUid", "==", firebaseUid).get();
+  for (const doc of items.docs) {
+    await doc.ref.delete();
+  }
+}
+
+function historyBackfillDeps() {
+  const db = getFirestore();
+  return {
+    nowMs: Date.now(),
+    fetchImpl: fetch,
+    clientId: garminClientId.value(),
+    clientSecret: garminClientSecret.value(),
+    saveConnection: async (firebaseUid, record) => {
+      await db.collection("garminConnections").doc(firebaseUid).set(
+        { ...record, updatedAt: FieldValue.serverTimestamp() },
+        { merge: true }
+      );
+    },
+  };
+}
+
+async function continueGarminHistoryJob(firebaseUid) {
+  const db = getFirestore();
+  const jobRef = db.collection("garminHistoryJobs").doc(firebaseUid);
+  const job = await jobRef.get();
+  if (!job.exists) return;
+  const mode = job.get("mode");
+  const cursorEnd = job.get("cursorEnd");
+  const floor = job.get("floor");
+  if ((mode !== "all" && mode !== "choose") || typeof cursorEnd !== "number" || typeof floor !== "number") {
+    await jobRef.delete();
+    return;
+  }
+  if (cursorEnd <= floor) {
+    await jobRef.delete();
+    return;
+  }
+  const connectionRef = db.collection("garminConnections").doc(firebaseUid);
+  const snap = await connectionRef.get();
+  if (!snap.exists) {
+    await jobRef.delete();
+    return;
+  }
+  const result = await runHistoryBackfill({
+    record: snap.data(),
+    firebaseUid,
+    mode,
+    endSeconds: cursorEnd,
+    chunks: HISTORY_CHUNKS_PER_RUN,
+    deps: historyBackfillDeps(),
+  });
+  if (!result.ok || result.done || result.nextEnd <= floor) {
+    await jobRef.delete();
+    return;
+  }
+  await jobRef.set(
+    { cursorEnd: result.nextEnd, updatedAt: FieldValue.serverTimestamp() },
+    { merge: true }
+  );
+}
+
+exports.chooseGarminHistoryImport = onCall(
+  { secrets: [garminClientId, garminClientSecret], timeoutSeconds: 120 },
+  async (request) => {
+    if (!request.auth?.uid) {
+      throw new HttpsError("unauthenticated", "Sign in required.");
+    }
+    const mode = normalizeHistoryImport(request.data?.mode);
+    if (!mode) {
+      throw new HttpsError("invalid-argument", "Garmin import failed.");
+    }
+    const db = getFirestore();
+    const firebaseUid = request.auth.uid;
+    const connectionRef = db.collection("garminConnections").doc(firebaseUid);
+    const snap = await connectionRef.get();
+    if (!snap.exists) {
+      throw new HttpsError("failed-precondition", "Garmin import failed.");
+    }
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    await connectionRef.set(
+      {
+        historyImport: mode,
+        historyBeforeSeconds: nowSeconds,
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+    const jobRef = db.collection("garminHistoryJobs").doc(firebaseUid);
+    if (mode === "none") {
+      await jobRef.delete();
+      await deleteGarminHistoryItems(firebaseUid);
+      return { started: false };
+    }
+    if (mode === "all") {
+      await deleteGarminHistoryItems(firebaseUid);
+    }
+    const floor = historyFloorSeconds(nowSeconds);
+    await jobRef.set({
+      firebaseUid,
+      mode,
+      cursorEnd: nowSeconds,
+      floor,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    await continueGarminHistoryJob(firebaseUid);
+    return { started: true };
+  }
+);
+
+exports.listGarminHistoryChoices = onCall(async (request) => {
+  if (!request.auth?.uid) {
+    throw new HttpsError("unauthenticated", "Sign in required.");
+  }
+  const db = getFirestore();
+  const snap = await db.collection("garminHistoryItems").where("firebaseUid", "==", request.auth.uid).limit(200).get();
+  const activities = snap.docs.map((doc) => ({
+    summaryId: doc.get("summaryId"),
+    activityType: doc.get("activityType"),
+    activityName: doc.get("activityName") || "",
+    deviceName: doc.get("deviceName") || "",
+    startTimeInSeconds: doc.get("startTimeInSeconds"),
+  })).filter((item) => typeof item.summaryId === "string" && Number.isInteger(item.startTimeInSeconds));
+  activities.sort((left, right) => right.startTimeInSeconds - left.startTimeInSeconds);
+  return { activities };
+});
+
+exports.importSelectedGarminActivities = onCall(
+  { secrets: [garminClientId, garminClientSecret], timeoutSeconds: 120 },
+  async (request) => {
+    if (!request.auth?.uid) {
+      throw new HttpsError("unauthenticated", "Sign in required.");
+    }
+    const db = getFirestore();
+    const bucket = getStorage().bucket();
+    const firebaseUid = request.auth.uid;
+    const result = await stageSelectedGarminActivities({
+      ...historyBackfillDeps(),
+      firebaseUid,
+      summaryIds: request.data?.summaryIds,
+      loadConnection: async () => {
+        const snap = await db.collection("garminConnections").doc(firebaseUid).get();
+        return snap.exists ? snap.data() : null;
+      },
+      loadCatalog: async (_uid, summaryId) => {
+        const doc = await db.collection("garminHistoryItems").doc(`${firebaseUid}_${summaryId}`).get();
+        if (!doc.exists || doc.get("firebaseUid") !== firebaseUid) return null;
+        return doc.data();
+      },
+      deleteCatalog: async (_uid, summaryId) => {
+        await db.collection("garminHistoryItems").doc(`${firebaseUid}_${summaryId}`).delete();
+      },
+      saveFit: async (file) => {
+        const storagePath = `users/${file.firebaseUid}/garminInbox/${file.objectName}.fit`;
+        await bucket.file(storagePath).save(file.bytes, {
+          resumable: false,
+          contentType: "application/vnd.ant.fit",
+        });
+        await db.collection("garminInbox").doc(`${file.firebaseUid}_${file.objectName}`).set({
+          firebaseUid: file.firebaseUid,
+          storagePath,
+          activityType: file.activityType,
+          deviceName: file.deviceName,
+          startTimeInSeconds: file.startTimeInSeconds,
+          byteLength: file.bytes.length,
+          createdAt: FieldValue.serverTimestamp(),
+          expiresAtMs: file.expiresAtMs,
+        });
+      },
+    });
+    return { staged: result.staged };
+  }
+);
+
+exports.continueGarminHistoryImports = onSchedule(
+  {
+    schedule: "every 10 minutes",
+    timeZone: "UTC",
+    secrets: [garminClientId, garminClientSecret],
+    timeoutSeconds: 300,
+  },
+  async () => {
+    const db = getFirestore();
+    const jobs = await db.collection("garminHistoryJobs").limit(20).get();
+    for (const doc of jobs.docs) {
+      await continueGarminHistoryJob(doc.id);
+    }
+  }
+);
+
+/**
+ * Garmin posts activity pings here. Register this URL in the developer portal
+ * for activity files and activities. Public because Garmin cannot sign in as a user.
+ */
+exports.garminActivityNotification = onRequest(
+  {
+    secrets: [garminClientId, garminClientSecret],
+    invoker: "public",
+    timeoutSeconds: 120,
+    memory: "256MiB",
+    cors: false,
+  },
+  async (req, res) => {
+    if (req.method === "GET") {
+      res.status(200).send("ok");
+      return;
+    }
+    if (req.method !== "POST") {
+      res.status(405).send("method");
+      return;
+    }
+    if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
+      res.status(400).send("bad request");
+      return;
+    }
+    try {
+      const db = getFirestore();
+      const bucket = getStorage().bucket();
+      const summary = await processGarminNotification({
+        body: req.body,
+        nowMs: Date.now(),
+        clientId: garminClientId.value(),
+        clientSecret: garminClientSecret.value(),
+        fetchImpl: fetch,
+        lookupUser: async (garminUserId) => {
+          const link = await db.collection("garminUserLinks").doc(garminUserId).get();
+          const uid = link.get("firebaseUid");
+          return typeof uid === "string" ? uid : null;
+        },
+        loadConnection: async (firebaseUid) => {
+          const snap = await db.collection("garminConnections").doc(firebaseUid).get();
+          return snap.exists ? snap.data() : null;
+        },
+        saveConnection: async (firebaseUid, record) => {
+          await db.collection("garminConnections").doc(firebaseUid).set(
+            { ...record, updatedAt: FieldValue.serverTimestamp() },
+            { merge: true }
+          );
+        },
+        deleteConnection: async (firebaseUid) => {
+          await deleteGarminConnection(firebaseUid);
+        },
+        saveCatalog: async (item) => {
+          await db.collection("garminHistoryItems").doc(`${item.firebaseUid}_${item.summaryId}`).set({
+            firebaseUid: item.firebaseUid,
+            summaryId: item.summaryId,
+            activityType: item.activityType,
+            activityName: item.activityName || null,
+            deviceName: item.deviceName || null,
+            startTimeInSeconds: item.startTimeInSeconds,
+            updatedAt: FieldValue.serverTimestamp(),
+          }, { merge: true });
+        },
+        saveFit: async (file) => {
+          const storagePath = `users/${file.firebaseUid}/garminInbox/${file.objectName}.fit`;
+          await bucket.file(storagePath).save(file.bytes, {
+            resumable: false,
+            contentType: "application/vnd.ant.fit",
+          });
+          await db.collection("garminInbox").doc(`${file.firebaseUid}_${file.objectName}`).set({
+            firebaseUid: file.firebaseUid,
+            storagePath,
+            activityType: file.activityType,
+            deviceName: file.deviceName,
+            startTimeInSeconds: file.startTimeInSeconds,
+            byteLength: file.bytes.length,
+            createdAt: FieldValue.serverTimestamp(),
+            expiresAtMs: file.expiresAtMs,
+          });
+        },
+      });
+      console.info(`garmin notification stored=${summary.stored} skipped=${summary.skipped}`);
+      res.status(200).json({ received: summary.received });
+    } catch (error) {
+      console.warn("garmin notification failed");
+      res.status(500).send("error");
+    }
+  }
+);
+
+/** Drop staged FIT files that the app did not import within a week. */
+exports.purgeExpiredGarminInbox = onSchedule(
+  { schedule: "every 24 hours", timeZone: "UTC" },
+  async () => {
+    const db = getFirestore();
+    const bucket = getStorage().bucket();
+    const expired = await db.collection("garminInbox").where("expiresAtMs", "<", Date.now()).limit(100).get();
+    for (const doc of expired.docs) {
+      const storagePath = doc.get("storagePath");
+      const firebaseUid = doc.get("firebaseUid");
+      if (
+        typeof storagePath === "string" &&
+        typeof firebaseUid === "string" &&
+        storagePath.startsWith(`users/${firebaseUid}/garminInbox/`)
+      ) {
+        await bucket.file(storagePath).delete({ ignoreNotFound: true });
+      }
+      await doc.ref.delete();
+    }
+    if (!expired.empty) {
+      console.info(`garmin inbox purged=${expired.size}`);
+    }
+  }
+);
+

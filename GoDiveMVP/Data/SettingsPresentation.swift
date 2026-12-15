@@ -27,6 +27,19 @@ enum SettingsPresentation: Sendable {
         nonisolated static let failureMessage = "Couldn't connect Garmin. Try again."
         nonisolated static let disconnectFailureMessage = "Couldn't disconnect Garmin. Try again."
         nonisolated static let accessibilityIdentifier = "Settings.GarminConnect"
+        nonisolated static let historyRowTitle = "Import past activities"
+        nonisolated static let historyPromptTitle = "Past Garmin activities"
+        nonisolated static let historyPromptMessage =
+            "Garmin can send dives and snorkels from before today. New activities are imported either way."
+        nonisolated static let historyAllTitle = "Import all past activities"
+        nonisolated static let historyChooseTitle = "Choose activities"
+        nonisolated static let historyNoneTitle = "Only new activities"
+        nonisolated static let historyFailureMessage = "Couldn't start that Garmin import. Try again."
+        nonisolated static let historyImportButton = "Import selected"
+        nonisolated static let historyImportFailureMessage = "Couldn't import those activities. Try again."
+        nonisolated static let historyEmptyMessage =
+            "Past activities show up here as Garmin sends them. Check again in a moment."
+        nonisolated static let historyCheckAgainTitle = "Check again"
     }
 
     enum Advanced {

@@ -65,7 +65,7 @@ When **off**, imports skip library scan unless you enable attach on the import o
 
 ## Garmin
 
-**Connect Garmin** signs you in to Garmin so GoDive can import dives and snorkels from Garmin Connect. You sign in on Garmin’s site. The connection stays on this device until you tap **Disconnect Garmin** or sign out. Imported activities still follow the auto-upload and numbering choices above.
+**Connect Garmin** signs you in to Garmin so GoDive can import dives and snorkels from Garmin Connect. You sign in on Garmin’s site. After the connection succeeds, GoDive asks whether to **import all past activities**, **choose activities**, or import **only new activities**. **Import past activities** opens that same choice later. Choosing activities lists them by date as Garmin sends them; you pick which ones to import. The connection stays on this device until you tap **Disconnect Garmin** or sign out. Imported activities still follow the auto-upload and numbering choices above.
 
 ## Activity Sharing
 
