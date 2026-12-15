@@ -1,0 +1,61 @@
+import Foundation
+import Testing
+@testable import GoDiveMVP
+
+struct ReleaseNotesTests {
+    @Test func notesForThisReleaseMentionSnorkelsOnTrips() {
+        let notes = ReleaseNotesCatalog.notes(for: "0.1.1")
+        #expect(notes?.title == "What's new in 0.1.1")
+        #expect(notes?.bullets.contains { $0.contains("Snorkels") && $0.contains("trip") } == true)
+        #expect(notes?.bullets.contains { $0.localizedCaseInsensitiveContains("caption") } == false)
+    }
+
+    @Test func versionWithNoEntryShowsNothing() {
+        #expect(ReleaseNotesCatalog.notes(for: "0.1.2") == nil)
+    }
+
+    @Test func existingInstallWithNoStoredVersionSeesThisRelease() {
+        let notes = ReleaseNotesPresentation.pendingNotes(
+            marketingVersion: "0.1.1",
+            lastSeenVersion: nil,
+            isNewAccountSetup: false
+        )
+        #expect(notes?.version == "0.1.1")
+    }
+
+    @Test func newAccountSetupDoesNotShowNotes() {
+        #expect(
+            ReleaseNotesPresentation.pendingNotes(
+                marketingVersion: "0.1.1",
+                lastSeenVersion: nil,
+                isNewAccountSetup: true
+            ) == nil
+        )
+    }
+
+    @Test func sameVersionStaysDismissed() {
+        #expect(
+            ReleaseNotesPresentation.pendingNotes(
+                marketingVersion: "0.1.1",
+                lastSeenVersion: "0.1.1",
+                isNewAccountSetup: false
+            ) == nil
+        )
+    }
+
+    @Test func differentStoredVersionShowsNotes() {
+        let notes = ReleaseNotesPresentation.pendingNotes(
+            marketingVersion: "0.1.1",
+            lastSeenVersion: "0.1.0",
+            isNewAccountSetup: false
+        )
+        #expect(notes?.version == "0.1.1")
+    }
+
+    @Test func markSeenStoresTheMarketingVersion() {
+        let defaults = UserDefaults(suiteName: "ReleaseNotesTests.markSeen")!
+        defaults.removePersistentDomain(forName: "ReleaseNotesTests.markSeen")
+        ReleaseNotesPresentation.markSeen(marketingVersion: " 0.1.1 ", defaults: defaults)
+        #expect(defaults.string(forKey: ReleaseNotesPresentation.lastSeenKey) == "0.1.1")
+    }
+}

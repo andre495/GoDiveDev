@@ -382,7 +382,7 @@ private struct SettingsPageContent: View {
 
     private var settingsVersionFooter: some View {
         VStack(spacing: 2) {
-            Text(SettingsPresentation.VersionFooter.appLine)
+            Text(SettingsPresentation.VersionFooter.appLine())
             Text(SettingsPresentation.VersionFooter.companyLine)
         }
         .font(.footnote.italic())

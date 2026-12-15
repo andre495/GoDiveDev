@@ -3,6 +3,10 @@ import Testing
 @testable import GoDiveMVP
 
 struct PhotosSpeciesCaptionTests {
+    @Test func photosSpeciesCaptionsStayOffForThisRelease() {
+        #expect(GoDiveReleaseFeatures.photosSpeciesCaptionsEnabled == false)
+    }
+
     @Test func addingWritesTheCommonNameOnItsOwnLine() {
         #expect(PhotosSpeciesCaptionText.adding("French Angelfish", to: nil) == "French Angelfish")
         #expect(

@@ -18,6 +18,7 @@ struct AppSessionRootView: View {
     @State private var didPingGarminThisSession = false
     @State private var garminSession = GarminConnectSession()
     @State private var garminImportBanner = GarminImportBannerCenter.shared
+    @State private var releaseNotes: ReleaseNotes?
 
     private var showsBootstrapOverlay: Bool {
         AppSessionBootstrapPresentation.showsLaunchOverlay(
@@ -53,6 +54,26 @@ struct AppSessionRootView: View {
             showsPostSignUpOnboardingImport: accountSession.showsPostSignUpOnboardingImport,
             showsSignInCelebration: accountSession.showsSignInCelebration,
             allowsCelebrationShellPrewarm: allowsCelebrationShellPrewarm
+        )
+    }
+
+    private var isInNewAccountSetup: Bool {
+        accountSession.showsNewAccountWelcome
+            || accountSession.showsPostSignUpInterests
+            || accountSession.showsPostSignUpProfileSetup
+            || accountSession.showsPostSignUpPermissions
+            || accountSession.showsPostSignUpImportOffer
+            || accountSession.showsPostSignUpOnboardingImport
+    }
+
+    private func presentReleaseNotesIfNeeded() {
+        guard releaseNotes == nil else { return }
+        guard accountSession.showsMainAppShell, !showsBootstrapOverlay else { return }
+        guard !GoDiveUnitTestHost.isActive() else { return }
+        releaseNotes = ReleaseNotesPresentation.pendingNotes(
+            marketingVersion: SettingsPresentation.VersionFooter.marketingVersion(),
+            lastSeenVersion: UserDefaults.standard.string(forKey: ReleaseNotesPresentation.lastSeenKey),
+            isNewAccountSetup: isInNewAccountSetup
         )
     }
 
@@ -151,8 +172,21 @@ struct AppSessionRootView: View {
                 AppLaunchTimelineLog.splashMainShellVisible()
                 presentPendingFriendInviteIfNeeded()
                 checkGarminForNewActivities()
+                presentReleaseNotesIfNeeded()
             } else {
                 garminImportBanner.resetSession()
+            }
+        }
+        .onChange(of: isInNewAccountSetup) { _, isSetup in
+            if isSetup {
+                ReleaseNotesPresentation.markSeen(
+                    marketingVersion: SettingsPresentation.VersionFooter.marketingVersion()
+                )
+            }
+        }
+        .onChange(of: showsBootstrapOverlay) { _, isShowing in
+            if !isShowing {
+                presentReleaseNotesIfNeeded()
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -166,6 +200,18 @@ struct AppSessionRootView: View {
             FriendInviteRedeemSheet(token: box.token) {
                 pendingFriendInviteToken = nil
                 GoDiveFriendInviteDeepLinkStore.shared.clear()
+            }
+            .appSheetPresentationChrome()
+            .presentationDetents([.medium])
+            .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $releaseNotes, onDismiss: {
+            ReleaseNotesPresentation.markSeen(
+                marketingVersion: SettingsPresentation.VersionFooter.marketingVersion()
+            )
+        }) { notes in
+            ReleaseNotesSheet(notes: notes) {
+                releaseNotes = nil
             }
             .appSheetPresentationChrome()
             .presentationDetents([.medium])

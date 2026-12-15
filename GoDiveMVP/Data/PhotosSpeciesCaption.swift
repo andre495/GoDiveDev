@@ -59,6 +59,7 @@ enum PhotosSpeciesCaptionSync: Sendable {
         photosLocalIdentifier: String,
         adding: Bool
     ) {
+        guard GoDiveReleaseFeatures.photosSpeciesCaptionsEnabled else { return }
         let identifier = photosLocalIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !identifier.isEmpty else { return }
         guard PhotosSpeciesCaptionText.captionSpeciesName(commonName) != nil else { return }

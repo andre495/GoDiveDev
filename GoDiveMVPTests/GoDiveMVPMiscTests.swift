@@ -373,7 +373,14 @@ struct GoDiveMVPMiscTests {
                 #expect(SettingsPresentation.CrashReports.settingsRowTitle == "View crash reports")
                 #expect(SettingsPresentation.SecurityEvents.settingsRowTitle == "View diagnostic events")
                 #expect(SettingsPresentation.Advanced.signOutTitle == "Sign Out")
-                #expect(SettingsPresentation.VersionFooter.appLine == "GoDive v0.MVP")
+                #expect(
+                    SettingsPresentation.VersionFooter.appLine(marketingVersion: "0.1.1", buildNumber: "1")
+                        == "GoDive 0.1.1 (1)"
+                )
+                #expect(
+                    SettingsPresentation.VersionFooter.appLine(marketingVersion: " ", buildNumber: nil)
+                        == "GoDive 0"
+                )
                 #expect(SettingsPresentation.VersionFooter.companyLine == "Primo Software LLC")
                 #expect(
                     SettingsPresentation.infoAccessibilityLabel(forSettingTitle: "Units")

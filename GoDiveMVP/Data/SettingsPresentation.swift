@@ -50,8 +50,31 @@ enum SettingsPresentation: Sendable {
     }
 
     enum VersionFooter {
-        nonisolated static let appLine = "GoDive v0.MVP"
         nonisolated static let companyLine = "Primo Software LLC"
+
+        /// Marketing version and build from the app bundle (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`).
+        nonisolated static func appLine(
+            marketingVersion: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+            buildNumber: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        ) -> String {
+            let marketing = versionToken(marketingVersion) ?? "0"
+            if let build = versionToken(buildNumber) {
+                return "GoDive \(marketing) (\(build))"
+            }
+            return "GoDive \(marketing)"
+        }
+
+        nonisolated static func marketingVersion(
+            _ raw: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        ) -> String {
+            versionToken(raw) ?? "0"
+        }
+
+        private nonisolated static func versionToken(_ raw: String?) -> String? {
+            guard let raw else { return nil }
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
     }
 
     enum ImperialUnits {
