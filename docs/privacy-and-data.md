@@ -6,7 +6,7 @@
 
 This Privacy Policy explains what information we collect, how we use it, and the choices you have. GoDive is built as a **local-first** dive log: your dive data is meant to stay under **your** control on your iPhone (and, when you use iCloud, across **your** Apple devices via Apple CloudKit). We do not run a GoDive-operated dive-log backup server.
 
-If you have questions, contact us through [godiveios.com](https://godiveios.com).
+If you have questions, email [andre@godiveios.com](mailto:andre@godiveios.com).
 
 ---
 
@@ -15,7 +15,7 @@ If you have questions, contact us through [godiveios.com](https://godiveios.com)
 This policy covers:
 
 - **Website** — browsing [godiveios.com](https://godiveios.com) and joining the launch waitlist  
-- **GoDive iOS app** — Sign in with Apple, dive logging, media, maps, optional Garmin Connect import, optional catalog refresh, optional fish identification, optional crash reporting, and optional diagnostic-event sharing  
+- **GoDive iOS app** — Sign in with Apple, dive logging, media, maps, friends (Buddy Feed, shared trips, likes, and comments), optional Garmin Connect import, optional catalog refresh, optional fish identification, optional crash reporting, and optional diagnostic-event sharing  
 
 It does **not** cover third-party websites or services you open from links (for example Garmin, Fishial, Google, Apple, Wix, or Firebase), which have their own policies.
 
@@ -45,7 +45,7 @@ Waitlist submissions are collected and stored through **Wix** (our website platf
 
 ### Your choices
 
-You can ask us to remove your email from the waitlist by contacting us through [godiveios.com](https://godiveios.com). You can also unsubscribe from any future email using the unsubscribe link if we provide one.
+You can ask us to remove your email from the waitlist by emailing [andre@godiveios.com](mailto:andre@godiveios.com). You can also unsubscribe from any future email using the unsubscribe link if we provide one.
 
 ---
 
@@ -55,9 +55,9 @@ GoDive stores your dive log primarily **on your device**. In the current product
 
 - There is **no** GoDive-operated cloud account that stores your full dive log on our servers  
 - When you are signed into **iCloud**, your dive log and related structured data can sync across **your** Apple devices using Apple’s **private CloudKit** database (your iCloud account — not a GoDive public feed)  
-- There is **no** public dive feed for the whole internet  
-- You can **connect with friends** via QR code or invite link (**Profile → menu → Buddies**). When you share dives or snorkels with friends, a **friend-visible copy** of activity details is stored in **Firebase** so they can read them. New activities stay local until you publish them; **Notes** and **media** stay private unless you turn those Settings on. When media sharing is on, friends see thumbnails quickly and can load full-quality photos (up to 20 per activity) and short video clips (up to 10, 30 seconds each) — not your original RAW/HEIC masters. Friends may **like**, **comment**, and **@mention** each other on shared activities; those interactions are stored with the friend-visible projection. Your private CloudKit log remains the source of truth on your devices  
-- A lightweight **social directory** profile (display name, optional photo, activity interests) is stored in **Firebase** for friends features  
+- There is **no** public dive feed for the whole internet. Friends are people you connect with by QR code or invite link, not a browseable directory  
+- You can **connect with friends** from **Profile → menu → Buddies**. When you share a dive or snorkel, a **friend-visible copy** is stored in **Firebase** and appears in their **Buddy Feed** (**Logbook → Buddies**). New activities stay on your devices until you publish them. **Notes** and **media** stay private unless you turn those Settings on. When media sharing is on, friends see thumbnails quickly and can load full-quality photos (up to 20 per activity) and short video clips (up to 10, 30 seconds each) — not your original RAW/HEIC masters. Friends may **like**, **comment**, and **@mention** each other on shared activities; those interactions are stored with the friend-visible copy. You can also **share a trip** with a GoDive friend: they receive their own planner copy (name, dates, countries, and planned sites), and you keep ownership of the synced details. Your private CloudKit log remains the source of truth on your devices  
+- A lightweight **social directory** profile (display name, optional photo, activity interests) is stored in **Firebase** so friends can find the profile you chose to show  
 - If you connect **Garmin** in Settings, GoDive can import dive and snorkel activities from Garmin Connect. That connection is optional and separate from your private log (see §8)  
 - With **Contribute sightings to community** on in Settings (**on** by default), GoDive may upload **anonymized** marine-life sightings and per-activity site reports (species, dive-site id, depth, time of day, date, and conditions — **not** your name, photos, notes, or exact GPS) so the community similarity graph can improve Field Guide **Similar species**  
 - We do **not** sell your dive log or share it with third parties for advertising  
@@ -238,7 +238,7 @@ Deferred hardening tracked for later (not required for current use): Fishial API
 - Sell information pertaining to you or your dive log  
 - Automatically back up your full dive log to a **GoDive-operated** cloud account (sync uses **your** Apple iCloud CloudKit private database)  
 - Store your full dive log as a GoDive-operated backup in Firebase (Firebase holds the social directory, friends graph, **opt-in friend-visible projections**, and — if you connect Garmin — connection tokens plus FIT files staged only until import. Your private CloudKit log remains authoritative on your devices)  
-- Run a public social feed of your dives  
+- Run a public social feed of your dives (Buddy Feed is limited to friends you connect with)  
 - Keep the original imported FIT/UDDF file bytes after parsing  
 - Upload your GoDive dive log to Garmin, or receive your Garmin password  
 - Automatically upload crash reports or diagnostic events (both opt-in, off by default)  
@@ -250,7 +250,7 @@ Feature availability (for example Fishial, Google Maps, or catalog CDN) can depe
 
 ## 11. Children’s privacy
 
-GoDive is not directed at children under 13 (or the equivalent minimum age in your region). We do not knowingly collect personal information from children. If you believe a child has submitted information through the waitlist or app, contact us through [godiveios.com](https://godiveios.com) and we will take appropriate steps to delete it.
+GoDive is not directed at children under 13 (or the equivalent minimum age in your region). We do not knowingly collect personal information from children. If you believe a child has submitted information through the waitlist or app, email [andre@godiveios.com](mailto:andre@godiveios.com) and we will take appropriate steps to delete it.
 
 ---
 
@@ -261,7 +261,7 @@ GoDive is not directed at children under 13 (or the equivalent minimum age in yo
 | **Waitlist emails** | Kept until you ask to be removed, we close the waitlist, or we no longer need them for launch communication |
 | **On-device app data** | Retained on your iPhone until you delete it (or delete the app / its data / your account) |
 | **Private CloudKit dive sync** | Controlled by your Apple iCloud account and Apple’s retention for that service; deletes you make in-app are mirrored when sync is available; may use cellular or Wi‑Fi and continue in background when iOS allows |
-| **Firebase social directory + friends** | Kept while your account exists; removed when you delete your GoDive account (when Firebase is configured) |
+| **Firebase social directory, friendships, and Buddy Feed** | Kept while your account exists; removed when you delete your GoDive account (when Firebase is configured) |
 | **Garmin connection** | Tokens and the Garmin user id are kept until you disconnect in Settings, delete your account, or until Garmin tells us you removed access. Staged FIT files are deleted after import, on disconnect, on account deletion, or after 7 days |
 | **Shared crash reports** | Retained only as long as reasonably needed to diagnose and improve the app |
 | **Shared diagnostic events** | Retained only as long as reasonably needed to diagnose and improve the app |
@@ -270,13 +270,14 @@ GoDive is not directed at children under 13 (or the equivalent minimum age in yo
 
 ## 13. Your rights and choices
 
-Depending on where you live, you may have rights to access, correct, delete, or restrict certain personal information, or to object to certain processing. For waitlist data, contact us through [godiveios.com](https://godiveios.com). For on-device dive data, you control it primarily on the device (including deleting the app or using **Delete account**).
+Depending on where you live, you may have rights to access, correct, delete, or restrict certain personal information, or to object to certain processing. For waitlist data, email [andre@godiveios.com](mailto:andre@godiveios.com). For on-device dive data, you control it primarily on the device (including deleting the app or using **Delete account**).
 
 You can also:
 
 - Decline Photos or Contacts permissions  
 - Leave **Share crash reports** and **Share diagnostic events** off  
 - Turn off **Contribute sightings to community** if you do not want anonymized sightings contributed  
+- Leave **Share activities with buddies** off, or keep individual activities unpublished, if you do not want them in Buddy Feed  
 - **Disconnect Garmin** if you do not want new Garmin activities imported (disconnect also deletes stored tokens and FIT files still waiting to import)  
 - Avoid using optional Identify / map / catalog-refresh features that require network access  
 - Sign out of the app session  
