@@ -34,7 +34,36 @@ struct ReleaseNotesTests {
             lastSeenVersion: nil,
             isNewAccountSetup: false
         )
-        #expect(notes?.version == "0.1.1")
+        #expect(notes?.releases.map(\.version) == ["0.1.1"])
+    }
+
+    @Test func skippedReleaseShowsEveryMissedVersion() {
+        let notes = ReleaseNotesPresentation.pendingNotes(
+            marketingVersion: "0.1.2",
+            lastSeenVersion: nil,
+            isNewAccountSetup: false
+        )
+        #expect(notes?.releases.map(\.version) == ["0.1.1", "0.1.2"])
+        #expect(notes?.releases.first?.features.first?.name == "Trip snorkels")
+        #expect(notes?.releases.last?.features.first?.name == "Photo captions")
+    }
+
+    @Test func unknownEarlierVersionShowsEveryNotedRelease() {
+        let notes = ReleaseNotesPresentation.pendingNotes(
+            marketingVersion: "0.1.2",
+            lastSeenVersion: "0.1.0",
+            isNewAccountSetup: false
+        )
+        #expect(notes?.releases.map(\.version) == ["0.1.1", "0.1.2"])
+    }
+
+    @Test func seenPriorReleaseShowsOnlyNewerNotes() {
+        let notes = ReleaseNotesPresentation.pendingNotes(
+            marketingVersion: "0.1.2",
+            lastSeenVersion: "0.1.1",
+            isNewAccountSetup: false
+        )
+        #expect(notes?.releases.map(\.version) == ["0.1.2"])
     }
 
     @Test func newAccountSetupDoesNotShowNotes() {
@@ -63,7 +92,7 @@ struct ReleaseNotesTests {
             lastSeenVersion: "0.1.0",
             isNewAccountSetup: false
         )
-        #expect(notes?.version == "0.1.1")
+        #expect(notes?.releases.map(\.version) == ["0.1.1"])
     }
 
     @Test func markSeenStoresTheMarketingVersion() {

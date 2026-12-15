@@ -64,12 +64,13 @@ Store the last marketing version the user dismissed in `UserDefaults` on this de
 | Launch | Behavior |
 |---|---|
 | Brand-new account, still in sign-up | Store the current marketing version. Do not show the sheet. |
-| No stored version, and the main shell opens with no sign-up this launch | Existing install. Show the sheet when this version has notes. |
+| No stored version, and the main shell opens with no sign-up this launch | Existing install. Show every noted release through this version, oldest first. |
 | Stored version matches the current marketing version | Do not show the sheet. |
-| Stored version differs and this version has notes | Show the sheet. On dismiss, including drag-to-dismiss, store the current marketing version. |
+| Stored version is an earlier noted release | Show each noted release after that one through this version. |
+| Stored version has no notes entry | Show every noted release through this version. |
 | Build number changes, marketing version does not | Do not show the sheet. |
 
-Compare the marketing version as an identifier. Do not sort dotted numbers. Skip `GoDiveUnitTestHost`.
+On dismiss, including drag-to-dismiss, store the current marketing version. Compare the marketing version as an identifier. Do not sort dotted numbers. Skip `GoDiveUnitTestHost`.
 
 ## Version number
 

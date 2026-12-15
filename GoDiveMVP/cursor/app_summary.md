@@ -41,7 +41,7 @@ SPM pins: **`Package.resolved`** (often gitignored).
 - **Root tabs** (all mounted — iOS 26 `TabView` lazy placeholders freeze): **Home**, **Logbook**, **Field Guide**, **Explore**, **Search** (native search role). Tab selection synced from UIKit **`didSelect`** when SwiftUI binding stalls.
 - **Navigation:** **`NavigationStack`** pushes; **`hidesBottomTabBarWhenPushed()`** on deep flows. **`NavigationStackPushCoalescing`** prevents double-push.
 - **Deep links:** Buddy-tag, like, comment, mention, gear, trip, friend-invite, and push notifications drain pending stores on shell appear / Home chrome ready.
-- **What's new:** After the main shell is up, a one-time full-screen page (app blue, logo, and version) lists this version's features as a bold name and a short line. A brand-new account skips it. Dismissing stores that version on this device.
+- **What's new:** After the main shell is up, a one-time full-screen page (app blue, logo, and version) lists this version's features as a bold name and a short line. A skipped release is included too, oldest first. A brand-new account skips it. Dismissing stores that version on this device.
 - **Orientation:** Portrait by default; dive/snorkel detail unlocks landscape for map / tank / media.
 
 ---

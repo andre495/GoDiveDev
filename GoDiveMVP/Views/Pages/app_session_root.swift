@@ -18,7 +18,7 @@ struct AppSessionRootView: View {
     @State private var didPingGarminThisSession = false
     @State private var garminSession = GarminConnectSession()
     @State private var garminImportBanner = GarminImportBannerCenter.shared
-    @State private var releaseNotes: ReleaseNotes?
+    @State private var releaseNotes: ReleaseNotesPresentationPage?
 
     private var showsBootstrapOverlay: Bool {
         AppSessionBootstrapPresentation.showsLaunchOverlay(
@@ -210,7 +210,7 @@ struct AppSessionRootView: View {
                 marketingVersion: SettingsPresentation.VersionFooter.marketingVersion()
             )
         }) { notes in
-            ReleaseNotesSheet(notes: notes) {
+            ReleaseNotesSheet(page: notes) {
                 releaseNotes = nil
             }
             .releaseNotesFullScreenPresentation()
