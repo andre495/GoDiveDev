@@ -29,6 +29,7 @@ const {
   HISTORY_CHUNKS_PER_RUN,
   runHistoryBackfill,
   stageSelectedGarminActivities,
+  runActivityPing,
 } = require("./garminActivity");
 
 const garminClientId = defineSecret("GARMIN_CLIENT_ID");
@@ -1639,6 +1640,30 @@ async function continueGarminHistoryJob(firebaseUid) {
     { merge: true }
   );
 }
+
+exports.pingGarminActivities = onCall(
+  { secrets: [garminClientId, garminClientSecret], timeoutSeconds: 60 },
+  async (request) => {
+    if (!request.auth?.uid) {
+      throw new HttpsError("unauthenticated", "Sign in required.");
+    }
+    const db = getFirestore();
+    const firebaseUid = request.auth.uid;
+    const snap = await db.collection("garminConnections").doc(firebaseUid).get();
+    if (!snap.exists) {
+      throw new HttpsError("failed-precondition", "Garmin check failed.");
+    }
+    const result = await runActivityPing({
+      record: snap.data(),
+      firebaseUid,
+      deps: historyBackfillDeps(),
+    });
+    if (!result.ok) {
+      throw new HttpsError("failed-precondition", "Garmin check failed.");
+    }
+    return { checked: true, requested: result.requested };
+  }
+);
 
 exports.chooseGarminHistoryImport = onCall(
   { secrets: [garminClientId, garminClientSecret], timeoutSeconds: 120 },

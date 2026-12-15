@@ -15,6 +15,9 @@ struct AppSessionRootView: View {
     @State private var pendingFriendInviteToken: String?
     @State private var didRunInitialSessionRestore = false
     @State private var showsSyncCompleteBanner = false
+    @State private var didPingGarminThisSession = false
+    @State private var garminSession = GarminConnectSession()
+    @State private var garminImportBanner = GarminImportBannerCenter.shared
 
     private var showsBootstrapOverlay: Bool {
         AppSessionBootstrapPresentation.showsLaunchOverlay(
@@ -147,7 +150,9 @@ struct AppSessionRootView: View {
             if showsShell {
                 AppLaunchTimelineLog.splashMainShellVisible()
                 presentPendingFriendInviteIfNeeded()
-                importStagedGarminFiles()
+                checkGarminForNewActivities()
+            } else {
+                garminImportBanner.resetSession()
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -197,19 +202,28 @@ struct AppSessionRootView: View {
                         SignInCelebrationTransitionDiagnostics.mark("ContentView_onAppear")
                     }
                     .overlay(alignment: .top) {
-                        if showsSyncBanner || showsSyncCompleteBanner {
-                            AccountSyncBanner(
-                                message: showsSyncCompleteBanner
-                                    ? AccountSyncLoadingPresentation.syncCompleteBannerMessage
-                                    : AccountSyncLoadingPresentation.stillSyncingBannerMessage,
-                                isComplete: showsSyncCompleteBanner,
-                                onDismiss: {
-                                    showsSyncCompleteBanner = false
+                        VStack(spacing: AppTheme.Spacing.sm) {
+                            if showsSyncBanner || showsSyncCompleteBanner {
+                                AccountSyncBanner(
+                                    message: showsSyncCompleteBanner
+                                        ? AccountSyncLoadingPresentation.syncCompleteBannerMessage
+                                        : AccountSyncLoadingPresentation.stillSyncingBannerMessage,
+                                    isComplete: showsSyncCompleteBanner,
+                                    onDismiss: {
+                                        showsSyncCompleteBanner = false
+                                    }
+                                )
+                            }
+                            if let phase = garminImportBanner.phase {
+                                GarminImportBanner(phase: phase) {
+                                    openGarminImportedActivity()
+                                } onDismiss: {
+                                    garminImportBanner.dismiss()
                                 }
-                            )
-                            .padding(.top, 60)
-                            .transition(.move(edge: .top).combined(with: .opacity))
+                            }
                         }
+                        .padding(.top, 60)
+                        .animation(.easeOut(duration: 0.2), value: garminImportBanner.phase)
                     }
                     .onChange(of: accountSession.syncState.status) { oldStatus, newStatus in
                         if case .timedOut = oldStatus, case .ready = newStatus {
@@ -299,6 +313,27 @@ struct AppSessionRootView: View {
             allowsCelebrationShellPrewarm = true
             SignInCelebrationTransitionDiagnostics.mark("celebration_shell_prewarm_enabled")
             SignInCelebrationTransitionDiagnostics.end(.celebrationShellPrewarm, signpostID: signpostID)
+        }
+    }
+
+    private func openGarminImportedActivity() {
+        guard let route = garminImportBanner.openFront() else { return }
+        NotificationCenter.default.post(
+            name: GarminImportBannerPresentation.openNotification,
+            object: nil,
+            userInfo: [GarminImportBannerPresentation.routeUserInfoKey: route]
+        )
+    }
+
+    private func checkGarminForNewActivities() {
+        guard !didPingGarminThisSession else { return }
+        guard !GoDiveUITestConfiguration.isActive else { return }
+        guard UserDefaults.standard.bool(forKey: AppUserSettings.garminConnectedKey) else { return }
+        didPingGarminThisSession = true
+        let context = modelContext
+        Task {
+            await garminSession.pingNewActivities()
+            await GarminInboxImportSync.importStagedFiles(modelContext: context)
         }
     }
 

@@ -59,7 +59,6 @@ struct SettingsGarminSection: View {
         ) {
             Button(SettingsPresentation.Garmin.historyAllTitle) { startHistoryImport(.all) }
             Button(SettingsPresentation.Garmin.historyChooseTitle) { startHistoryImport(.choose) }
-            Button(SettingsPresentation.Garmin.historyNoneTitle) { startHistoryImport(.none) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(SettingsPresentation.Garmin.historyPromptMessage)
@@ -112,8 +111,8 @@ struct SettingsGarminSection: View {
                 switch result {
                 case .connected:
                     isConnected = true
+                    await session.pingNewActivities()
                     await GarminInboxImportSync.importStagedFiles(modelContext: modelContext)
-                    showsHistoryChoice = true
                 case .cancelled:
                     break
                 case .failed:

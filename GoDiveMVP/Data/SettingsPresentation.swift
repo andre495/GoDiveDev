@@ -30,10 +30,9 @@ enum SettingsPresentation: Sendable {
         nonisolated static let historyRowTitle = "Import past activities"
         nonisolated static let historyPromptTitle = "Past Garmin activities"
         nonisolated static let historyPromptMessage =
-            "Garmin can send dives and snorkels from before today. New activities are imported either way."
+            "New dives and snorkels are imported on their own. These choices only bring in older activities."
         nonisolated static let historyAllTitle = "Import all past activities"
         nonisolated static let historyChooseTitle = "Choose activities"
-        nonisolated static let historyNoneTitle = "Only new activities"
         nonisolated static let historyFailureMessage = "Couldn't start that Garmin import. Try again."
         nonisolated static let historyImportButton = "Import selected"
         nonisolated static let historyImportFailureMessage = "Couldn't import those activities. Try again."

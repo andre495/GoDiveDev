@@ -394,6 +394,62 @@ function historyFloorSeconds(nowSeconds) {
   return nowSeconds - HISTORY_MAX_CHUNKS * BACKFILL_SECONDS;
 }
 
+/** Activities since the last check. The first check only marks "now" and does not pull history. */
+function activityPingWindow(cursorSeconds, nowSeconds) {
+  if (!Number.isInteger(nowSeconds) || nowSeconds <= 0) return null;
+  const hasCursor = Number.isInteger(cursorSeconds) && cursorSeconds > 0;
+  if (!hasCursor || nowSeconds <= cursorSeconds) return null;
+  const end = Math.min(nowSeconds, cursorSeconds + BACKFILL_SECONDS);
+  if (end <= cursorSeconds) return null;
+  return { start: cursorSeconds, end };
+}
+
+async function requestActivityPing({ accessToken, fetchImpl, cursorSeconds, nowSeconds }) {
+  const window = activityPingWindow(cursorSeconds, nowSeconds);
+  const fallbackCursor = Number.isInteger(cursorSeconds) && cursorSeconds > 0 ? cursorSeconds : nowSeconds;
+  if (!window) {
+    return { requested: false, cursorEnd: fallbackCursor, statuses: [] };
+  }
+  const statuses = [];
+  for (const type of ["activityFiles", "activities"]) {
+    const url = backfillURL(type, window.start, window.end);
+    const response = await fetchImpl(url, {
+      method: "GET",
+      redirect: "manual",
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    statuses.push(response.status);
+    if (response.status === 409) {
+      return { requested: false, cursorEnd: cursorSeconds, statuses };
+    }
+    if (response.status !== 200 && response.status !== 202) {
+      return { requested: false, cursorEnd: cursorSeconds, statuses };
+    }
+  }
+  return { requested: true, cursorEnd: window.end, statuses };
+}
+
+async function runActivityPing({ record, firebaseUid, deps }) {
+  let current = record;
+  if (!current) return { ok: false, requested: false };
+  if (!accessTokenIsCurrent(current, deps.nowMs)) {
+    current = await refreshedRecord(current, firebaseUid, deps);
+    if (!current) return { ok: false, requested: false };
+  }
+  const nowSeconds = Math.floor(deps.nowMs / 1000);
+  const result = await requestActivityPing({
+    accessToken: current.accessToken,
+    fetchImpl: deps.fetchImpl,
+    cursorSeconds: finiteInt(current.activityPingCursorSeconds),
+    nowSeconds,
+  });
+  if (Number.isInteger(result.cursorEnd) && result.cursorEnd > 0) {
+    current.activityPingCursorSeconds = result.cursorEnd;
+    await deps.saveConnection(firebaseUid, current);
+  }
+  return { ok: true, requested: result.requested === true };
+}
+
 function selectedSummaryIds(value) {
   if (!Array.isArray(value)) return [];
   const ids = [];
@@ -519,4 +575,7 @@ module.exports = {
   requestHistoryBackfill,
   runHistoryBackfill,
   stageSelectedGarminActivities,
+  activityPingWindow,
+  requestActivityPing,
+  runActivityPing,
 };

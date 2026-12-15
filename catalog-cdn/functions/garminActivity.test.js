@@ -14,6 +14,8 @@ const {
   historyWindows,
   selectedSummaryIds,
   requestHistoryBackfill,
+  activityPingWindow,
+  requestActivityPing,
 } = require("./garminActivity");
 
 assert.strictEqual(isDiveOrSnorkelActivityType("DIVING"), true);
@@ -254,7 +256,46 @@ async function runHistoryChoice() {
   assert.deepStrictEqual(none.statuses, []);
 }
 
-Promise.all([runPing(), runRefresh(), runSignIn(), runHistoryChoice()])
+async function runActivityCheck() {
+  const now = 1_700_000_000;
+  assert.strictEqual(activityPingWindow(null, now), null);
+  assert.strictEqual(activityPingWindow(now, now), null);
+  const window = activityPingWindow(now - 3600, now);
+  assert.strictEqual(window.start, now - 3600);
+  assert.strictEqual(window.end, now);
+  const capped = activityPingWindow(now - 40 * 24 * 60 * 60, now);
+  assert.strictEqual(capped.end - capped.start, 30 * 24 * 60 * 60);
+
+  const calls = [];
+  const first = await requestActivityPing({
+    accessToken: "access-token",
+    fetchImpl: async () => {
+      throw new Error("first check should not request history");
+    },
+    cursorSeconds: null,
+    nowSeconds: now,
+  });
+  assert.strictEqual(first.requested, false);
+  assert.strictEqual(first.cursorEnd, now);
+
+  const next = await requestActivityPing({
+    accessToken: "access-token",
+    fetchImpl: async (url) => {
+      calls.push(String(url));
+      return { status: 202 };
+    },
+    cursorSeconds: now - 3600,
+    nowSeconds: now,
+  });
+  assert.strictEqual(next.requested, true);
+  assert.strictEqual(next.cursorEnd, now);
+  assert.strictEqual(calls.length, 2);
+  assert.ok(calls[0].includes("/backfill/activityFiles"));
+  assert.ok(calls[1].includes("/backfill/activities"));
+  assert.ok(!calls[0].includes("access-token"));
+}
+
+Promise.all([runPing(), runRefresh(), runSignIn(), runHistoryChoice(), runActivityCheck()])
   .then(() => console.log("garminActivity.test.js OK"))
   .catch((error) => {
     console.error(error);

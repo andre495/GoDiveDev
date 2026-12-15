@@ -67,6 +67,7 @@ protocol GarminConnectTransport: Sendable {
     func chooseHistoryImport(_ choice: GarminHistoryImportChoice) async throws
     func listHistoryActivities() async throws -> [GarminHistoryActivity]
     func importHistoryActivities(summaryIds: [String]) async throws -> Int
+    func pingNewActivities() async throws
 }
 
 enum GarminConnectTransportError: Error {
@@ -125,6 +126,10 @@ struct GarminFirebaseConnectTransport: GarminConnectTransport {
         if let staged = data["staged"] as? Int { return staged }
         if let staged = data["staged"] as? NSNumber { return staged.intValue }
         return 0
+    }
+
+    func pingNewActivities() async throws {
+        _ = try await call("pingGarminActivities", [:])
     }
 
     private func call(_ name: String, _ payload: [String: String]) async throws -> [String: Any] {
@@ -223,6 +228,14 @@ final class GarminConnectSession: NSObject, ASWebAuthenticationPresentationConte
             return try await transport.listHistoryActivities()
         } catch {
             return nil
+        }
+    }
+
+    func pingNewActivities() async {
+        do {
+            try await transport.pingNewActivities()
+        } catch {
+            return
         }
     }
 

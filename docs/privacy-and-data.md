@@ -15,9 +15,9 @@ If you have questions, contact us through [godiveios.com](https://godiveios.com)
 This policy covers:
 
 - **Website** — browsing [godiveios.com](https://godiveios.com) and joining the launch waitlist  
-- **GoDive iOS app** — Sign in with Apple, dive logging, media, maps, optional catalog refresh, optional fish identification, optional crash reporting, and optional diagnostic-event sharing  
+- **GoDive iOS app** — Sign in with Apple, dive logging, media, maps, optional Garmin Connect import, optional catalog refresh, optional fish identification, optional crash reporting, and optional diagnostic-event sharing  
 
-It does **not** cover third-party websites or services you open from links (for example Fishial, Google, Apple, Wix, or Firebase), which have their own policies.
+It does **not** cover third-party websites or services you open from links (for example Garmin, Fishial, Google, Apple, Wix, or Firebase), which have their own policies.
 
 This page is the **single** Privacy Policy for the website and the app (also published in the GoDive user guide).
 
@@ -58,6 +58,7 @@ GoDive stores your dive log primarily **on your device**. In the current product
 - There is **no** public dive feed for the whole internet  
 - You can **connect with friends** via QR code or invite link (**Profile → menu → Buddies**). When you share dives or snorkels with friends, a **friend-visible copy** of activity details is stored in **Firebase** so they can read them. New activities stay local until you publish them; **Notes** and **media** stay private unless you turn those Settings on. When media sharing is on, friends see thumbnails quickly and can load full-quality photos (up to 20 per activity) and short video clips (up to 10, 30 seconds each) — not your original RAW/HEIC masters. Friends may **like**, **comment**, and **@mention** each other on shared activities; those interactions are stored with the friend-visible projection. Your private CloudKit log remains the source of truth on your devices  
 - A lightweight **social directory** profile (display name, optional photo, activity interests) is stored in **Firebase** for friends features  
+- If you connect **Garmin** in Settings, GoDive can import dive and snorkel activities from Garmin Connect. That connection is optional and separate from your private log (see §8)  
 - With **Contribute sightings to community** on in Settings (**on** by default), GoDive may upload **anonymized** marine-life sightings and per-activity site reports (species, dive-site id, depth, time of day, date, and conditions — **not** your name, photos, notes, or exact GPS) so the community similarity graph can improve Field Guide **Similar species**  
 - We do **not** sell your dive log or share it with third parties for advertising  
 
@@ -117,7 +118,7 @@ Your **featured Profile header media** (tagged photo or video) may be uploaded t
 - Deletes your Firebase social directory, friendships, invites, and friend-visible dive projections (and opt-in shared media previews)  
 - Deletes your on-device dive log and related user data (including the diagnostic-events journal for your account); private CloudKit sync mirrors those deletes when enabled  
 - Clears Keychain session identifiers and signs you out  
-- Deletes stored Garmin tokens, the Garmin user id link, and any FIT files still waiting to import  
+- Deletes stored Garmin tokens, the Garmin user id link, and any FIT files still waiting to import (see §8)  
 
 Imported dives and snorkels are part of the on-device log and are deleted with the account.
 
@@ -179,6 +180,19 @@ Display name, activity interests, and optional profile photo may be sent to Fire
 
 When **Contribute sightings to community** is on, anonymized SiteReports and sightings may be uploaded to Firebase (and used to refresh catalog similarity data) as described in §5. These contributions are not your dive log and do not include your identity or media.
 
+### Garmin Connect (optional)
+
+**Settings → Garmin → Connect Garmin** lets you sign in to Garmin so GoDive can import dives and snorkels from Garmin Connect. You sign in on Garmin’s site. GoDive does not receive your Garmin password. Use of that connection is also subject to [Garmin’s privacy policy](https://www.garmin.com/en-US/privacy/).
+
+When the connection succeeds:
+
+- We store a Garmin access token, refresh token, and Garmin user id in **Firebase**, tied to your GoDive social sign-in. Those tokens stay on our servers. The app is told only that you are connected.  
+- We request dive, snorkel, apnea, and open-water swim activities (and similar dive or snorkel types). New matching activities are requested when you connect and again each time you open the app. You can also choose to import past activities, or pick which past ones to import. A past import is requested in about **30-day** batches, as far back as Garmin still provides. Garmin also notifies us when a new matching activity is available. Other Garmin activity types are not imported.  
+- We download the activity **FIT file** and hold it briefly in Firebase Storage for your account. The app then imports it into your on-device log (times, depth, duration, temperature, profile samples, and the watch name when the file includes one). A staged file is deleted after a successful import, when you disconnect, or after **7 days** if it was not imported.  
+- We do **not** keep the original FIT file in your dive log after import, and we do **not** upload your GoDive log to Garmin.  
+
+**Disconnect Garmin** and **Delete account** each delete the stored tokens, the Garmin user id link, and any FIT files still waiting to import. Activities already in your log stay until you delete them. Signing out of GoDive does not remove the Garmin connection. If you remove GoDive’s access in your Garmin account, we delete the stored connection when Garmin notifies us.
+
 ### iCloud dive-log sync (CloudKit)
 
 When you are signed into iCloud on the device, structured dive-log data may sync through Apple CloudKit’s **private** database across your Apple devices. That includes a compact depth-profile track with each dive (so charts can rebuild on your other devices); individual chart sample rows are kept locally for performance. Sync can use **Wi‑Fi or cellular**. GoDive also schedules brief background sync windows so mirroring can continue when the app is not open (subject to iOS Background App Refresh and system conditions). You can turn off cellular for iCloud or GoDive in **Settings → Cellular** if you prefer Wi‑Fi only.
@@ -213,6 +227,7 @@ GoDive keeps a short on-device journal of security-related events (for example s
 | **Transport security** | App Transport Security stays on by default (no blanket allow-insecure-HTTP exception for the app). |
 | **Diagnostics backup** | Local crash / diagnostic dumps are marked excluded from device backup where possible. |
 | **Opt-in developer sharing** | Crash reports and diagnostic events leave your devices only if you turn the matching Settings toggles on. |
+| **Garmin tokens** | Garmin access and refresh tokens stay in Firebase. The app never receives them. Disconnect and account deletion each delete the stored connection and any FIT files still waiting to import. |
 
 Deferred hardening tracked for later (not required for current use): Fishial API secret held only on a server, Firebase App Check, signed CDN manifests, and TLS certificate pinning.
 
@@ -222,9 +237,10 @@ Deferred hardening tracked for later (not required for current use): Fishial API
 
 - Sell information pertaining to you or your dive log  
 - Automatically back up your full dive log to a **GoDive-operated** cloud account (sync uses **your** Apple iCloud CloudKit private database)  
-- Store your full dive log as a GoDive-operated backup in Firebase (Firebase holds social directory, friends graph, and **opt-in friend-visible projections** only — your private CloudKit log remains authoritative on your devices)  
+- Store your full dive log as a GoDive-operated backup in Firebase (Firebase holds the social directory, friends graph, **opt-in friend-visible projections**, and — if you connect Garmin — connection tokens plus FIT files staged only until import. Your private CloudKit log remains authoritative on your devices)  
 - Run a public social feed of your dives  
 - Keep the original imported FIT/UDDF file bytes after parsing  
+- Upload your GoDive dive log to Garmin, or receive your Garmin password  
 - Automatically upload crash reports or diagnostic events (both opt-in, off by default)  
 - Render dive notes or user text as web pages or Markdown that could execute markup  
 
@@ -246,6 +262,7 @@ GoDive is not directed at children under 13 (or the equivalent minimum age in yo
 | **On-device app data** | Retained on your iPhone until you delete it (or delete the app / its data / your account) |
 | **Private CloudKit dive sync** | Controlled by your Apple iCloud account and Apple’s retention for that service; deletes you make in-app are mirrored when sync is available; may use cellular or Wi‑Fi and continue in background when iOS allows |
 | **Firebase social directory + friends** | Kept while your account exists; removed when you delete your GoDive account (when Firebase is configured) |
+| **Garmin connection** | Tokens and the Garmin user id are kept until you disconnect in Settings, delete your account, or until Garmin tells us you removed access. Staged FIT files are deleted after import, on disconnect, on account deletion, or after 7 days |
 | **Shared crash reports** | Retained only as long as reasonably needed to diagnose and improve the app |
 | **Shared diagnostic events** | Retained only as long as reasonably needed to diagnose and improve the app |
 
@@ -260,6 +277,7 @@ You can also:
 - Decline Photos or Contacts permissions  
 - Leave **Share crash reports** and **Share diagnostic events** off  
 - Turn off **Contribute sightings to community** if you do not want anonymized sightings contributed  
+- **Disconnect Garmin** if you do not want new Garmin activities imported (disconnect also deletes stored tokens and FIT files still waiting to import)  
 - Avoid using optional Identify / map / catalog-refresh features that require network access  
 - Sign out of the app session  
 - Delete your account from Settings  
@@ -268,7 +286,7 @@ You can also:
 
 ## 14. International users
 
-We are based in the United States. If you use the website or app from elsewhere, your information may be processed in the United States or other countries where our service providers (such as Wix, Apple, Google map services, Firebase, or Fishial) operate. Those locations may have different data-protection laws than your home country.
+We are based in the United States. If you use the website or app from elsewhere, your information may be processed in the United States or other countries where our service providers (such as Wix, Apple, Google map services, Firebase, Garmin, or Fishial) operate. Those locations may have different data-protection laws than your home country.
 
 ---
 

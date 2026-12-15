@@ -169,6 +169,16 @@ struct ContentView: View {
             guard isReady else { return }
             openAllPendingDeepLinksIfNeeded()
         }
+        .onReceive(
+            NotificationCenter.default.publisher(for: GarminImportBannerPresentation.openNotification)
+        ) { note in
+            guard canOpenPendingPushDeepLinks else { return }
+            guard let route = note.userInfo?[GarminImportBannerPresentation.routeUserInfoKey] as? LogbookRoute else {
+                return
+            }
+            selectedTab = .logbook
+            pendingLogbookRoute = route
+        }
         .onReceive(NotificationCenter.default.publisher(for: GoDiveFirebaseCloudMessaging.openFriendsListNotification)) { _ in
             guard canOpenPendingPushDeepLinks else { return }
             selectedTab = .logbook

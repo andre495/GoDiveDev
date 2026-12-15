@@ -97,9 +97,14 @@ enum GarminInboxImportSync {
         }
 
         let attachMedia = UserDefaults.standard.bool(forKey: AppUserSettings.autoUploadMediaToActivitiesKey)
+        let files = listed.items.filter { GarminInboxImportPolicy.isInboxObjectName($0.name) }
+        if !files.isEmpty {
+            GarminImportBannerCenter.shared.noteImportStarted(fileCount: files.count)
+        }
         var removed = 0
         var kept = 0
-        for item in listed.items where GarminInboxImportPolicy.isInboxObjectName(item.name) {
+        var inserted: [GarminImportedActivity] = []
+        for item in files {
             await Task.yield()
             let data: Data
             do {
@@ -108,8 +113,11 @@ enum GarminInboxImportSync {
                 kept += 1
                 continue
             }
-            let disposition = await importFile(data, modelContext: modelContext, attachMedia: attachMedia)
-            switch disposition {
+            let outcome = await importFile(data, modelContext: modelContext, attachMedia: attachMedia)
+            if let activity = outcome.inserted {
+                inserted.append(activity)
+            }
+            switch outcome.disposition {
             case .remove:
                 do {
                     try await item.delete()
@@ -122,16 +130,24 @@ enum GarminInboxImportSync {
                 kept += 1
             }
         }
+        if !files.isEmpty {
+            GarminImportBannerCenter.shared.noteImportFinished(inserted: inserted)
+        }
         if removed > 0 || kept > 0 {
             log.info("Garmin inbox import removed=\(removed, privacy: .public) kept=\(kept, privacy: .public)")
         }
+    }
+
+    private struct FileOutcome {
+        var disposition: GarminInboxFileDisposition
+        var inserted: GarminImportedActivity?
     }
 
     private static func importFile(
         _ data: Data,
         modelContext: ModelContext,
         attachMedia: Bool
-    ) async -> GarminInboxFileDisposition {
+    ) async -> FileOutcome {
         do {
             let activity = try FitDiveFileDecoder.buildDiveActivity(from: data)
             let outcome = await FitDiveFileImport.persistImportedActivity(
@@ -140,18 +156,24 @@ enum GarminInboxImportSync {
                 attachMedia: attachMedia,
                 createMissingDiveSites: true
             )
-            return GarminInboxImportPolicy.shouldRemoveStagedFile(dive: outcome) ? .remove : .keep
+            let disposition: GarminInboxFileDisposition = GarminInboxImportPolicy.shouldRemoveStagedFile(dive: outcome)
+                ? .remove
+                : .keep
+            let inserted = outcome.primaryInsertedDiveId.map {
+                GarminImportedActivity(id: $0, kind: .dive)
+            }
+            return FileOutcome(disposition: disposition, inserted: inserted)
         } catch let error as FitDecodeError {
             switch GarminInboxImportPolicy.route(diveDecode: error) {
             case .trySnorkel:
                 return await importSnorkel(data, modelContext: modelContext, attachMedia: attachMedia)
             case .remove:
-                return .remove
+                return FileOutcome(disposition: .remove, inserted: nil)
             case .keep:
-                return .keep
+                return FileOutcome(disposition: .keep, inserted: nil)
             }
         } catch {
-            return .keep
+            return FileOutcome(disposition: .keep, inserted: nil)
         }
     }
 
@@ -159,7 +181,7 @@ enum GarminInboxImportSync {
         _ data: Data,
         modelContext: ModelContext,
         attachMedia: Bool
-    ) async -> GarminInboxFileDisposition {
+    ) async -> FileOutcome {
         do {
             let activity = try FitSnorkelFileDecoder.buildSnorkelActivity(from: data)
             let outcome = await FitSnorkelFileImport.persistImportedActivity(
@@ -168,11 +190,20 @@ enum GarminInboxImportSync {
                 attachMedia: attachMedia,
                 createMissingDiveSites: true
             )
-            return GarminInboxImportPolicy.shouldRemoveStagedFile(snorkel: outcome) ? .remove : .keep
+            let disposition: GarminInboxFileDisposition = GarminInboxImportPolicy.shouldRemoveStagedFile(snorkel: outcome)
+                ? .remove
+                : .keep
+            let inserted = outcome.primaryInsertedActivityId.map {
+                GarminImportedActivity(id: $0, kind: .snorkel)
+            }
+            return FileOutcome(disposition: disposition, inserted: inserted)
         } catch let error as FitSnorkelDecodeError {
-            return GarminInboxImportPolicy.route(snorkelDecode: error)
+            return FileOutcome(
+                disposition: GarminInboxImportPolicy.route(snorkelDecode: error),
+                inserted: nil
+            )
         } catch {
-            return .keep
+            return FileOutcome(disposition: .keep, inserted: nil)
         }
     }
 }
