@@ -213,9 +213,7 @@ struct AppSessionRootView: View {
             ReleaseNotesSheet(notes: notes) {
                 releaseNotes = nil
             }
-            .appSheetPresentationChrome()
-            .presentationDetents([.medium])
-            .presentationDragIndicator(.visible)
+            .releaseNotesFullScreenPresentation()
         }
         .onChange(of: accountSession.showsSignInCelebration) { _, showsCelebration in
             if showsCelebration {

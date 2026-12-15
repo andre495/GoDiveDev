@@ -1,9 +1,16 @@
 import Foundation
 
+struct ReleaseNoteFeature: Equatable, Identifiable, Sendable {
+    var name: String
+    var detail: String
+
+    var id: String { name }
+}
+
 struct ReleaseNotes: Equatable, Identifiable, Sendable {
     var version: String
     var title: String
-    var bullets: [String]
+    var features: [ReleaseNoteFeature]
 
     var id: String { version }
 }
@@ -15,9 +22,12 @@ enum ReleaseNotesCatalog: Sendable {
         case "0.1.1":
             ReleaseNotes(
                 version: "0.1.1",
-                title: "What's new in 0.1.1",
-                bullets: [
-                    "Snorkels from a trip’s dates show on that trip with your dives.",
+                title: "What's new",
+                features: [
+                    ReleaseNoteFeature(
+                        name: "Trip snorkels",
+                        detail: "Snorkels from a trip’s dates show on that trip with your dives."
+                    ),
                 ]
             )
         default:

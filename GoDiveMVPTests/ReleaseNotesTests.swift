@@ -5,9 +5,13 @@ import Testing
 struct ReleaseNotesTests {
     @Test func notesForThisReleaseMentionSnorkelsOnTrips() {
         let notes = ReleaseNotesCatalog.notes(for: "0.1.1")
-        #expect(notes?.title == "What's new in 0.1.1")
-        #expect(notes?.bullets.contains { $0.contains("Snorkels") && $0.contains("trip") } == true)
-        #expect(notes?.bullets.contains { $0.localizedCaseInsensitiveContains("caption") } == false)
+        #expect(notes?.title == "What's new")
+        #expect(notes?.version == "0.1.1")
+        let feature = notes?.features.first
+        #expect(feature?.name == "Trip snorkels")
+        #expect(feature?.detail.contains("Snorkels") == true)
+        #expect(feature?.detail.contains("trip") == true)
+        #expect(feature?.detail.localizedCaseInsensitiveContains("caption") == false)
     }
 
     @Test func versionWithNoEntryShowsNothing() {
