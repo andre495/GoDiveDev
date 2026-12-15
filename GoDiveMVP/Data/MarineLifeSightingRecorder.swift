@@ -165,6 +165,11 @@ enum MarineLifeSightingRecorder {
         if persistImmediately {
             DiveActivityMediaStorage.postMediaDidChange()
         }
+        scheduleSpeciesCaptionInPhotos(
+            commonName: marineLife.commonName,
+            photosLocalIdentifier: media.photosLocalIdentifier,
+            adding: true
+        )
         return sighting
     }
 
@@ -310,6 +315,13 @@ enum MarineLifeSightingRecorder {
         }
         DiveActivityMediaStorage.postMediaDidChange()
         scheduleCommunityContributionDeletes(deletedUUIDs)
+        if !deletedUUIDs.isEmpty {
+            scheduleSpeciesCaptionRemovalInPhotos(
+                marineLifeUUID: marineLifeUUID,
+                photosLocalIdentifier: media.photosLocalIdentifier,
+                modelContext: modelContext
+            )
+        }
     }
 
     /// Removes dive-level (and media-linked) sightings of the species on this dive.
@@ -322,6 +334,7 @@ enum MarineLifeSightingRecorder {
         let rows = try sightings(forDiveActivityID: dive.id, modelContext: modelContext)
             .filter { $0.marineLifeUUID == marineLifeUUID }
         let deletedUUIDs = rows.map(\.sightingUUID)
+        let photosLocalIdentifiers = libraryAssetIdentifiers(in: rows)
         for row in rows {
             modelContext.delete(row)
         }
@@ -339,6 +352,15 @@ enum MarineLifeSightingRecorder {
         }
         DiveActivityMediaStorage.postMediaDidChange()
         scheduleCommunityContributionDeletes(deletedUUIDs)
+        if !deletedUUIDs.isEmpty {
+            for photosLocalIdentifier in photosLocalIdentifiers {
+                scheduleSpeciesCaptionRemovalInPhotos(
+                    marineLifeUUID: marineLifeUUID,
+                    photosLocalIdentifier: photosLocalIdentifier,
+                    modelContext: modelContext
+                )
+            }
+        }
     }
 
     // MARK: - Snorkel
@@ -440,6 +462,7 @@ enum MarineLifeSightingRecorder {
         let rows = try sightings(forSnorkelActivityID: snorkel.id, modelContext: modelContext)
             .filter { $0.marineLifeUUID == marineLifeUUID }
         let deletedUUIDs = rows.map(\.sightingUUID)
+        let photosLocalIdentifiers = libraryAssetIdentifiers(in: rows)
         for row in rows {
             modelContext.delete(row)
         }
@@ -457,6 +480,15 @@ enum MarineLifeSightingRecorder {
         }
         DiveActivityMediaStorage.postMediaDidChange()
         scheduleCommunityContributionDeletes(deletedUUIDs)
+        if !deletedUUIDs.isEmpty {
+            for photosLocalIdentifier in photosLocalIdentifiers {
+                scheduleSpeciesCaptionRemovalInPhotos(
+                    marineLifeUUID: marineLifeUUID,
+                    photosLocalIdentifier: photosLocalIdentifier,
+                    modelContext: modelContext
+                )
+            }
+        }
     }
 
     @discardableResult
@@ -510,6 +542,11 @@ enum MarineLifeSightingRecorder {
         if persistImmediately {
             DiveActivityMediaStorage.postMediaDidChange()
         }
+        scheduleSpeciesCaptionInPhotos(
+            commonName: marineLife.commonName,
+            photosLocalIdentifier: media.photosLocalIdentifier,
+            adding: true
+        )
         return sighting
     }
 
@@ -577,6 +614,13 @@ enum MarineLifeSightingRecorder {
         }
         DiveActivityMediaStorage.postMediaDidChange()
         scheduleCommunityContributionDeletes(deletedUUIDs)
+        if !deletedUUIDs.isEmpty {
+            scheduleSpeciesCaptionRemovalInPhotos(
+                marineLifeUUID: marineLifeUUID,
+                photosLocalIdentifier: media.photosLocalIdentifier,
+                modelContext: modelContext
+            )
+        }
     }
 
     private static func clearUserRecordLinksAfterUntag(
@@ -727,5 +771,47 @@ enum MarineLifeSightingRecorder {
 
     private static func userTaggedMediaLink(for media: DiveMediaPhoto) -> String {
         "media:\(media.id.uuidString)"
+    }
+
+    private static func libraryAssetIdentifiers(in sightings: [SightingInstance]) -> [String] {
+        var seen = Set<String>()
+        var identifiers: [String] = []
+        for row in sightings {
+            let raw = row.mediaPhoto?.photosLocalIdentifier
+                ?? row.snorkelMediaPhoto?.photosLocalIdentifier
+                ?? ""
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, seen.insert(trimmed).inserted else { continue }
+            identifiers.append(trimmed)
+        }
+        return identifiers
+    }
+
+    private static func scheduleSpeciesCaptionInPhotos(
+        commonName: String,
+        photosLocalIdentifier: String,
+        adding: Bool
+    ) {
+        PhotosSpeciesCaptionSync.schedule(
+            commonName: commonName,
+            photosLocalIdentifier: photosLocalIdentifier,
+            adding: adding
+        )
+    }
+
+    private static func scheduleSpeciesCaptionRemovalInPhotos(
+        marineLifeUUID: String,
+        photosLocalIdentifier: String,
+        modelContext: ModelContext
+    ) {
+        guard let species = MarineLifeCatalogLoader.bindModel(
+            uuid: marineLifeUUID,
+            modelContext: modelContext
+        ) else { return }
+        scheduleSpeciesCaptionInPhotos(
+            commonName: species.commonName,
+            photosLocalIdentifier: photosLocalIdentifier,
+            adding: false
+        )
     }
 }

@@ -133,6 +133,7 @@ If you grant Photos access:
 - GoDive can attach photos and videos to dives and optionally auto-match library items whose capture time falls within a dive window  
 - From an activity’s Media tab you can take a photo or video (saved into Photos, then linked), pick existing library items, or rescan that activity’s time window for new matches. A rescan adds what it finds and leaves media already on the activity in place  
 - The app stores **references** to library assets (and may store small preview JPEGs for faster display), not a full copy of your camera roll  
+- On iOS 27, tagging a species on a photo or video writes that species’ common name into the item’s Photos caption. Removing the tag removes that name. Other caption text is left in place  
 - Full-resolution media loads on demand for viewing, export, or optional identification  
 - With iCloud Photos, GoDive syncs a pointer (and small preview) with your dive log so media can remap on each of your devices  
 
