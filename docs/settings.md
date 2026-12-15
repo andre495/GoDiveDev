@@ -4,7 +4,7 @@ Open **Profile → menu (☰) → Settings**.
 
 The **Settings** title uses the same collapsible large-title header as Certifications and Friends — it compacts when you scroll and expands when you return to the top.
 
-Settings are grouped into **Preferences**, **Activity Sharing**, **Notifications**, and **Advanced**, with compact rows and an **info** (ⓘ) button on some items for longer explanations. The bottom of the screen shows **GoDive v0.MVP** and **Primo Software LLC**.
+Settings are grouped into **Preferences**, **Garmin**, **Activity Sharing**, **Notifications**, and **Advanced**, with compact rows and an **info** (ⓘ) button on some items for longer explanations. The bottom of the screen shows **GoDive v0.MVP** and **Primo Software LLC**.
 
 When you’re signed into **iCloud**, most Preferences and notification choices (units, default tank, renumber, auto-upload media, default weights, bulk UDDF “create dive sites”, and the all-notifications / gear / trip toggles) sync across **your** Apple devices with your dive log. **Share crash reports**, **Share diagnostic events**, and friend-share toggles stay on this device only.
 
@@ -62,6 +62,10 @@ When **on** (default):
 Requires **Photos** permission. GoDive stores **references** to library assets (identifiers), not full copies of your files.
 
 When **off**, imports skip library scan unless you enable attach on the import options screen for that one import.
+
+## Garmin
+
+**Connect Garmin** signs you in to Garmin so GoDive can import dives and snorkels from Garmin Connect. You sign in on Garmin’s site. The connection stays on this device until you tap **Disconnect Garmin** or sign out. Imported activities still follow the auto-upload and numbering choices above.
 
 ## Activity Sharing
 

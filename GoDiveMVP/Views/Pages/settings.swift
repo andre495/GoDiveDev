@@ -352,6 +352,8 @@ private struct SettingsPageContent: View {
             VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
                 preferencesSection
                 settingsSectionDivider
+                SettingsGarminSection()
+                settingsSectionDivider
                 activitySharingSection
                 settingsSectionDivider
                 notificationsSection

@@ -17,6 +17,18 @@ enum SettingsPresentation: Sendable {
             "Control what buddies can see from your log and whether full-quality media uploads wait for Wi‑Fi."
     }
 
+    enum Garmin {
+        nonisolated static let sectionTitle = "Garmin"
+        nonisolated static let infoMessage =
+            "Connect your Garmin account so GoDive can import dives and snorkels from Garmin Connect."
+        nonisolated static let connectTitle = "Connect Garmin"
+        nonisolated static let disconnectTitle = "Disconnect Garmin"
+        nonisolated static let connectedStatus = "Connected"
+        nonisolated static let failureMessage = "Couldn't connect Garmin. Try again."
+        nonisolated static let disconnectFailureMessage = "Couldn't disconnect Garmin. Try again."
+        nonisolated static let accessibilityIdentifier = "Settings.GarminConnect"
+    }
+
     enum Advanced {
         nonisolated static let sectionTitle = "Advanced"
         nonisolated static let infoMessage =

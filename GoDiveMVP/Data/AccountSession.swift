@@ -828,6 +828,7 @@ final class AccountSession {
         cachedSelfBuddyID = nil
         cachedSelfBuddyProfileID = nil
         GoDiveFirestoreUserProfileMapping.clearCachedFirebaseUID()
+        UserDefaults.standard.set(false, forKey: AppUserSettings.garminConnectedKey)
         GoDiveFirestoreProfilePublishGate.clear()
         GoDiveFriendShareRefreshCoordinator.stopObservingSaves()
         if GoDiveFirebaseBootstrap.isConfigured {

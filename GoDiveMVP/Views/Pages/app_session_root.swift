@@ -8,6 +8,7 @@ struct AppSessionRootView: View {
 
     @Environment(AccountSession.self) private var accountSession
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Defers hidden **`ContentView`** mount until after the celebration first frame paints.
     @State private var allowsCelebrationShellPrewarm = false
@@ -144,7 +145,12 @@ struct AppSessionRootView: View {
             if showsShell {
                 AppLaunchTimelineLog.splashMainShellVisible()
                 presentPendingFriendInviteIfNeeded()
+                importStagedGarminFiles()
             }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, accountSession.showsMainAppShell else { return }
+            importStagedGarminFiles()
         }
         .sheet(item: Binding(
             get: { pendingFriendInviteToken.map(FriendInviteTokenBox.init) },
@@ -292,6 +298,11 @@ struct AppSessionRootView: View {
             SignInCelebrationTransitionDiagnostics.mark("celebration_shell_prewarm_enabled")
             SignInCelebrationTransitionDiagnostics.end(.celebrationShellPrewarm, signpostID: signpostID)
         }
+    }
+
+    private func importStagedGarminFiles() {
+        let context = modelContext
+        Task { await GarminInboxImportSync.importStagedFiles(modelContext: context) }
     }
 
     private func presentPendingFriendInviteIfNeeded() {

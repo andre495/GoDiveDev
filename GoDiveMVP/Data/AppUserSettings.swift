@@ -74,6 +74,10 @@ enum AppUserSettings: Sendable {
     /// Gated by **`notifyAllNotifications`**.
     nonisolated static let notifyTripRemindersKey = "goDiveNotifyTripReminders"
 
+    /// Device-local hint that this Firebase sign-in finished Garmin OAuth.
+    /// Tokens stay in Cloud Functions. Cleared on sign-out. Not a secret.
+    nonisolated static let garminConnectedKey = "goDiveGarminConnected"
+
     nonisolated static var automaticallyRenumberDives: Bool {
         UserDefaults.standard.bool(forKey: automaticallyRenumberDivesKey)
     }
