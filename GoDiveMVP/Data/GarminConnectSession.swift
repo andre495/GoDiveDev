@@ -14,12 +14,40 @@ enum GarminConnectResult: Equatable, Sendable {
 /// A cancel that arrives immediately is the system rejecting the sign-in sheet, not a tap on Cancel.
 enum GarminAuthSessionEnd: Sendable {
     nonisolated static let minimumUserCancelInterval: TimeInterval = 1
+    /// Garmin's HTTPS redirect can open the app just after the sign-in sheet is dismissed.
+    nonisolated static let universalLinkGraceInterval: TimeInterval = 1
 
     nonisolated static func classify(isUserCancel: Bool, elapsed: TimeInterval) -> GarminConnectResult {
         if isUserCancel, elapsed >= minimumUserCancelInterval {
             return .cancelled
         }
         return .failed
+    }
+}
+
+/// Hands Garmin's return link to the connect attempt that is waiting on the sign-in sheet.
+@MainActor
+final class GarminOAuthReturnRouter {
+    static let shared = GarminOAuthReturnRouter()
+
+    private var consumer: (@MainActor (URL) -> Void)?
+
+    func begin(_ consumer: @escaping @MainActor (URL) -> Void) {
+        self.consumer = consumer
+    }
+
+    func end() {
+        consumer = nil
+    }
+
+    /// True when `url` is a Garmin return. A waiting connect receives it once.
+    @discardableResult
+    func receive(_ url: URL) -> Bool {
+        guard GarminOAuthCallback.owns(url) else { return false }
+        let waiting = consumer
+        consumer = nil
+        waiting?(url)
+        return true
     }
 }
 
@@ -176,29 +204,44 @@ final class GarminConnectSession: NSObject, ASWebAuthenticationPresentationConte
                     continuation.resume(returning: value)
                 }
             }
+            let callback = ASWebAuthenticationSession.Callback.https(
+                host: GarminOAuthCallback.redirectURI.host ?? "links.godiveios.com",
+                path: GarminOAuthCallback.redirectURI.path
+            )
             let session = ASWebAuthenticationSession(
                 url: url,
-                callbackURLScheme: "godive",
+                callback: callback,
                 completionHandler: { callbackURL, error in
-                    if let callbackURL {
-                        finish(.url(callbackURL))
-                        return
-                    }
                     let code = (error as NSError?)?.code
-                    let isUserCancel = code == ASWebAuthenticationSessionError.canceledLogin.rawValue
-                    let elapsed = Date().timeIntervalSince(startedAt)
-                    switch GarminAuthSessionEnd.classify(isUserCancel: isUserCancel, elapsed: elapsed) {
-                    case .cancelled:
-                        finish(.cancelled)
-                    case .connected, .failed:
-                        finish(.failed)
+                    Task { @MainActor in
+                        if let callbackURL {
+                            GarminOAuthReturnRouter.shared.end()
+                            finish(.url(callbackURL))
+                            return
+                        }
+                        // The sheet often closes when iOS opens the HTTPS redirect as a universal link.
+                        try? await Task.sleep(for: .seconds(GarminAuthSessionEnd.universalLinkGraceInterval))
+                        GarminOAuthReturnRouter.shared.end()
+                        let isUserCancel = code == ASWebAuthenticationSessionError.canceledLogin.rawValue
+                        let elapsed = Date().timeIntervalSince(startedAt)
+                        switch GarminAuthSessionEnd.classify(isUserCancel: isUserCancel, elapsed: elapsed) {
+                        case .cancelled:
+                            finish(.cancelled)
+                        case .connected, .failed:
+                            finish(.failed)
+                        }
                     }
                 }
             )
             session.presentationContextProvider = self
             session.prefersEphemeralWebBrowserSession = false
             webSession = session
+            GarminOAuthReturnRouter.shared.begin { [weak self] incoming in
+                finish(.url(incoming))
+                self?.webSession?.cancel()
+            }
             if !session.start() {
+                GarminOAuthReturnRouter.shared.end()
                 finish(.failed)
             }
         }

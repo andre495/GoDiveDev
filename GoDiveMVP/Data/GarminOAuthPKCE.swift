@@ -90,6 +90,11 @@ nonisolated enum GarminOAuthCallback: Sendable {
         state == expected && GarminOAuthPKCE.isUnreservedToken(state, min: 43, max: 128)
     }
 
+    /// True for Garmin's HTTPS redirect and the `godive://` bounce, even when the query is unusable.
+    static func owns(_ url: URL) -> Bool {
+        isCallback(url)
+    }
+
     private static func isCallback(_ url: URL) -> Bool {
         let scheme = url.scheme?.lowercased()
         let host = url.host?.lowercased()

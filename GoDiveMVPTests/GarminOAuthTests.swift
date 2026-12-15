@@ -35,6 +35,26 @@ struct GarminOAuthTests {
 
         let appReturn = URL(string: "godive://oauth/garmin?code=\(code)&state=\(state)")!
         #expect(GarminOAuthCallback.parse(appReturn) == .success(.init(code: code, state: state)))
+        #expect(GarminOAuthCallback.owns(url))
+        #expect(GarminOAuthCallback.owns(appReturn))
+        #expect(GarminOAuthCallback.owns(URL(string: "https://links.godiveios.com/invite/abc")!) == false)
+    }
+
+    @Test @MainActor func returnRouterDeliversOneGarminLinkWhileConnectIsWaiting() {
+        let router = GarminOAuthReturnRouter()
+        let state = String(repeating: "a", count: 43)
+        let url = URL(string: "https://links.godiveios.com/oauth/garmin?code=d6a8b166c9b74e6fade0e081e26f2212&state=\(state)")!
+        var received: [URL] = []
+        router.begin { received.append($0) }
+        #expect(router.receive(url))
+        #expect(router.receive(url))
+        #expect(received == [url])
+
+        router.begin { received.append($0) }
+        router.end()
+        #expect(router.receive(url))
+        #expect(received == [url])
+        #expect(router.receive(URL(string: "https://links.godiveios.com/invite/abc")!) == false)
     }
 
     @Test func authSessionTreatsAnImmediateCancelAsFailure() {

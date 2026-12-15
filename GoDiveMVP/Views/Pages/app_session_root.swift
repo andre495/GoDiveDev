@@ -133,11 +133,13 @@ struct AppSessionRootView: View {
             presentPendingFriendInviteIfNeeded()
         }
         .onOpenURL { url in
+            guard !GarminOAuthReturnRouter.shared.receive(url) else { return }
             GoDiveFriendInviteDeepLinkStore.shared.handleIncomingURL(url)
             presentPendingFriendInviteIfNeeded()
         }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
             guard let url = activity.webpageURL else { return }
+            guard !GarminOAuthReturnRouter.shared.receive(url) else { return }
             GoDiveFriendInviteDeepLinkStore.shared.handleIncomingURL(url)
             presentPendingFriendInviteIfNeeded()
         }
