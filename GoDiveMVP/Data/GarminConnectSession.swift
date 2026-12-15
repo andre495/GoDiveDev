@@ -25,6 +25,15 @@ enum GarminAuthSessionEnd: Sendable {
     }
 }
 
+/// The sign-in sheet listens for `godive://`. An HTTPS callback never presents here.
+enum GarminAuthBrowserCallback {
+    static let scheme = "godive"
+
+    static var session: ASWebAuthenticationSession.Callback {
+        .customScheme(scheme)
+    }
+}
+
 /// Hands Garmin's return link to the connect attempt that is waiting on the sign-in sheet.
 @MainActor
 final class GarminOAuthReturnRouter {
@@ -204,15 +213,12 @@ final class GarminConnectSession: NSObject, ASWebAuthenticationPresentationConte
                     continuation.resume(returning: value)
                 }
             }
-            let callback = ASWebAuthenticationSession.Callback.https(
-                host: GarminOAuthCallback.redirectURI.host ?? "links.godiveios.com",
-                path: GarminOAuthCallback.redirectURI.path
-            )
             let session = ASWebAuthenticationSession(
                 url: url,
-                callback: callback,
+                callback: GarminAuthBrowserCallback.session,
                 completionHandler: { callbackURL, error in
                     let code = (error as NSError?)?.code
+                    let elapsed = Date().timeIntervalSince(startedAt)
                     Task { @MainActor in
                         if let callbackURL {
                             GarminOAuthReturnRouter.shared.end()
@@ -223,7 +229,6 @@ final class GarminConnectSession: NSObject, ASWebAuthenticationPresentationConte
                         try? await Task.sleep(for: .seconds(GarminAuthSessionEnd.universalLinkGraceInterval))
                         GarminOAuthReturnRouter.shared.end()
                         let isUserCancel = code == ASWebAuthenticationSessionError.canceledLogin.rawValue
-                        let elapsed = Date().timeIntervalSince(startedAt)
                         switch GarminAuthSessionEnd.classify(isUserCancel: isUserCancel, elapsed: elapsed) {
                         case .cancelled:
                             finish(.cancelled)

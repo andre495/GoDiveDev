@@ -1,3 +1,4 @@
+import AuthenticationServices
 import CryptoKit
 import Foundation
 import Testing
@@ -55,6 +56,14 @@ struct GarminOAuthTests {
         #expect(router.receive(url))
         #expect(received == [url])
         #expect(router.receive(URL(string: "https://links.godiveios.com/invite/abc")!) == false)
+    }
+
+    @Test func signInSheetListensForTheAppScheme() {
+        let callback = GarminAuthBrowserCallback.session
+        let appReturn = URL(string: "godive://oauth/garmin?code=abc&state=xyz")!
+        let httpsReturn = URL(string: "https://links.godiveios.com/oauth/garmin?code=abc")!
+        #expect(callback.matchesURL(appReturn))
+        #expect(callback.matchesURL(httpsReturn) == false)
     }
 
     @Test func authSessionTreatsAnImmediateCancelAsFailure() {
