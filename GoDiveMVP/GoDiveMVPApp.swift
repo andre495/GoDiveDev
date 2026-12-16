@@ -26,6 +26,11 @@ struct GoDiveMVPApp: App {
         _accountSession = State(initialValue: AccountSession.shared)
         AppLaunchTimelineLog.processStart()
         AppUserSettings.registerDefaultValues()
+        #if DEBUG
+        if !GoDiveUnitTestHost.isActive() {
+            GoDiveOneTimeSheetReplay.applyIfRequested()
+        }
+        #endif
         GoDiveMediaDiskMaintenance.installSharedURLCacheLimits()
         #if DEBUG
         let shouldOpenExploreMap = GoDiveUITestConfiguration.shouldOpenExploreMap

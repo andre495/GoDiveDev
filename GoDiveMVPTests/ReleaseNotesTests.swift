@@ -44,6 +44,53 @@ struct ReleaseNotesTests {
         #expect(notes?.releases.first?.features.map(\.name) == ["Garmin snorkels", "Share a dive"])
     }
 
+    @Test func replayArgumentShowsOnlyTheCurrentReleaseAndCatchUpAgain() {
+        let suite = "GoDiveOneTimeSheetReplay.showsAgain"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defaults.set("0.1.5", forKey: ReleaseNotesPresentation.lastSeenKey)
+        defaults.set(true, forKey: CatalogSubmissionCatchUp.completedKey)
+
+        GoDiveOneTimeSheetReplay.applyIfRequested(
+            arguments: [GoDiveOneTimeSheetReplay.launchArgument],
+            defaults: defaults,
+            notedVersions: ReleaseNotesCatalog.orderedNotes.map(\.version),
+            marketingVersion: "0.1.5"
+        )
+
+        #expect(defaults.string(forKey: ReleaseNotesPresentation.lastSeenKey) == "0.1.4")
+        #expect(defaults.object(forKey: CatalogSubmissionCatchUp.completedKey) == nil)
+        let notes = ReleaseNotesPresentation.pendingNotes(
+            marketingVersion: "0.1.5",
+            lastSeenVersion: defaults.string(forKey: ReleaseNotesPresentation.lastSeenKey),
+            isNewAccountSetup: false
+        )
+        #expect(notes?.releases.map(\.version) == ["0.1.5"])
+        #expect(CatalogSubmissionCatchUp.shouldPresent(
+            isCompleted: CatalogSubmissionCatchUp.isCompleted(defaults: defaults),
+            isNewAccountSetup: false,
+            itemCount: 1
+        ))
+    }
+
+    @Test func replayWithoutArgumentLeavesSeenFlags() {
+        let suite = "GoDiveOneTimeSheetReplay.leavesFlags"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defaults.set("0.1.5", forKey: ReleaseNotesPresentation.lastSeenKey)
+        defaults.set(true, forKey: CatalogSubmissionCatchUp.completedKey)
+
+        GoDiveOneTimeSheetReplay.applyIfRequested(
+            arguments: [],
+            defaults: defaults,
+            notedVersions: ["0.1.4", "0.1.5"],
+            marketingVersion: "0.1.5"
+        )
+
+        #expect(defaults.string(forKey: ReleaseNotesPresentation.lastSeenKey) == "0.1.5")
+        #expect(defaults.bool(forKey: CatalogSubmissionCatchUp.completedKey))
+    }
+
     @Test func notesForBugFixes() {
         let notes = ReleaseNotesCatalog.notes(for: "0.1.4")
         #expect(notes?.title == "What's new")
