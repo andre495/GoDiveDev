@@ -895,8 +895,8 @@ struct GoDiveSharedProjectionTests {
             #expect(checklist?.isUploading == true)
         }
 
-        @Test func activityFriendShareStatusPresentation_checklist_mediaOffWhenDocumentHasNoMediaRows() {
-            let checklist = ActivityFriendShareStatusPresentation.shareStatusChecklist(
+        @Test func activityFriendShareStatusPresentation_checklist_enabledMediaWithoutRowsShowsProgressOrFailure() {
+            let waiting = ActivityFriendShareStatusPresentation.shareStatusChecklist(
                 shouldPublish: true,
                 shareMediaEnabled: true,
                 hasShareableMedia: true,
@@ -910,9 +910,43 @@ struct GoDiveSharedProjectionTests {
                     hasNotesField: false
                 )
             )
-            #expect(checklist?.activity == .shared)
-            #expect(checklist?.media == .off)
-            #expect(checklist?.isUploading == false)
+            #expect(waiting?.activity == .shared)
+            #expect(waiting?.media == .inProgress)
+            #expect(waiting?.isUploading == true)
+
+            let failed = ActivityFriendShareStatusPresentation.shareStatusChecklist(
+                shouldPublish: true,
+                shareMediaEnabled: true,
+                hasShareableMedia: true,
+                notesExpected: false,
+                hasPendingUpload: false,
+                hasLocalPendingUpload: false,
+                mediaUploadFailed: true,
+                firestore: ActivityFriendShareStatusPresentation.FirestoreSnapshot(
+                    documentExists: true,
+                    hasIncompleteMediaRows: false,
+                    mediaItemCount: 0,
+                    hasNotesField: false
+                )
+            )
+            #expect(failed?.media == .failed)
+            #expect(failed?.isUploading == false)
+
+            let notSelected = ActivityFriendShareStatusPresentation.shareStatusChecklist(
+                shouldPublish: true,
+                shareMediaEnabled: true,
+                hasShareableMedia: false,
+                notesExpected: false,
+                hasPendingUpload: false,
+                firestore: nil
+            )
+            #expect(notSelected?.media == .off)
+        }
+
+        @Test func sharedMediaUpload_phaseOnePublishedNothing_onlyWhenSelectionProducedNoThumbnails() {
+            #expect(GoDiveSharedMediaUpload.phaseOnePublishedNothing(attemptedCount: 3, publishedCount: 0))
+            #expect(!GoDiveSharedMediaUpload.phaseOnePublishedNothing(attemptedCount: 3, publishedCount: 1))
+            #expect(!GoDiveSharedMediaUpload.phaseOnePublishedNothing(attemptedCount: 0, publishedCount: 0))
         }
 
         @Test func activityFriendShareStatusPresentation_notesExpected_respectsModeAndText() {

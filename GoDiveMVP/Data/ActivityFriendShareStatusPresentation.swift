@@ -80,12 +80,13 @@ enum ActivityFriendShareStatusPresentation: Sendable {
                   firestore.mediaItemCount > 0,
                   !firestore.hasIncompleteMediaRows {
             media = .shared
-        } else if let firestore, firestore.documentExists, firestore.mediaItemCount == 0 {
-            // Activity doc landed but no media rows — not an active upload (failed or skipped).
-            media = .off
         } else if mediaUploadFailed {
+            // Sharing is on. A finished attempt that never landed rows is a failure,
+            // including when the activity doc exists with an empty media list.
             media = .failed
         } else {
+            // Sharing is on and media is still expected. Missing rows, incomplete rows,
+            // or no snapshot yet means the upload has not finished.
             media = .inProgress
         }
 

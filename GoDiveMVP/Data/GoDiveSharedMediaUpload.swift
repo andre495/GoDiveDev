@@ -82,6 +82,11 @@ enum GoDiveSharedMediaUpload: Sendable {
         )
     }
 
+    /// Phase one finished without a thumbnail when there was media to publish.
+    nonisolated static func phaseOnePublishedNothing(attemptedCount: Int, publishedCount: Int) -> Bool {
+        attemptedCount > 0 && publishedCount == 0
+    }
+
     @MainActor
     private static func publishPhaseOne<T: ActivityOverviewGalleryMedia>(
         activityID: UUID,
@@ -215,12 +220,16 @@ enum GoDiveSharedMediaUpload: Sendable {
             }
         }
 
+        let publishedNothing = phaseOnePublishedNothing(
+            attemptedCount: uploadOrder.count,
+            publishedCount: records.count
+        )
         GoDiveSharedMediaPublishState.saveActivity(
             ownerUID: ownerUID,
             activityID: activityID,
             record: .init(
                 items: records,
-                contentUploadGaveUp: false,
+                contentUploadGaveUp: publishedNothing,
                 activityLabel: activityLabel
             )
         )
@@ -232,11 +241,21 @@ enum GoDiveSharedMediaUpload: Sendable {
             )
         )
 
-        await GoDiveSharedMediaUploadFailureNotifier.clear(
-            ownerUID: ownerUID,
-            activityID: activityID,
-            userDefaults: userDefaults
-        )
+        if publishedNothing {
+            await GoDiveSharedMediaUploadFailureNotifier.notifyIfNeeded(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                activityLabel: activityLabel,
+                userDefaults: userDefaults,
+                includeInHomeBell: true
+            )
+        } else {
+            await GoDiveSharedMediaUploadFailureNotifier.clear(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                userDefaults: userDefaults
+            )
+        }
 
         if !contentJobs.isEmpty {
             await GoDiveSharedMediaUploadQueue.shared.scheduleContentPhase(

@@ -20,9 +20,6 @@ struct DiveActivityFriendShareSettingsView: View {
             shouldPublish: {
                 ActivityFriendShareConfiguration.shouldPublish(dive: activity)
             },
-            shareMediaEnabledForStatus: {
-                ActivityFriendShareConfiguration.shareMediaEnabled(on: activity)
-            },
             privateNotesText: { activity.notes },
             sourceImportRows: ActivitySettingsPresentation.sourceImportRows(
                 source: activity.source,
@@ -157,9 +154,6 @@ struct SnorkelActivityFriendShareSettingsView: View {
             shouldPublish: {
                 ActivityFriendShareConfiguration.shouldPublish(snorkel: activity)
             },
-            shareMediaEnabledForStatus: {
-                ActivityFriendShareConfiguration.shareMediaEnabled(on: activity)
-            },
             privateNotesText: { activity.notes },
             sourceImportRows: [],
             onPersist: persistDraft,
@@ -274,7 +268,6 @@ private struct ActivityFriendShareSettingsForm: View {
     @Binding var notesMode: ActivityFriendShareNotesMode
     @Binding var publicNotes: String
     let shouldPublish: () -> Bool
-    let shareMediaEnabledForStatus: () -> Bool
     let privateNotesText: () -> String?
     let sourceImportRows: [ActivitySettingsPresentation.SourceImportRow]
     let onPersist: () -> Void
@@ -720,6 +713,7 @@ private struct ActivityFriendShareSettingsForm: View {
         statusRefreshTask?.cancel()
         statusRefreshTask = Task {
             await refreshStatus()
+            guard !Task.isCancelled else { return }
             guard isRetryingUpload || statusChecklist?.isUploading == true else { return }
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             guard !Task.isCancelled else { return }
@@ -729,24 +723,29 @@ private struct ActivityFriendShareSettingsForm: View {
 
     @MainActor
     private func refreshStatus() async {
+        guard !Task.isCancelled else { return }
         let ownerUID = GoDiveFirebaseBootstrap.isConfigured ? Auth.auth().currentUser?.uid : nil
         let galleryIDs = sortedDiveMedia.isEmpty
             ? Set(sortedSnorkelMedia.map(\.id))
             : Set(sortedDiveMedia.map(\.id))
-        let hasShareableMedia = !selectedMediaIDs.intersection(galleryIDs).isEmpty
+        // The toggle the user sees, not a second read that can disagree with the draft.
+        let shareMedia = shareMediaEnabled.wrappedValue
+        let hasShareableMedia = shareMedia && !selectedMediaIDs.intersection(galleryIDs).isEmpty
         let notesExpected = ActivityFriendShareStatusPresentation.notesExpected(
             mode: notesMode,
             privateNotes: privateNotesText(),
             publicNotes: publicNotes
         )
-        statusChecklist = await ActivityFriendShareStatusPresentation.refreshChecklist(
+        let checklist = await ActivityFriendShareStatusPresentation.refreshChecklist(
             activityID: activityID,
             shouldPublish: globalShareEnabled && shouldPublish(),
-            shareMediaEnabled: shareMediaEnabledForStatus(),
+            shareMediaEnabled: shareMedia,
             hasShareableMedia: hasShareableMedia,
             notesExpected: notesExpected,
             ownerUID: ownerUID
         )
+        guard !Task.isCancelled else { return }
+        statusChecklist = checklist
         reloadUploadItemCounts()
     }
 
