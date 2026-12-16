@@ -36,7 +36,9 @@ struct DiveSiteEditSheet: View {
     private var canSave: Bool {
         guard DiveSiteFormValidation.canSave(draft: draft) else { return false }
         guard submitToGoDive else { return true }
-        return GoDiveCatalogSubmission.canSubmitDiveSite(draft: draft)
+        return GoDiveCatalogSubmissionUpload.allowsSubmit(
+            isReady: GoDiveCatalogSubmission.canSubmitDiveSite(draft: draft)
+        )
     }
 
     private var offersCatalogSubmission: Bool {
@@ -185,8 +187,11 @@ struct DiveSiteEditSheet: View {
                         reference: reference
                     )
                     : nil
-                GoDiveMailComposePresentation.presentAfterSave(submission) {
+                GoDiveCatalogSubmissionDelivery.deliverAfterSave(submission) {
                     dismiss()
+                } onFailure: { message in
+                    isFinishingSave = false
+                    saveErrorMessage = message
                 }
             } catch {
                 isFinishingSave = false

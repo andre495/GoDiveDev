@@ -1,6 +1,6 @@
 # Firebase user profiles (friends-ready)
 
-Firebase project: **`godive-1cff8`**. **Apple CloudKit** `UserProfile` remains the dive-log account. **Firestore** holds a **social directory** only (no dives, sites, media, or catalog). Architecture overview (CloudKit vs Firebase): **`cursor/hybrid_cloud_sync_boundaries.md`**, **`cursor/app_summary.md`** → **External dependencies**.
+Firebase project: **`godive-1cff8`**. **Apple CloudKit** `UserProfile` remains the dive-log account. **Firestore** holds the **social directory** plus private **catalog review** submissions (`catalogSubmissions/{id}`, create-only, no account id). It does not hold the dive log. Architecture overview (CloudKit vs Firebase): **`cursor/hybrid_cloud_sync_boundaries.md`**, **`cursor/app_summary.md`** → **External dependencies**.
 
 ## One-time Console / CLI
 
@@ -13,7 +13,7 @@ npx firebase-tools@latest deploy --only firestore:rules,storage --project godive
 ```
 
 - Firestore rules: **`catalog-cdn/firestore.rules`** — authenticated read of `users/{uid}`; owner-only write; `users/{uid}/private/{doc}` owner-only.
-- Storage rules: **`catalog-cdn/storage.rules`** — public read for `catalog/v1/**` and `users/{uid}/**`; owner write/delete for profile avatars (`users/{uid}/profile.jpg`, &lt; 5 MB image).
+- Storage rules: **`catalog-cdn/storage.rules`** — public read for `catalog/v1/**` and `users/{uid}/**`; owner write/delete for profile avatars (`users/{uid}/profile.jpg`, &lt; 5 MB image). Catalog review files at `catalogSubmissions/{id}/{file}` are signed-in create only (≤ 8 MB) and are not readable by clients.
 
 ## App config (`GoogleService-Info.plist`)
 

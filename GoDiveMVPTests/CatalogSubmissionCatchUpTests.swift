@@ -97,18 +97,18 @@ struct CatalogSubmissionCatchUpTests {
                 longitudeText: "-68.28000"
             )
         ))
-        let message = try #require(CatalogSubmissionCatchUp.batchMessage(
+        let messages = CatalogSubmissionCatchUp.selectedMessages(
             selectedIDs: [species.id, site.id],
             items: [species, site]
-        ))
-        #expect(message.recipient == GoDiveCatalogSubmission.reviewInbox)
-        #expect(message.subject == "GoDive catalog submission: 2 items")
-        #expect(message.body.contains("App reference: \(speciesID)"))
-        #expect(message.body.contains("App reference: \(siteID.uuidString.lowercased())"))
-        #expect(message.body.contains("Kind: Marine life"))
-        #expect(message.body.contains("Kind: Dive site"))
-        #expect(!message.body.localizedCaseInsensitiveContains("account id"))
-        #expect(message.attachment == nil)
+        )
+        #expect(messages.count == 2)
+        #expect(messages.allSatisfy { $0.recipient == GoDiveCatalogSubmission.reviewInbox })
+        #expect(messages.contains { $0.body.contains("App reference: \(speciesID)") })
+        #expect(messages.contains { $0.body.contains("App reference: \(siteID.uuidString.lowercased())") })
+        #expect(messages.contains { $0.kind == .marineLife })
+        #expect(messages.contains { $0.kind == .diveSite })
+        #expect(messages.allSatisfy { !$0.body.localizedCaseInsensitiveContains("account id") })
+        #expect(messages.allSatisfy { $0.attachment == nil })
     }
 
     @Test @MainActor func loadKeepsCustomRowsAndSkipsCatalogCopies() async throws {

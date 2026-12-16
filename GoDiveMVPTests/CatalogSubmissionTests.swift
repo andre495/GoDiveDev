@@ -96,7 +96,12 @@ struct CatalogSubmissionTests {
         #expect(message.body.contains("Video: not included"))
         #expect(!message.body.contains("Family:"))
         #expect(message.attachment == photo)
-        #expect(GoDiveCatalogSubmission.mailtoBody(for: message).contains("was not attached"))
+        let submissionID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+        let document = try #require(GoDiveCatalogSubmission.document(from: message, id: submissionID))
+        #expect(document.storagePath == "catalogSubmissions/\(submissionID)/catalog-photo.jpg")
+        #expect(document.contentType == "image/jpeg")
+        #expect(document.byteCount == photo.data.count)
+        #expect(document.persistedKeys.isDisjoint(with: ["uid", "userId", "email", "ownerProfileID"]))
         #expect(!message.body.contains("was not attached"))
     }
 
@@ -207,68 +212,75 @@ struct CatalogSubmissionTests {
         }
     }
 
-    @Test func mailtoURL_encodesTheReviewInboxOnly() throws {
+    @Test func document_storesTheAppReferenceAndRejectsABadID() throws {
         let message = try #require(
             GoDiveCatalogSubmission.marineLifeMessage(
                 form: marineForm(about: "Reef & wreck"),
                 attachment: nil,
-                reference: nil
+                reference: "user-marine-life-abc"
             )
         )
-        let url = try #require(GoDiveCatalogSubmission.mailtoURL(for: message))
-        #expect(url.absoluteString.hasPrefix("mailto:\(GoDiveCatalogSubmission.reviewInbox)?"))
-        #expect(url.absoluteString.contains("subject="))
-        #expect(url.absoluteString.contains("Blue%20Tang"))
-        #expect(url.absoluteString.contains("%26"))
-        let query = String(url.absoluteString.split(separator: "?", maxSplits: 1).last ?? "")
-        #expect(!query.contains("Reef & wreck"))
+        let submissionID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+        let document = try #require(GoDiveCatalogSubmission.document(from: message, id: submissionID))
+        #expect(document.kind == "marineLife")
+        #expect(document.appReference == "user-marine-life-abc")
+        #expect(document.storagePath == nil)
+        #expect(document.subject == "GoDive catalog submission: Blue Tang")
+        #expect(!document.persistedKeys.contains("storagePath"))
+        #expect(GoDiveCatalogSubmission.document(from: message, id: "NOT-A-UUID") == nil)
+        #expect(GoDiveCatalogSubmission.storageObjectPath(submissionID: submissionID, filename: "notes.txt") == nil)
 
-        let other = GoDiveCatalogSubmission.Message(
-            recipient: "someone@example.com",
-            subject: "Hi",
-            body: "Body",
-            attachment: nil
-        )
-        #expect(GoDiveCatalogSubmission.mailtoURL(for: other) == nil)
+        var redirected = message
+        redirected.recipient = "someone@example.com"
+        #expect(GoDiveCatalogSubmission.document(from: redirected, id: submissionID) == nil)
     }
 
-    @Test func mailtoBody_shortensLongSubmissions() throws {
-        let form = marineForm(about: String(repeating: "a", count: 2_000))
-        let message = try #require(
-            GoDiveCatalogSubmission.marineLifeMessage(
-                form: form,
-                attachment: nil,
-                reference: nil
-            )
+    @Test func uploadFailure_usesGenericCopy() {
+        let signedOut = GoDiveCatalogSubmissionUpload.userMessage(
+            for: GoDiveCatalogSubmissionUpload.Failure.notSignedIn
         )
-        #expect(message.body.count > GoDiveCatalogSubmission.mailtoBodyCharacterLimit)
-        let mailto = GoDiveCatalogSubmission.mailtoBody(for: message)
-        #expect(mailto.contains("[Shortened to fit this email link.]"))
-        #expect(mailto.count < message.body.count)
+        #expect(signedOut.contains("Sign in"))
+        #expect(signedOut.contains("this iPhone"))
+        let rejected = GoDiveCatalogSubmissionUpload.userMessage(
+            for: GoDiveCatalogSubmissionUpload.Failure.rejected
+        )
+        #expect(rejected.contains("could not receive"))
+        #expect(!rejected.contains("uid"))
     }
 
-    @Test func footnote_explainsTheMissingFieldAndTheInbox() {
+    @Test func footnote_explainsTheMissingFieldAndSignIn() {
         let marineMissing = GoDiveCatalogSubmission.footnote(
             kind: .marineLife,
             isOn: true,
-            isReady: false
+            isReady: false,
+            canReachGoDive: true
         )
         #expect(marineMissing.contains("description"))
 
         let siteMissing = GoDiveCatalogSubmission.footnote(
             kind: .diveSite,
             isOn: true,
-            isReady: false
+            isReady: false,
+            canReachGoDive: true
         )
         #expect(siteMissing.contains("location"))
 
         let off = GoDiveCatalogSubmission.footnote(
             kind: .marineLife,
             isOn: false,
-            isReady: false
+            isReady: false,
+            canReachGoDive: true
         )
-        #expect(off.contains(GoDiveCatalogSubmission.reviewInbox))
+        #expect(off.contains("catalog review"))
         #expect(off.contains("account"))
+
+        let signedOut = GoDiveCatalogSubmission.footnote(
+            kind: .marineLife,
+            isOn: true,
+            isReady: true,
+            canReachGoDive: false
+        )
+        #expect(signedOut.contains("Sign in"))
     }
 
     @Test func savedSiteDraft_keepsTheEmailedReference() {

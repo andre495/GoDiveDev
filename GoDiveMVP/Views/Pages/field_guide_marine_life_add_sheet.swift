@@ -13,6 +13,7 @@ struct FieldGuideMarineLifeAddSheet: View {
     @State private var submitToGoDive = false
     @State private var submissionAttachment: GoDiveCatalogSubmission.Attachment?
     @State private var isFinishingSave = false
+    @State private var persistedSpeciesUUID: String?
 
     var body: some View {
         NavigationStack {
@@ -62,32 +63,45 @@ struct FieldGuideMarineLifeAddSheet: View {
     private var canConfirm: Bool {
         guard FieldGuideMarineLifeAddPresentation.canSave(form) else { return false }
         guard submitToGoDive else { return true }
-        return GoDiveCatalogSubmission.canSubmitMarineLife(form: form)
+        return GoDiveCatalogSubmissionUpload.allowsSubmit(
+            isReady: GoDiveCatalogSubmission.canSubmitMarineLife(form: form)
+        )
     }
 
     private func saveSpecies() {
         guard !isFinishingSave, canConfirm else { return }
         isFinishingSave = true
 
-        let species = FieldGuideMarineLifeAddPresentation.makeMarineLife(from: form)
-        modelContext.insert(species)
-
-        do {
-            try modelContext.save()
-            onSaved(species.uuid)
-            let submission = submitToGoDive
-                ? GoDiveCatalogSubmission.marineLifeMessage(
-                    form: form,
-                    attachment: submissionAttachment,
-                    reference: species.uuid
-                )
-                : nil
-            GoDiveMailComposePresentation.presentAfterSave(submission) {
-                dismiss()
+        let reference: String
+        if let persistedSpeciesUUID {
+            reference = persistedSpeciesUUID
+        } else {
+            let species = FieldGuideMarineLifeAddPresentation.makeMarineLife(from: form)
+            modelContext.insert(species)
+            do {
+                try modelContext.save()
+            } catch {
+                isFinishingSave = false
+                saveErrorMessage = error.localizedDescription
+                return
             }
-        } catch {
+            persistedSpeciesUUID = species.uuid
+            onSaved(species.uuid)
+            reference = species.uuid
+        }
+
+        let submission = submitToGoDive
+            ? GoDiveCatalogSubmission.marineLifeMessage(
+                form: form,
+                attachment: submissionAttachment,
+                reference: reference
+            )
+            : nil
+        GoDiveCatalogSubmissionDelivery.deliverAfterSave(submission) {
+            dismiss()
+        } onFailure: { message in
             isFinishingSave = false
-            saveErrorMessage = error.localizedDescription
+            saveErrorMessage = message
         }
     }
 }

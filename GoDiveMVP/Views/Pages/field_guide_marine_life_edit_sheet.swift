@@ -92,7 +92,9 @@ struct FieldGuideMarineLifeEditSheet: View {
     private var canConfirm: Bool {
         guard FieldGuideMarineLifeAddPresentation.canSave(form) else { return false }
         guard submitToGoDive else { return true }
-        return GoDiveCatalogSubmission.canSubmitMarineLife(form: form)
+        return GoDiveCatalogSubmissionUpload.allowsSubmit(
+            isReady: GoDiveCatalogSubmission.canSubmitMarineLife(form: form)
+        )
     }
 
     private var speciesReference: String {
@@ -130,8 +132,11 @@ struct FieldGuideMarineLifeEditSheet: View {
                     reference: speciesReference
                 )
                 : nil
-            GoDiveMailComposePresentation.presentAfterSave(submission) {
+            GoDiveCatalogSubmissionDelivery.deliverAfterSave(submission) {
                 dismiss()
+            } onFailure: { message in
+                isFinishingSave = false
+                saveErrorMessage = message
             }
         } catch {
             isFinishingSave = false

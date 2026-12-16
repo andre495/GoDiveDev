@@ -70,7 +70,12 @@ struct CatalogSubmissionSection: View {
         } header: {
             Text("GoDive catalog")
         } footer: {
-            Text(verbatim: GoDiveCatalogSubmission.footnote(kind: kind, isOn: isOn, isReady: isReady))
+            Text(verbatim: GoDiveCatalogSubmission.footnote(
+                kind: kind,
+                isOn: isOn,
+                isReady: isReady,
+                canReachGoDive: GoDiveCatalogSubmissionUpload.isSignedIn
+            ))
         }
     }
 

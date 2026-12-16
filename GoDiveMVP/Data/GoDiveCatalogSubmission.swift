@@ -2,21 +2,22 @@ import CoreTransferable
 import Foundation
 import UniformTypeIdentifiers
 
-/// Opt-in catalog review sent with the system Mail composer.
+/// Opt-in catalog review written to a private Firestore document.
 ///
-/// A GitHub token cannot live in the app binary, so the review copy goes to
-/// **`reviewInbox`**. The person sees the message before it sends. The body is
-/// catalog fields only — no account id.
+/// The phone uploads an optional photo or video to Storage, then writes the
+/// catalog fields and that storage path. A Cloud Function emails **`reviewInbox`**.
+/// The document has no account id.
 nonisolated enum GoDiveCatalogSubmission: Sendable {
 
     nonisolated static let reviewInbox = "andre@godiveios.com"
     nonisolated static let maxAttachmentBytes = 8 * 1024 * 1024
-    nonisolated static let mailtoBodyCharacterLimit = 1_500
+    nonisolated static let maxBodyCharacters = 8_000
+    nonisolated static let maxSubjectCharacters = 120
 
     nonisolated static let marineLifeToggleIdentifier = "CatalogSubmission.MarineLife.Toggle"
     nonisolated static let diveSiteToggleIdentifier = "CatalogSubmission.DiveSite.Toggle"
 
-    nonisolated enum Kind: Equatable, Sendable {
+    nonisolated enum Kind: String, Equatable, Sendable {
         case marineLife
         case diveSite
     }
@@ -35,9 +36,33 @@ nonisolated enum GoDiveCatalogSubmission: Sendable {
 
     nonisolated struct Message: Equatable, Sendable {
         var recipient: String
+        var kind: Kind
         var subject: String
         var body: String
         var attachment: Attachment?
+        var appReference: String?
+    }
+
+    /// Firestore fields for one submission. `createdAt` is added as a server timestamp at upload.
+    nonisolated struct Document: Equatable, Sendable {
+        var id: String
+        var kind: String
+        var subject: String
+        var body: String
+        var appReference: String?
+        var storagePath: String?
+        var contentType: String?
+        var byteCount: Int?
+        var filename: String?
+
+        var persistedKeys: Set<String> {
+            var keys: Set<String> = ["kind", "subject", "body", "createdAt"]
+            if appReference != nil { keys.insert("appReference") }
+            if storagePath != nil {
+                keys.formUnion(["storagePath", "contentType", "byteCount", "filename"])
+            }
+            return keys
+        }
     }
 
     nonisolated enum AttachmentError: Error, Equatable {
@@ -59,7 +84,12 @@ nonisolated enum GoDiveCatalogSubmission: Sendable {
         byteCount > 0 && byteCount <= maxAttachmentBytes
     }
 
-    nonisolated static func footnote(kind: Kind, isOn: Bool, isReady: Bool) -> String {
+    nonisolated static func footnote(
+        kind: Kind,
+        isOn: Bool,
+        isReady: Bool,
+        canReachGoDive: Bool
+    ) -> String {
         if isOn && !isReady {
             switch kind {
             case .marineLife:
@@ -68,10 +98,13 @@ nonisolated enum GoDiveCatalogSubmission: Sendable {
                 return "Add a location on the map to submit. Turn this off to save only on this iPhone."
             }
         }
-        if isOn && isReady {
-            return "Optional photo or short video, under \(attachmentMegabyteLimit) MB. You will see the email to \(reviewInbox) before it sends. Your account is not included."
+        if isOn && isReady && !canReachGoDive {
+            return "Sign in to submit this to GoDive. Turn this off to save only on this iPhone."
         }
-        return "Emails this to \(reviewInbox) so GoDive can review it for the catalog. Your account is not included."
+        if isOn && isReady {
+            return "Optional photo or short video, under \(attachmentMegabyteLimit) MB. GoDive receives it for catalog review. Your account is not included."
+        }
+        return "Sends this to GoDive for catalog review. Your account is not included."
     }
 
     /// User-owned sites copied from the catalog or OpenDiveMap are already in the catalog.
@@ -140,20 +173,23 @@ nonisolated enum GoDiveCatalogSubmission: Sendable {
             lines.append("Family: \(family)")
         }
 
+        let appReference = sanitizedReference(reference)
         lines.append("")
         lines.append(contentsOf: mediaLines(attachment: allowedAttachment))
-        if let reference = sanitizedReference(reference) {
+        if let appReference {
             lines.append("")
-            lines.append("App reference: \(reference)")
+            lines.append("App reference: \(appReference)")
         }
         lines.append("")
         lines.append("Sent from the GoDive app for catalog review. No account is included.")
 
         return Message(
             recipient: reviewInbox,
+            kind: .marineLife,
             subject: subject(name: commonName),
             body: lines.joined(separator: "\n"),
-            attachment: allowedAttachment
+            attachment: allowedAttachment,
+            appReference: appReference
         )
     }
 
@@ -202,20 +238,23 @@ nonisolated enum GoDiveCatalogSubmission: Sendable {
             lines.append("Max depth (m): \(meters)")
         }
 
+        let appReference = sanitizedReference(reference)
         lines.append("")
         lines.append(contentsOf: mediaLines(attachment: allowedAttachment))
-        if let reference = sanitizedReference(reference) {
+        if let appReference {
             lines.append("")
-            lines.append("App reference: \(reference)")
+            lines.append("App reference: \(appReference)")
         }
         lines.append("")
         lines.append("Sent from the GoDive app for catalog review. No account is included.")
 
         return Message(
             recipient: reviewInbox,
+            kind: .diveSite,
             subject: subject(name: siteName),
             body: lines.joined(separator: "\n"),
-            attachment: allowedAttachment
+            attachment: allowedAttachment,
+            appReference: appReference
         )
     }
 
@@ -266,27 +305,56 @@ nonisolated enum GoDiveCatalogSubmission: Sendable {
         }
     }
 
-    /// Text-only fallback when Mail is not configured. Attachments cannot ride on this link.
-    nonisolated static func mailtoBody(for message: Message) -> String {
-        var text = message.body
-        if text.count > mailtoBodyCharacterLimit {
-            let end = text.index(text.startIndex, offsetBy: mailtoBodyCharacterLimit)
-            text = String(text[..<end]) + "\n\n[Shortened to fit this email link.]"
-        }
-        if message.attachment != nil {
-            text += "\n\nPhoto or video was not attached. Send from Mail on this iPhone to include it."
-        }
-        return text
+    nonisolated static func isSubmissionID(_ id: String) -> Bool {
+        guard id == id.lowercased(), let uuid = UUID(uuidString: id) else { return false }
+        return uuid.uuidString.lowercased() == id
     }
 
-    nonisolated static func mailtoURL(for message: Message) -> URL? {
+    nonisolated static func storageObjectPath(submissionID: String, filename: String) -> String? {
+        guard isSubmissionID(submissionID) else { return nil }
+        switch filename {
+        case "catalog-photo.jpg", "catalog-photo.png", "catalog-photo.heic",
+             "catalog-video.mp4", "catalog-video.mov":
+            return "catalogSubmissions/\(submissionID)/\(filename)"
+        default:
+            return nil
+        }
+    }
+
+    /// `nil` when the id, subject, body, or attachment cannot be stored under the catalog-submission rules.
+    nonisolated static func document(from message: Message, id: String) -> Document? {
         guard message.recipient == reviewInbox else { return nil }
-        let allowed = mailtoQueryAllowed
-        guard
-            let subject = message.subject.addingPercentEncoding(withAllowedCharacters: allowed),
-            let body = mailtoBody(for: message).addingPercentEncoding(withAllowedCharacters: allowed)
-        else { return nil }
-        return URL(string: "mailto:\(reviewInbox)?subject=\(subject)&body=\(body)")
+        guard isSubmissionID(id) else { return nil }
+        guard isSingleLine(message.subject), message.subject.count <= maxSubjectCharacters else { return nil }
+        guard !message.body.isEmpty, message.body.count <= maxBodyCharacters else { return nil }
+        if let appReference = message.appReference, sanitizedReference(appReference) != appReference {
+            return nil
+        }
+
+        var storagePath: String?
+        var contentType: String?
+        var byteCount: Int?
+        var filename: String?
+        if let attachment = message.attachment {
+            guard isAllowedAttachment(attachment) else { return nil }
+            guard let path = storageObjectPath(submissionID: id, filename: attachment.filename) else { return nil }
+            storagePath = path
+            contentType = attachment.mimeType
+            byteCount = attachment.data.count
+            filename = attachment.filename
+        }
+
+        return Document(
+            id: id,
+            kind: message.kind.rawValue,
+            subject: message.subject,
+            body: message.body,
+            appReference: message.appReference,
+            storagePath: storagePath,
+            contentType: contentType,
+            byteCount: byteCount,
+            filename: filename
+        )
     }
 }
 
@@ -317,10 +385,8 @@ nonisolated struct CatalogSubmissionPickedFile: Transferable, Sendable {
 
 private extension GoDiveCatalogSubmission {
 
-    nonisolated static var mailtoQueryAllowed: CharacterSet {
-        var allowed = CharacterSet.urlQueryAllowed
-        allowed.remove(charactersIn: "&=?+")
-        return allowed
+    nonisolated static func isSingleLine(_ text: String) -> Bool {
+        !text.isEmpty && !text.contains { $0.isNewline }
     }
 
     /// Outer `nil` rejects the message. Inner `nil` means no attachment.

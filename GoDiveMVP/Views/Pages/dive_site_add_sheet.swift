@@ -16,6 +16,7 @@ struct DiveSiteAddSheet: View {
     @State private var submitToGoDive = false
     @State private var submissionAttachment: GoDiveCatalogSubmission.Attachment?
     @State private var isFinishingSave = false
+    @State private var persistedSiteID: UUID?
 
     init(
         activity: DiveActivity,
@@ -82,7 +83,9 @@ struct DiveSiteAddSheet: View {
     private var canConfirm: Bool {
         guard DiveSiteFormValidation.canSave(draft: draft) else { return false }
         guard submitToGoDive else { return true }
-        return GoDiveCatalogSubmission.canSubmitDiveSite(draft: draft)
+        return GoDiveCatalogSubmissionUpload.allowsSubmit(
+            isReady: GoDiveCatalogSubmission.canSubmitDiveSite(draft: draft)
+        )
     }
 
     private func saveSite() {
@@ -98,38 +101,49 @@ struct DiveSiteAddSheet: View {
         let draftSnapshot = draft
         let wantsSubmission = submitToGoDive
         let attachment = submissionAttachment
+        let existingSiteID = persistedSiteID
         isFinishingSave = true
 
         Task { @MainActor in
             do {
-                let site = try DiveActivitySiteAssociation.createSiteAndLink(
-                    to: activity,
-                    siteName: siteName,
-                    country: DiveSiteFormValidation.sanitizedPlaceField(draftSnapshot.country),
-                    region: DiveSiteFormValidation.sanitizedPlaceField(draftSnapshot.region),
-                    bodyOfWater: DiveSiteFormValidation.sanitizedPlaceField(draftSnapshot.bodyOfWater),
-                    latCoords: lat,
-                    longCoords: lon,
-                    waterType: draftSnapshot.waterType,
-                    modelContext: modelContext
-                )
-                await DiveSiteTimeZoneResolution.ensureResolved(
-                    for: site,
-                    at: activity.startTime,
-                    resolver: MapKitGeocodingTimeZoneResolver.shared
-                )
-                try modelContext.save()
-                DiveActivityMapSitePromptStorage.setDeclined(activityID: activity.id, declined: false)
-                onSaved()
+                let siteID: UUID
+                if let existingSiteID {
+                    siteID = existingSiteID
+                } else {
+                    let site = try DiveActivitySiteAssociation.createSiteAndLink(
+                        to: activity,
+                        siteName: siteName,
+                        country: DiveSiteFormValidation.sanitizedPlaceField(draftSnapshot.country),
+                        region: DiveSiteFormValidation.sanitizedPlaceField(draftSnapshot.region),
+                        bodyOfWater: DiveSiteFormValidation.sanitizedPlaceField(draftSnapshot.bodyOfWater),
+                        latCoords: lat,
+                        longCoords: lon,
+                        waterType: draftSnapshot.waterType,
+                        modelContext: modelContext
+                    )
+                    await DiveSiteTimeZoneResolution.ensureResolved(
+                        for: site,
+                        at: activity.startTime,
+                        resolver: MapKitGeocodingTimeZoneResolver.shared
+                    )
+                    try modelContext.save()
+                    DiveActivityMapSitePromptStorage.setDeclined(activityID: activity.id, declined: false)
+                    persistedSiteID = site.id
+                    onSaved()
+                    siteID = site.id
+                }
                 let submission = wantsSubmission
                     ? GoDiveCatalogSubmission.diveSiteMessage(
                         draft: draftSnapshot,
                         attachment: attachment,
-                        reference: site.id.uuidString
+                        reference: siteID.uuidString
                     )
                     : nil
-                GoDiveMailComposePresentation.presentAfterSave(submission) {
+                GoDiveCatalogSubmissionDelivery.deliverAfterSave(submission) {
                     dismiss()
+                } onFailure: { message in
+                    isFinishingSave = false
+                    saveErrorMessage = message
                 }
             } catch {
                 isFinishingSave = false

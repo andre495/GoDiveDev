@@ -36,6 +36,7 @@ struct ManualActivitySiteEntrySection: View {
 
     @State private var submitToGoDive = false
     @State private var submissionAttachment: GoDiveCatalogSubmission.Attachment?
+    @State private var submissionError: String?
 
     private var selectedCatalogSite: ManualSnorkelCatalogSite? {
         guard let selectedSiteID else { return nil }
@@ -117,6 +118,18 @@ struct ManualActivitySiteEntrySection: View {
                 }
             }
         }
+        .alert("Saved on this iPhone", isPresented: submissionErrorBinding) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(submissionError ?? "GoDive could not receive this submission.")
+        }
+    }
+
+    private var submissionErrorBinding: Binding<Bool> {
+        Binding(
+            get: { submissionError != nil },
+            set: { if !$0 { submissionError = nil } }
+        )
     }
 
     private var siteFieldsSection: some View {
@@ -299,7 +312,7 @@ struct ManualActivitySiteEntrySection: View {
     private var canCommitNewSite: Bool {
         guard ManualSnorkelSiteMatching.canSaveNewSite(query: siteQuery) else { return false }
         guard submitToGoDive else { return true }
-        return newSiteSubmissionReady
+        return GoDiveCatalogSubmissionUpload.allowsSubmit(isReady: newSiteSubmissionReady)
     }
 
     private func choose(_ site: ManualSnorkelCatalogSite) {
@@ -334,7 +347,9 @@ struct ManualActivitySiteEntrySection: View {
         selectedSiteID = nil
         submitToGoDive = false
         submissionAttachment = nil
-        GoDiveMailComposePresentation.presentAfterSave(submission) {}
+        GoDiveCatalogSubmissionDelivery.deliverAfterSave(submission) {} onFailure: { message in
+            submissionError = message
+        }
     }
 
     private func showsSavedSite(_ draft: DiveSiteFormDraft, query: String) -> Bool {

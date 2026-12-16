@@ -89,6 +89,7 @@ Add or extend rules as later OWASP phases land (import caps, crash scrubbing, et
 | `communitySightings/{contributionId}` | Any authenticated | **Deny** (Admin SDK / ingest Cloud Function only) |
 | `communitySiteReports/{contributionId}` | Any authenticated | **Deny** (Admin SDK / ingest Cloud Function only) |
 | `catalogMeta/{docId}` | Any authenticated | **Deny** (Admin SDK only) |
+| `catalogSubmissions/{submissionId}` | **Deny** | Signed-in **create** only (catalog review text + optional storage path). No account id. No update or delete. |
 | All other paths | **Deny** | **Deny** |
 
 **Public profile may include:** `displayName`, `handle` (reserved), `photoURL`, `interests`, `discoverable`, timestamps, `schemaVersion`.  
@@ -112,12 +113,13 @@ Rules file: `catalog-cdn/firestore.rules` (deploy via project Firebase workflow)
 | Path | Read | Write / delete |
 |------|------|----------------|
 | `catalog/v1/**` (including `species_similarity.json`) | Public | **Deny** (CI/admin publish + scheduled similarity Function via Admin SDK) |
+| `catalogSubmissions/{submissionId}/{fileName}` | **Deny** | Signed-in **create** only; ≤ 8 MB; jpeg, png, heic, mp4, or quicktime. No read, replace, or delete. |
 | `users/{uid}/**` (avatars + opt-in shared media previews) | Public (download URL / friends UI) | Owner only; ≤ 5 MB; `image/*` |
 | Other paths | Default deny (unmatched) | Default deny |
 
 Rules file: `catalog-cdn/storage.rules`.
 
-**Never** upload FIT/UDDF originals or full-resolution Photos library assets. Opt-in friend media uses **preview JPEGs** only under `users/{uid}/sharedMedia/…`.
+**Never** upload FIT/UDDF originals or full-resolution Photos library assets. Opt-in friend media uses **preview JPEGs** only under `users/{uid}/sharedMedia/…`. A catalog submission may upload the one photo or video the diver attached (≤ 8 MB) under `catalogSubmissions/…`.
 
 ### 2.5 Catalog CDN (Firebase Hosting)
 

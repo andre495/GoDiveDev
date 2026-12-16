@@ -4,6 +4,7 @@ import {
   assertFails,
 } from "@firebase/rules-unit-testing";
 import { readFileSync } from "fs";
+import { serverTimestamp } from "firebase/firestore";
 import { describe, it, before, after, beforeEach } from "node:test";
 
 const PROJECT_ID = "demo-godive-rules";
@@ -676,6 +677,74 @@ describe("Firestore security rules", () => {
       const db = getFirestore({ uid: otherUid });
       const profileRef = db.collection("users").doc(ownerUid);
       await assertFails(profileRef.update({ displayName: "Hacked" }));
+    });
+  });
+
+  describe("catalogSubmissions", () => {
+    const submissionId = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    const base = {
+      kind: "marineLife",
+      subject: "GoDive catalog submission: Blue Tang",
+      body: "Kind: Marine life\nCommon name: Blue Tang",
+      createdAt: serverTimestamp(),
+    };
+
+    it("allows a signed-in create without media or an account id", async () => {
+      const db = getFirestore({ uid: "diver" });
+      await assertSucceeds(db.collection("catalogSubmissions").doc(submissionId).set(base));
+    });
+
+    it("allows a signed-in create that points at its storage object", async () => {
+      const db = getFirestore({ uid: "diver" });
+      await assertSucceeds(
+        db.collection("catalogSubmissions").doc(submissionId).set({
+          ...base,
+          appReference: "user-marine-life-abc",
+          storagePath: `catalogSubmissions/${submissionId}/catalog-photo.jpg`,
+          contentType: "image/jpeg",
+          byteCount: 3,
+          filename: "catalog-photo.jpg",
+        })
+      );
+    });
+
+    it("denies a create that stores an account id", async () => {
+      const db = getFirestore({ uid: "diver" });
+      await assertFails(
+        db.collection("catalogSubmissions").doc(submissionId).set({
+          ...base,
+          uid: "diver",
+        })
+      );
+    });
+
+    it("denies a storage path that does not match the document", async () => {
+      const db = getFirestore({ uid: "diver" });
+      await assertFails(
+        db.collection("catalogSubmissions").doc(submissionId).set({
+          ...base,
+          storagePath: "users/diver/profile.jpg",
+          contentType: "image/jpeg",
+          byteCount: 3,
+          filename: "catalog-photo.jpg",
+        })
+      );
+    });
+
+    it("denies unauthenticated create", async () => {
+      const db = getUnauthFirestore();
+      await assertFails(db.collection("catalogSubmissions").doc(submissionId).set(base));
+    });
+
+    it("denies the author from reading the submission", async () => {
+      await setAdminDoc(`catalogSubmissions/${submissionId}`, {
+        kind: "marineLife",
+        subject: "GoDive catalog submission: Blue Tang",
+        body: "Kind: Marine life",
+        createdAt: new Date(),
+      });
+      const db = getFirestore({ uid: "diver" });
+      await assertFails(db.collection("catalogSubmissions").doc(submissionId).get());
     });
   });
 });

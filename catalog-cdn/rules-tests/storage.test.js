@@ -402,4 +402,41 @@ describe("Storage security rules", () => {
       await assertSucceeds(ref.delete());
     });
   });
+
+  describe("catalog submissions", () => {
+    const submissionId = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+    const path = `catalogSubmissions/${submissionId}/catalog-photo.jpg`;
+
+    it("allows a signed-in user to create a review photo", async () => {
+      const storage = getStorage({ uid: "diver" });
+      const ref = storage.ref(path);
+      await assertSucceeds(ref.put(new Uint8Array([0xff, 0xd8, 0xff]), { contentType: "image/jpeg" }));
+    });
+
+    it("denies reading the review photo", async () => {
+      const storage = getStorage({ uid: "diver" });
+      const ref = storage.ref(path);
+      await ref.put(new Uint8Array([0xff, 0xd8, 0xff]), { contentType: "image/jpeg" });
+      await assertFails(ref.getDownloadURL());
+    });
+
+    it("denies deleting the review photo", async () => {
+      const storage = getStorage({ uid: "diver" });
+      const ref = storage.ref(path);
+      await ref.put(new Uint8Array([0xff, 0xd8, 0xff]), { contentType: "image/jpeg" });
+      await assertFails(ref.delete());
+    });
+
+    it("denies an unauthenticated upload", async () => {
+      const storage = getUnauthStorage();
+      const ref = storage.ref(path);
+      await assertFails(ref.put(new Uint8Array([0xff, 0xd8, 0xff]), { contentType: "image/jpeg" }));
+    });
+
+    it("denies a disallowed content type", async () => {
+      const storage = getStorage({ uid: "diver" });
+      const ref = storage.ref(path);
+      await assertFails(ref.put(new Uint8Array([1, 2, 3]), { contentType: "text/plain" }));
+    });
+  });
 });

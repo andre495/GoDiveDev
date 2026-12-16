@@ -6,6 +6,9 @@ struct CatalogSubmissionCatchUpSheet: View {
     var onDismiss: () -> Void
 
     @State private var selection: Set<String> = []
+    @State private var submittedIDs: Set<String> = []
+    @State private var isSubmitting = false
+    @State private var submitError: String?
 
     private var selectAllIsOn: Bool {
         CatalogSubmissionCatchUp.isSelectAllOn(selection: selection, items: page.items)
@@ -33,7 +36,7 @@ struct CatalogSubmissionCatchUpSheet: View {
                 Button(action: toggleSelectAll) {
                     rowLabel(
                         title: "Select all",
-                        subtitle: canSelectAll ? "Sites and species that can be emailed" : "None of these can be emailed yet",
+                        subtitle: canSelectAll ? "Sites and species that can be submitted" : "None of these can be submitted yet",
                         isOn: selectAllIsOn
                     )
                 }
@@ -80,18 +83,27 @@ struct CatalogSubmissionCatchUpSheet: View {
             .padding(.horizontal, AppTheme.Spacing.sm)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button(action: submit) {
-                Text("Submit to GoDive")
-                    .frame(maxWidth: .infinity)
+            VStack(spacing: AppTheme.Spacing.sm) {
+                if let submitError {
+                    Text(verbatim: submitError)
+                        .font(.footnote)
+                        .foregroundStyle(AppTheme.Colors.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Button(action: submit) {
+                    Text(isSubmitting ? "Submitting…" : "Submit to GoDive")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(AppTheme.Colors.accentDeep)
+                .controlSize(.large)
+                .disabled(isSubmitting || !hasPendingSelection)
+                .accessibilityIdentifier("CatalogSubmissionCatchUp.Submit")
             }
-            .buttonStyle(.borderedProminent)
-            .tint(AppTheme.Colors.accentDeep)
-            .controlSize(.large)
-            .disabled(CatalogSubmissionCatchUp.batchMessage(selectedIDs: selection, items: page.items) == nil)
             .padding(.horizontal, AppTheme.Spacing.lg)
             .padding(.top, AppTheme.Spacing.sm)
             .padding(.bottom, AppTheme.Spacing.md)
-            .accessibilityIdentifier("CatalogSubmissionCatchUp.Submit")
         }
         .accessibilityIdentifier("CatalogSubmissionCatchUp.Sheet")
     }
@@ -103,16 +115,38 @@ struct CatalogSubmissionCatchUpSheet: View {
         )
     }
 
+    private var hasPendingSelection: Bool {
+        page.items.contains { item in
+            selection.contains(item.id) && item.canSubmit && !submittedIDs.contains(item.id)
+        }
+    }
+
     private func submit() {
-        guard let message = CatalogSubmissionCatchUp.batchMessage(
-            selectedIDs: selection,
-            items: page.items
-        ) else { return }
-        GoDiveMailComposePresentation.present(message, reportingSend: { didSend in
-            if didSend {
+        let pending = page.items.filter { item in
+            selection.contains(item.id) && item.canSubmit && !submittedIDs.contains(item.id)
+        }
+        guard !pending.isEmpty, !isSubmitting else { return }
+        isSubmitting = true
+        submitError = nil
+        Task {
+            var failure: String?
+            for item in pending {
+                guard let message = item.message else { continue }
+                do {
+                    try await GoDiveCatalogSubmissionUpload.deliver(message)
+                    submittedIDs.insert(item.id)
+                } catch {
+                    failure = GoDiveCatalogSubmissionUpload.userMessage(for: error)
+                    break
+                }
+            }
+            isSubmitting = false
+            if let failure {
+                submitError = failure
+            } else {
                 onDismiss()
             }
-        })
+        }
     }
 
     private func rowLabel(title: String, subtitle: String, isOn: Bool) -> some View {

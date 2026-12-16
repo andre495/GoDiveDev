@@ -18,6 +18,24 @@ service firebase.storage {
       allow write: if false;
     }
 
+
+    // Opt-in catalog review file. Signed-in create only. Clients cannot read or replace it.
+    match /catalogSubmissions/{submissionId}/{fileName} {
+      allow read: if false;
+      allow create: if request.auth != null
+        && submissionId.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
+        && request.resource.size > 0
+        && request.resource.size <= 8 * 1024 * 1024
+        && (
+          (fileName == 'catalog-photo.jpg' && request.resource.contentType == 'image/jpeg')
+          || (fileName == 'catalog-photo.png' && request.resource.contentType == 'image/png')
+          || (fileName == 'catalog-photo.heic' && request.resource.contentType == 'image/heic')
+          || (fileName == 'catalog-video.mp4' && request.resource.contentType == 'video/mp4')
+          || (fileName == 'catalog-video.mov' && request.resource.contentType == 'video/quicktime')
+        );
+      allow update, delete: if false;
+    }
+
     // Social profile avatars — owner write; readable so `photoURL` download tokens work for friends UI.
     match /users/{userId}/profile.jpg {
       allow read: if true;

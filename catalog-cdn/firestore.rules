@@ -383,6 +383,63 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+
+    function isCatalogSubmissionID(id) {
+      return id.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
+    }
+
+    function catalogSubmissionReferenceValid() {
+      return !('appReference' in request.resource.data)
+        || (
+          request.resource.data.appReference is string
+          && request.resource.data.appReference.matches('[a-z0-9-]{1,80}')
+        );
+    }
+
+    function catalogSubmissionMediaValid(submissionId) {
+      let data = request.resource.data;
+      let hasPath = 'storagePath' in data;
+      let hasType = 'contentType' in data;
+      let hasCount = 'byteCount' in data;
+      let hasName = 'filename' in data;
+      return (!hasPath && !hasType && !hasCount && !hasName)
+        || (
+          hasPath && hasType && hasCount && hasName
+          && data.storagePath is string
+          && data.contentType is string
+          && data.filename is string
+          && data.byteCount is int
+          && data.byteCount > 0
+          && data.byteCount <= 8 * 1024 * 1024
+          && data.storagePath == 'catalogSubmissions/' + submissionId + '/' + data.filename
+          && (
+            (data.filename == 'catalog-photo.jpg' && data.contentType == 'image/jpeg')
+            || (data.filename == 'catalog-photo.png' && data.contentType == 'image/png')
+            || (data.filename == 'catalog-photo.heic' && data.contentType == 'image/heic')
+            || (data.filename == 'catalog-video.mp4' && data.contentType == 'video/mp4')
+            || (data.filename == 'catalog-video.mov' && data.contentType == 'video/quicktime')
+          )
+        );
+    }
+
+    // Opt-in catalog review. Signed-in create only. No client reads. No account id field.
+    match /catalogSubmissions/{submissionId} {
+      allow create: if signedIn()
+        && isCatalogSubmissionID(submissionId)
+        && request.resource.data.keys().hasOnly(['kind', 'subject', 'body', 'createdAt', 'appReference', 'storagePath', 'contentType', 'byteCount', 'filename'])
+        && request.resource.data.keys().hasAll(['kind', 'subject', 'body', 'createdAt'])
+        && request.resource.data.kind in ['marineLife', 'diveSite']
+        && request.resource.data.subject is string
+        && request.resource.data.subject.matches('[^\\r\\n]{1,120}')
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 8000
+        && request.resource.data.createdAt == request.time
+        && catalogSubmissionReferenceValid()
+        && catalogSubmissionMediaValid(submissionId);
+      allow read, update, delete: if false;
+    }
+
     // Deny everything else by default.
     match /{document=**} {
       allow read, write: if false;

@@ -4,7 +4,7 @@ import SwiftData
 /// One-time list of custom sites and species already on this iPhone, offered after What's new.
 ///
 /// New species and sites use the submit toggle on their own forms. This page is only for rows
-/// that were already saved. Dismiss or a sent email stores a device-local flag and does not run again.
+/// that were already saved. Dismiss or a finished submit stores a device-local flag and does not run again.
 nonisolated enum CatalogSubmissionCatchUp: Sendable {
 
     nonisolated static let completedKey = "goDiveCatalogSubmissionCatchUpCompleted"
@@ -77,20 +77,14 @@ nonisolated enum CatalogSubmissionCatchUp: Sendable {
         return next
     }
 
-    nonisolated static func batchMessage(
+    nonisolated static func selectedMessages(
         selectedIDs: Set<String>,
         items: [Candidate]
-    ) -> GoDiveCatalogSubmission.Message? {
-        let chosen = items.filter { selectedIDs.contains($0.id) && $0.canSubmit }
-        let messages = chosen.compactMap(\.message)
-        guard let first = messages.first else { return nil }
-        if messages.count == 1 { return first }
-        return GoDiveCatalogSubmission.Message(
-            recipient: GoDiveCatalogSubmission.reviewInbox,
-            subject: "GoDive catalog submission: \(messages.count) items",
-            body: messages.map(\.body).joined(separator: "\n\n"),
-            attachment: nil
-        )
+    ) -> [GoDiveCatalogSubmission.Message] {
+        items.compactMap { item in
+            guard selectedIDs.contains(item.id), item.canSubmit else { return nil }
+            return item.message
+        }
     }
 
     nonisolated static func marineCandidate(

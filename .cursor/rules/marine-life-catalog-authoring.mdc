@@ -30,7 +30,7 @@ Rewrite encyclopedic or copied `aboutText` even when the user only asked to “f
 
 ## Replacing a diver submission
 
-When a custom species was submitted from the app, add **`replaces_user_references`** on the official JSON object: the email’s **App reference** values (`user-marine-life-…`). The official prose, photo, and size can differ from what the diver sent. On the next catalog update the app points their sightings at this `uuid` and removes the custom row.
+When a custom species was submitted from the app, add **`replaces_user_references`** on the official JSON object: the submission’s **App reference** values (`user-marine-life-…`). The official prose, photo, and size can differ from what the diver sent. On the next catalog update the app points their sightings at this `uuid` and removes the custom row.
 
 ## IDs and files
 
