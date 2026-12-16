@@ -39,6 +39,44 @@ enum ReleaseNotesCatalog: Sendable {
                 ),
             ]
         ),
+        ReleaseNotes(
+            version: "0.1.3",
+            title: "What's new",
+            features: [
+                ReleaseNoteFeature(
+                    name: "Garmin snorkels",
+                    detail: "New snorkels from a connected Garmin account are imported on their own."
+                ),
+                ReleaseNoteFeature(
+                    name: "Share a dive",
+                    detail: "Share a Garmin dive FIT file into GoDive from another app. GoDive saves that dive."
+                ),
+            ]
+        ),
+        ReleaseNotes(
+            version: "0.1.4",
+            title: "What's new",
+            features: [
+                ReleaseNoteFeature(
+                    name: "Fixes",
+                    detail: "Various bug fixes."
+                ),
+            ]
+        ),
+        ReleaseNotes(
+            version: "0.1.5",
+            title: "What's new",
+            features: [
+                ReleaseNoteFeature(
+                    name: "Photo captions",
+                    detail: "Tagging a species writes that name into the Photos caption right away. Another species on the same photo stays with the first."
+                ),
+                ReleaseNoteFeature(
+                    name: "Catalog submissions",
+                    detail: "A site or species you submit can be added to the GoDive catalog. When it is, the official record replaces the one you created."
+                ),
+            ]
+        ),
     ]
 
     nonisolated static func notes(for marketingVersion: String) -> ReleaseNotes? {

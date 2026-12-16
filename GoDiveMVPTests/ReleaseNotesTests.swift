@@ -24,8 +24,66 @@ struct ReleaseNotesTests {
         #expect(feature?.detail.localizedCaseInsensitiveContains("iOS 27") == true)
     }
 
+    @Test func notesForGarminSnorkelsAndDiveShare() {
+        let notes = ReleaseNotesCatalog.notes(for: "0.1.3")
+        #expect(notes?.title == "What's new")
+        #expect(notes?.version == "0.1.3")
+        #expect(notes?.features.map(\.name) == ["Garmin snorkels", "Share a dive"])
+        #expect(notes?.features.first?.detail.localizedCaseInsensitiveContains("snorkel") == true)
+        #expect(notes?.features.last?.detail.localizedCaseInsensitiveContains("FIT") == true)
+        #expect(notes?.features.last?.detail.localizedCaseInsensitiveContains("dive") == true)
+    }
+
+    @Test func seenZeroOneTwoShowsOnlyZeroOneThree() {
+        let notes = ReleaseNotesPresentation.pendingNotes(
+            marketingVersion: "0.1.3",
+            lastSeenVersion: "0.1.2",
+            isNewAccountSetup: false
+        )
+        #expect(notes?.releases.map(\.version) == ["0.1.3"])
+        #expect(notes?.releases.first?.features.map(\.name) == ["Garmin snorkels", "Share a dive"])
+    }
+
+    @Test func notesForBugFixes() {
+        let notes = ReleaseNotesCatalog.notes(for: "0.1.4")
+        #expect(notes?.title == "What's new")
+        #expect(notes?.version == "0.1.4")
+        #expect(notes?.features.map(\.name) == ["Fixes"])
+        #expect(notes?.features.first?.detail == "Various bug fixes.")
+    }
+
+    @Test func seenZeroOneThreeShowsOnlyZeroOneFour() {
+        let notes = ReleaseNotesPresentation.pendingNotes(
+            marketingVersion: "0.1.4",
+            lastSeenVersion: "0.1.3",
+            isNewAccountSetup: false
+        )
+        #expect(notes?.releases.map(\.version) == ["0.1.4"])
+        #expect(notes?.releases.first?.features.first?.detail == "Various bug fixes.")
+    }
+
+    @Test func notesForPhotoCaptionFixesAndCatalogPromotion() {
+        let notes = ReleaseNotesCatalog.notes(for: "0.1.5")
+        #expect(notes?.title == "What's new")
+        #expect(notes?.version == "0.1.5")
+        #expect(notes?.features.map(\.name) == ["Photo captions", "Catalog submissions"])
+        #expect(notes?.features.first?.detail.localizedCaseInsensitiveContains("caption") == true)
+        #expect(notes?.features.last?.detail.localizedCaseInsensitiveContains("catalog") == true)
+        #expect(notes?.features.last?.detail.localizedCaseInsensitiveContains("replaces") == true)
+    }
+
+    @Test func seenZeroOneFourShowsOnlyZeroOneFive() {
+        let notes = ReleaseNotesPresentation.pendingNotes(
+            marketingVersion: "0.1.5",
+            lastSeenVersion: "0.1.4",
+            isNewAccountSetup: false
+        )
+        #expect(notes?.releases.map(\.version) == ["0.1.5"])
+        #expect(notes?.releases.first?.features.map(\.name) == ["Photo captions", "Catalog submissions"])
+    }
+
     @Test func versionWithNoEntryShowsNothing() {
-        #expect(ReleaseNotesCatalog.notes(for: "0.1.3") == nil)
+        #expect(ReleaseNotesCatalog.notes(for: "0.1.6") == nil)
     }
 
     @Test func existingInstallWithNoStoredVersionSeesThisRelease() {
