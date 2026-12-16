@@ -108,6 +108,8 @@ struct DiveSiteFormDraft: Equatable, Sendable {
     var entry: String = ""
     var environment: String = ""
     var maxDepthMetersText: String = ""
+    /// Site id emailed as the App reference when Save site submits before the row exists.
+    var catalogSubmissionSiteID: UUID? = nil
 
     /// Prefills the edit sheet from an existing catalog **`DiveSite`**.
     nonisolated init(from site: DiveSite) {
@@ -149,7 +151,8 @@ struct DiveSiteFormDraft: Equatable, Sendable {
         waterType: DiveWaterType = .saltwater,
         entry: String = "",
         environment: String = "",
-        maxDepthMetersText: String = ""
+        maxDepthMetersText: String = "",
+        catalogSubmissionSiteID: UUID? = nil
     ) {
         self.siteName = siteName
         self.country = country
@@ -161,6 +164,7 @@ struct DiveSiteFormDraft: Equatable, Sendable {
         self.entry = entry
         self.environment = environment
         self.maxDepthMetersText = maxDepthMetersText
+        self.catalogSubmissionSiteID = catalogSubmissionSiteID
     }
 }
 

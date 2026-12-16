@@ -14,6 +14,8 @@ nonisolated struct DiveSiteReferenceSnapshot: Codable, Equatable, Sendable {
     let environment: String
     let topologies: [String]
     let seaName: String
+    /// User-created **`UserDiveSite.id`** values this official site replaces.
+    var replacesUserReferences: [String]? = nil
 }
 
 /// Loads bundled OpenDiveMap reference rows for import matching (lazy, in-memory cache).

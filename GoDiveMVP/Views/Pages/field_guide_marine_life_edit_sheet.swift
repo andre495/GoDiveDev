@@ -16,6 +16,9 @@ struct FieldGuideMarineLifeEditSheet: View {
 
     @State private var form: FieldGuideMarineLifeAddPresentation.FormValues
     @State private var saveErrorMessage: String?
+    @State private var submitToGoDive = false
+    @State private var submissionAttachment: GoDiveCatalogSubmission.Attachment?
+    @State private var isFinishingSave = false
 
     init(species: MarineLife, onSaved: @escaping () -> Void = {}) {
         self.boundSpecies = .catalog(species)
@@ -45,6 +48,12 @@ struct FieldGuideMarineLifeEditSheet: View {
         NavigationStack {
             Form {
                 FieldGuideMarineLifeFormContent(form: $form)
+                CatalogSubmissionSection(
+                    kind: .marineLife,
+                    isOn: $submitToGoDive,
+                    isReady: GoDiveCatalogSubmission.canSubmitMarineLife(form: form),
+                    attachment: $submissionAttachment
+                )
             }
             .scrollContentBackground(.hidden)
             .listStyle(.plain)
@@ -59,7 +68,7 @@ struct FieldGuideMarineLifeEditSheet: View {
                     AppGlassProminentDoneButton(
                         action: saveChanges,
                         accessibilityIdentifier: FieldGuideMarineLifeEditPresentation.doneAccessibilityIdentifier,
-                        isEnabled: FieldGuideMarineLifeAddPresentation.canSave(form)
+                        isEnabled: canConfirm && !isFinishingSave
                     )
                 }
             }
@@ -80,7 +89,24 @@ struct FieldGuideMarineLifeEditSheet: View {
         )
     }
 
+    private var canConfirm: Bool {
+        guard FieldGuideMarineLifeAddPresentation.canSave(form) else { return false }
+        guard submitToGoDive else { return true }
+        return GoDiveCatalogSubmission.canSubmitMarineLife(form: form)
+    }
+
+    private var speciesReference: String {
+        switch boundSpecies {
+        case .catalog(let species):
+            species.uuid
+        case .user(let species):
+            species.uuid
+        }
+    }
+
     private func saveChanges() {
+        guard !isFinishingSave, canConfirm else { return }
+        isFinishingSave = true
         do {
             switch boundSpecies {
             case .catalog(let species):
@@ -97,8 +123,18 @@ struct FieldGuideMarineLifeEditSheet: View {
                 )
             }
             onSaved()
-            dismiss()
+            let submission = submitToGoDive
+                ? GoDiveCatalogSubmission.marineLifeMessage(
+                    form: form,
+                    attachment: submissionAttachment,
+                    reference: speciesReference
+                )
+                : nil
+            GoDiveMailComposePresentation.presentAfterSave(submission) {
+                dismiss()
+            }
         } catch {
+            isFinishingSave = false
             saveErrorMessage = error.localizedDescription
         }
     }

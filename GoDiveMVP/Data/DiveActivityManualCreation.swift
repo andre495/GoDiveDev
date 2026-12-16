@@ -7,6 +7,8 @@ enum ManualDiveEntrySiteSelection: Equatable, Sendable {
     case existingSite(id: UUID)
     /// OpenDiveMap reference row. Linked to the existing catalog site with that id, or created from the reference catalog.
     case referenceSite(id: String)
+    /// User-owned **`UserDiveSite`**.
+    case userSite(id: UUID)
     case newSite(DiveSiteFormDraft)
 }
 
@@ -125,6 +127,12 @@ enum DiveActivityManualCreation {
             descriptor.fetchLimit = 1
             guard let site = try modelContext.fetch(descriptor).first else { return }
             DiveActivitySiteAssociation.link(activity, to: site, modelContext: modelContext)
+        case .userSite(let siteID):
+            guard let site = try DiveLinkedSiteResolver.existingUserDiveSite(
+                id: siteID,
+                modelContext: modelContext
+            ) else { return }
+            DiveActivitySiteAssociation.link(activity, to: site)
         case .referenceSite(let referenceID):
             _ = try DiveActivitySiteAssociation.linkOpenDiveMapReference(
                 referenceID: referenceID,
@@ -146,6 +154,7 @@ enum DiveActivityManualCreation {
                 latCoords: parsed?.latitude,
                 longCoords: parsed?.longitude,
                 waterType: draft.waterType,
+                id: draft.catalogSubmissionSiteID ?? UUID(),
                 modelContext: modelContext,
                 persistImmediately: false
             )

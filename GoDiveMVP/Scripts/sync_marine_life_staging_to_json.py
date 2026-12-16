@@ -98,6 +98,9 @@ def merge_prose(
         existing_val = (existing_json or {}).get(existing_key, "")
         if isinstance(existing_val, str) and existing_val.strip():
             json_row[json_key] = existing_val.strip()
+    existing_refs = (existing_json or {}).get("replaces_user_references")
+    if isinstance(existing_refs, list) and existing_refs:
+        json_row["replaces_user_references"] = existing_refs
     return json_row
 
 

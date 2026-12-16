@@ -19,7 +19,7 @@ enum ActivitySiteEdit {
     nonisolated static let doneAccessibilityIdentifier = "ActivitySiteEdit.Done"
     nonisolated static let siteSectionAccessibilityPrefix = "ActivitySiteEdit"
 
-    nonisolated static let footerText = "Type a name, choose a catalog dive site, or save a new site. Leave blank to use the default name."
+    nonisolated static let footerText = "Type a name, choose a dive site, or save a new site. Leave blank to use the default name."
 
     /// Blank field clears the name and site. Other text that was not chosen or saved becomes the activity name.
     nonisolated static func change(
@@ -30,7 +30,7 @@ enum ActivitySiteEdit {
         case .none:
             guard let name = DiveSiteFormValidation.sanitizedSiteName(query) else { return .clear }
             return .rename(name)
-        case .existingSite, .referenceSite, .newSite:
+        case .existingSite, .referenceSite, .userSite, .newSite:
             return .replace(confirmed)
         }
     }
@@ -81,6 +81,13 @@ enum ActivitySiteEdit {
             ) else { return }
             DiveActivitySiteAssociation.link(activity, to: site, modelContext: modelContext)
             activity.siteName = storedSiteName(site.siteName)
+        case .userSite(let siteID):
+            guard let site = try DiveLinkedSiteResolver.existingUserDiveSite(
+                id: siteID,
+                modelContext: modelContext
+            ) else { return }
+            DiveActivitySiteAssociation.link(activity, to: site)
+            activity.siteName = storedSiteName(site.siteName)
         case .referenceSite(let referenceID):
             guard let site = try DiveActivitySiteAssociation.linkOpenDiveMapReference(
                 referenceID: referenceID,
@@ -104,6 +111,7 @@ enum ActivitySiteEdit {
                 latCoords: parsed?.latitude,
                 longCoords: parsed?.longitude,
                 waterType: draft.waterType,
+                id: draft.catalogSubmissionSiteID ?? UUID(),
                 modelContext: modelContext,
                 persistImmediately: false
             )

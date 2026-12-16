@@ -41,7 +41,7 @@ struct ManualDiveEntrySheet: View {
 
                 ManualActivitySiteEntrySection(
                     accessibilityPrefix: "ManualDiveEntry",
-                    footerText: "Optional. Leave blank for no site, or choose a catalog dive site. Save site stores a new one. Done saves the dive.",
+                    footerText: "Optional. Leave blank for no site, or choose a dive site. Save site stores a new one. Done saves the dive.",
                     catalogSites: catalogSites,
                     siteQuery: $siteQuery,
                     selectedSiteID: $selectedSiteID,
@@ -88,8 +88,12 @@ struct ManualDiveEntrySheet: View {
             guard !didStartSiteCatalogLoad else { return }
             didStartSiteCatalogLoad = true
             let container = modelContext.container
+            let ownerProfileID = AccountSession.shared.currentProfile?.id
             Task { @MainActor in
-                catalogSites = await ManualSnorkelSiteCatalog.load(container: container)
+                catalogSites = await ManualSnorkelSiteCatalog.load(
+                    container: container,
+                    ownerProfileID: ownerProfileID
+                )
             }
         }
         .accessibilityIdentifier("ManualDiveEntry.Sheet")

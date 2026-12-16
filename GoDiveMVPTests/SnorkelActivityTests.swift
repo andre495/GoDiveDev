@@ -551,6 +551,29 @@ struct SnorkelActivityTests {
         }
 
         @Test @MainActor
+        func snorkelActivityManualCreation_persist_linksExistingUserSite() throws {
+            let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
+            let context = ModelContext(container)
+            let profile = UserProfile(appleUserIdentifier: "manual-snorkel-user-site", displayName: "Snorkeler")
+            context.insert(profile)
+            let userSite = UserDiveSite(siteName: "House Reef", country: "Bonaire", owner: profile)
+            context.insert(userSite)
+            try context.save()
+
+            let snorkel = SnorkelActivityManualCreation.makeBlankActivity()
+            let outcome = SnorkelActivityManualCreation.persist(
+                snorkel,
+                siteSelection: .userSite(id: userSite.id),
+                modelContext: context,
+                owner: profile
+            )
+            #expect(outcome.primaryInsertedActivityId == snorkel.id)
+            #expect(snorkel.diveSiteID == userSite.id)
+            #expect(snorkel.resolvedLinkedSite?.siteName == "House Reef")
+            #expect(try context.fetchCount(FetchDescriptor<DiveSite>()) == 0)
+        }
+
+        @Test @MainActor
         func snorkelActivityManualCreation_persist_linksOpenDiveMapReference() throws {
             let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
             let context = ModelContext(container)

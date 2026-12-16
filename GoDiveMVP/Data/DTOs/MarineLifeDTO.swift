@@ -22,6 +22,8 @@ struct MarineLifeDTO: Decodable {
   let abundance: String?
   let habitatBehavior: String?
   let diverReaction: String?
+  /// App references from catalog submissions (`user-marine-life-…`) this official species replaces.
+  let replacesUserReferences: [String]?
 
   enum CodingKeys: String, CodingKey {
     case uuid
@@ -44,6 +46,7 @@ struct MarineLifeDTO: Decodable {
     case abundance
     case habitatBehavior = "habitat_behavior"
     case diverReaction = "diver_reaction"
+    case replacesUserReferences = "replaces_user_references"
   }
 
   init(
@@ -66,7 +69,8 @@ struct MarineLifeDTO: Decodable {
     distinctiveFeatures: String? = nil,
     abundance: String? = nil,
     habitatBehavior: String? = nil,
-    diverReaction: String? = nil
+    diverReaction: String? = nil,
+    replacesUserReferences: [String]? = nil
   ) {
     self.uuid = uuid
     self.commonName = commonName
@@ -88,5 +92,6 @@ struct MarineLifeDTO: Decodable {
     self.abundance = abundance
     self.habitatBehavior = habitatBehavior
     self.diverReaction = diverReaction
+    self.replacesUserReferences = replacesUserReferences
   }
 }

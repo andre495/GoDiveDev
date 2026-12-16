@@ -301,6 +301,136 @@ struct ManualSnorkelSiteMatchingTests {
         #expect(ManualSnorkelSiteMatching.matching(query: "reef", sites: sites).count == 20)
     }
 
+    @Test func userSite_matchesByNameAndWater_andChoiceLinksThatUserSite() {
+        let userID = UUID()
+        let house = ManualSnorkelCatalogSite(
+            id: userID,
+            siteName: "House Reef",
+            country: "Bonaire",
+            region: "",
+            bodyOfWater: "Caribbean Sea",
+            latitude: 12.1,
+            longitude: -68.2,
+            persistedSiteID: userID,
+            isUserOwned: true
+        )
+        let catalog = ManualSnorkelCatalogSite(
+            id: UUID(),
+            siteName: "Salt Pier",
+            country: "Bonaire",
+            region: "Caribbean Sea"
+        )
+        let matches = ManualSnorkelSiteMatching.matching(query: "house", sites: [catalog, house])
+        #expect(matches.map(\.id) == [userID])
+        #expect(
+            ManualSnorkelSiteMatching.matching(query: "caribbean", sites: [house]).map(\.id) == [userID]
+        )
+        #expect(
+            ManualSnorkelSiteMatching.selection(
+                query: "House Reef",
+                selectedSiteID: userID,
+                sites: [house, catalog]
+            ) == .userSite(id: userID)
+        )
+    }
+
+    @Test @MainActor
+    func siteSource_includesOwnerUserSites_andSkipsOtherOwnersAndCatalogSnapshots() async throws {
+        let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
+        let context = container.mainContext
+        let owner = UserProfile(appleUserIdentifier: "site-match-owner", displayName: "Owner")
+        let other = UserProfile(appleUserIdentifier: "site-match-other", displayName: "Other")
+        context.insert(owner)
+        context.insert(other)
+        let catalog = DiveSite(
+            siteName: "Salt Pier",
+            country: "Bonaire",
+            region: "",
+            latCoords: 12.0835,
+            longCoords: -68.283
+        )
+        context.insert(catalog)
+        let snapshot = UserDiveSite.snapshot(from: catalog, owner: owner)
+        let house = UserDiveSite(
+            siteName: "House Reef",
+            country: "Bonaire",
+            bodyOfWater: "Caribbean Sea",
+            owner: owner
+        )
+        let unowned = UserDiveSite(siteName: "Local Quarry", country: "United States")
+        let secret = UserDiveSite(siteName: "Secret Cove", country: "Bonaire", owner: other)
+        context.insert(snapshot)
+        context.insert(house)
+        context.insert(unowned)
+        context.insert(secret)
+        try context.save()
+
+        let loaded = await ManualSnorkelSiteCatalog.load(
+            container: container,
+            ownerProfileID: owner.id,
+            reference: []
+        )
+        #expect(loaded.map(\.siteName) == ["Salt Pier", "House Reef", "Local Quarry"])
+        #expect(loaded.first { $0.siteName == "Salt Pier" }?.isUserOwned == false)
+        #expect(loaded.first { $0.siteName == "House Reef" }?.isUserOwned == true)
+        let houseID = try #require(loaded.first { $0.siteName == "House Reef" }?.id)
+        #expect(
+            ManualSnorkelSiteMatching.selection(
+                query: "House Reef",
+                selectedSiteID: houseID,
+                sites: loaded
+            ) == .userSite(id: houseID)
+        )
+    }
+
+    @Test func merging_userSiteReplacesReferenceWhenCatalogRowIsMissing() {
+        let reference = ManualSnorkelCatalogSite(
+            reference: DiveSiteReferenceSnapshot(
+                id: "salt-pier",
+                name: "Salt Pier",
+                country: "Bonaire",
+                countryCode: "BQ",
+                latitude: 12.0835,
+                longitude: -68.283,
+                maxDepthMeters: nil,
+                entry: "",
+                environment: "",
+                topologies: [],
+                seaName: "Caribbean Sea"
+            )
+        )!
+        let userID = UUID()
+        let user = ManualSnorkelCatalogSite(
+            id: userID,
+            siteName: "Salt Pier",
+            country: "",
+            region: "",
+            bodyOfWater: "Caribbean Sea",
+            persistedSiteID: userID,
+            openDiveMapReferenceID: "salt-pier",
+            isUserOwned: true
+        )
+        let merged = ManualSnorkelSiteCatalog.merging(
+            stored: [],
+            userOwned: [user],
+            reference: [reference]
+        )
+        #expect(merged.count == 1)
+        #expect(merged[0].id == userID)
+        #expect(merged[0].isUserOwned)
+        #expect(merged[0].country == "Bonaire")
+        #expect(merged[0].region.isEmpty)
+        #expect(merged[0].bodyOfWater == "Caribbean Sea")
+        #expect(merged[0].latitude == 12.0835)
+        #expect(
+            ManualSnorkelSiteMatching.selection(
+                query: "Salt Pier",
+                selectedSiteID: userID,
+                sites: merged
+            ) == .userSite(id: userID)
+        )
+    }
+
     @Test func merging_prefersPersistedCatalogRowForTheSameReference() {
         let reference = ManualSnorkelCatalogSite(
             reference: DiveSiteReferenceSnapshot(

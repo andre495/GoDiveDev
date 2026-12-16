@@ -34,6 +34,9 @@ struct ManualActivitySiteEntrySection: View {
     @Binding var showsCountryPicker: Bool
     var focusedField: FocusState<ManualActivitySiteField?>.Binding
 
+    @State private var submitToGoDive = false
+    @State private var submissionAttachment: GoDiveCatalogSubmission.Attachment?
+
     private var selectedCatalogSite: ManualSnorkelCatalogSite? {
         guard let selectedSiteID else { return nil }
         return catalogSites.first { $0.id == selectedSiteID }
@@ -91,6 +94,32 @@ struct ManualActivitySiteEntrySection: View {
     }
 
     var body: some View {
+        Group {
+            siteFieldsSection
+            if showsNewSiteFields {
+                CatalogSubmissionSection(
+                    kind: .diveSite,
+                    isOn: $submitToGoDive,
+                    isReady: newSiteSubmissionReady,
+                    attachment: $submissionAttachment
+                )
+                Section {
+                    Button(action: saveNewSite) {
+                        Text(ManualSnorkelSiteMatching.saveSiteButtonTitle)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .tint(AppTheme.Colors.accent)
+                    .disabled(!canCommitNewSite)
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("\(accessibilityPrefix).SaveSite")
+                }
+            }
+        }
+    }
+
+    private var siteFieldsSection: some View {
         Section {
             TextField(nameFieldPrompt, text: $siteQuery)
                 .focused(focusedField, equals: .siteName)
@@ -231,17 +260,6 @@ struct ManualActivitySiteEntrySection: View {
                     .keyboardType(.decimalPad)
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("\(accessibilityPrefix).NewSite.Longitude")
-
-                Button(action: saveNewSite) {
-                    Text(ManualSnorkelSiteMatching.saveSiteButtonTitle)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .tint(AppTheme.Colors.accent)
-                .disabled(!ManualSnorkelSiteMatching.canSaveNewSite(query: siteQuery))
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("\(accessibilityPrefix).SaveSite")
             }
 
             if let mapPreviewSite {
@@ -265,23 +283,58 @@ struct ManualActivitySiteEntrySection: View {
         }
     }
 
+    private var resolvedNewSiteDraft: DiveSiteFormDraft? {
+        guard case .newSite(let draft) = ManualSnorkelSiteMatching.newSiteSelection(
+            query: siteQuery,
+            draft: newSiteDraft
+        ) else { return nil }
+        return draft
+    }
+
+    private var newSiteSubmissionReady: Bool {
+        guard let draft = resolvedNewSiteDraft else { return false }
+        return GoDiveCatalogSubmission.canSubmitDiveSite(draft: draft)
+    }
+
+    private var canCommitNewSite: Bool {
+        guard ManualSnorkelSiteMatching.canSaveNewSite(query: siteQuery) else { return false }
+        guard submitToGoDive else { return true }
+        return newSiteSubmissionReady
+    }
+
     private func choose(_ site: ManualSnorkelCatalogSite) {
         selectedSiteID = site.id
         siteQuery = site.siteName
         isCreatingNewSite = false
         savedNewSiteDraft = nil
+        submitToGoDive = false
+        submissionAttachment = nil
         focusedField.wrappedValue = nil
     }
 
     private func saveNewSite() {
         focusedField.wrappedValue = nil
-        guard case .newSite(let draft) = ManualSnorkelSiteMatching.newSiteSelection(
-            query: siteQuery,
-            draft: newSiteDraft
-        ) else { return }
+        guard var draft = resolvedNewSiteDraft else { return }
+        guard canCommitNewSite else { return }
+        let submission: GoDiveCatalogSubmission.Message?
+        if submitToGoDive {
+            let siteID = draft.catalogSubmissionSiteID ?? UUID()
+            draft.catalogSubmissionSiteID = siteID
+            submission = GoDiveCatalogSubmission.diveSiteMessage(
+                draft: draft,
+                attachment: submissionAttachment,
+                reference: siteID.uuidString
+            )
+        } else {
+            submission = nil
+        }
+        guard !submitToGoDive || submission != nil else { return }
         savedNewSiteDraft = draft
         isCreatingNewSite = false
         selectedSiteID = nil
+        submitToGoDive = false
+        submissionAttachment = nil
+        GoDiveMailComposePresentation.presentAfterSave(submission) {}
     }
 
     private func showsSavedSite(_ draft: DiveSiteFormDraft, query: String) -> Bool {

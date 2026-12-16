@@ -28,6 +28,10 @@ When the user passes **partial** marine life (CSV rows, JSON entries, or a speci
 
 Rewrite encyclopedic or copied `aboutText` even when the user only asked to “fill the rest.”
 
+## Replacing a diver submission
+
+When a custom species was submitted from the app, add **`replaces_user_references`** on the official JSON object: the email’s **App reference** values (`user-marine-life-…`). The official prose, photo, and size can differ from what the diver sent. On the next catalog update the app points their sightings at this `uuid` and removes the custom row.
+
 ## IDs and files
 
 - **`uuid`**: `marine-life-{kebab-slug}` from common name (e.g. `marine-life-french-angelfish`); never change once shipped.

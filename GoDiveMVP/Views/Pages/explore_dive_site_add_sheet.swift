@@ -18,6 +18,9 @@ struct ExploreCatalogDiveSiteAddSheet: View {
     )
     @State private var saveErrorMessage: String?
     @State private var showsCountryPicker = false
+    @State private var submitToGoDive = false
+    @State private var submissionAttachment: GoDiveCatalogSubmission.Attachment?
+    @State private var isFinishingSave = false
 
     var body: some View {
         NavigationStack {
@@ -27,6 +30,12 @@ struct ExploreCatalogDiveSiteAddSheet: View {
                     fallbackCoordinate: nil,
                     clearsListRowBackgrounds: true,
                     showsCountryPicker: $showsCountryPicker
+                )
+                CatalogSubmissionSection(
+                    kind: .diveSite,
+                    isOn: $submitToGoDive,
+                    isReady: GoDiveCatalogSubmission.canSubmitDiveSite(draft: draft),
+                    attachment: $submissionAttachment
                 )
             }
             .scrollContentBackground(.hidden)
@@ -42,7 +51,7 @@ struct ExploreCatalogDiveSiteAddSheet: View {
                     AppGlassProminentDoneButton(
                         action: saveSite,
                         accessibilityIdentifier: ExploreDiveSiteAddPresentation.doneAccessibilityIdentifier,
-                        isEnabled: DiveSiteFormValidation.canSave(draft: draft)
+                        isEnabled: canConfirm && !isFinishingSave
                     )
                 }
             }
@@ -64,24 +73,35 @@ struct ExploreCatalogDiveSiteAddSheet: View {
         )
     }
 
+    private var canConfirm: Bool {
+        guard DiveSiteFormValidation.canSave(draft: draft) else { return false }
+        guard submitToGoDive else { return true }
+        return GoDiveCatalogSubmission.canSubmitDiveSite(draft: draft)
+    }
+
     private func saveSite() {
+        guard !isFinishingSave, canConfirm else { return }
         guard let siteName = DiveSiteFormValidation.sanitizedSiteName(draft.siteName) else { return }
 
         let parsed = DiveSiteFormValidation.parsedCoordinate(
             latitudeText: draft.latitudeText,
             longitudeText: draft.longitudeText
         )
+        let draftSnapshot = draft
+        let wantsSubmission = submitToGoDive
+        let attachment = submissionAttachment
+        isFinishingSave = true
 
         Task { @MainActor in
             do {
                 let site = try DiveActivitySiteAssociation.createCatalogSite(
                     siteName: siteName,
-                    country: DiveSiteFormValidation.sanitizedPlaceField(draft.country),
-                    region: DiveSiteFormValidation.sanitizedPlaceField(draft.region),
-                    bodyOfWater: DiveSiteFormValidation.sanitizedPlaceField(draft.bodyOfWater),
+                    country: DiveSiteFormValidation.sanitizedPlaceField(draftSnapshot.country),
+                    region: DiveSiteFormValidation.sanitizedPlaceField(draftSnapshot.region),
+                    bodyOfWater: DiveSiteFormValidation.sanitizedPlaceField(draftSnapshot.bodyOfWater),
                     latCoords: parsed?.latitude,
                     longCoords: parsed?.longitude,
-                    waterType: draft.waterType,
+                    waterType: draftSnapshot.waterType,
                     modelContext: modelContext
                 )
                 if parsed != nil {
@@ -93,8 +113,18 @@ struct ExploreCatalogDiveSiteAddSheet: View {
                     try modelContext.save()
                 }
                 onSaved(site.id)
-                dismiss()
+                let submission = wantsSubmission
+                    ? GoDiveCatalogSubmission.diveSiteMessage(
+                        draft: draftSnapshot,
+                        attachment: attachment,
+                        reference: site.id.uuidString
+                    )
+                    : nil
+                GoDiveMailComposePresentation.presentAfterSave(submission) {
+                    dismiss()
+                }
             } catch {
+                isFinishingSave = false
                 saveErrorMessage = error.localizedDescription
             }
         }

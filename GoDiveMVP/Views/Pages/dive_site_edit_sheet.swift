@@ -17,6 +17,9 @@ struct DiveSiteEditSheet: View {
     @State private var draft: DiveSiteFormDraft
     @State private var saveErrorMessage: String?
     @State private var showsCountryPicker = false
+    @State private var submitToGoDive = false
+    @State private var submissionAttachment: GoDiveCatalogSubmission.Attachment?
+    @State private var isFinishingSave = false
 
     init(site: DiveSite, onSaved: @escaping () -> Void = {}) {
         self.boundSite = .catalog(site)
@@ -31,7 +34,30 @@ struct DiveSiteEditSheet: View {
     }
 
     private var canSave: Bool {
-        DiveSiteFormValidation.canSave(draft: draft)
+        guard DiveSiteFormValidation.canSave(draft: draft) else { return false }
+        guard submitToGoDive else { return true }
+        return GoDiveCatalogSubmission.canSubmitDiveSite(draft: draft)
+    }
+
+    private var offersCatalogSubmission: Bool {
+        switch boundSite {
+        case .catalog(let site):
+            GoDiveCatalogSubmission.offersSubmission(siteTags: site.siteTags)
+        case .user(let site):
+            GoDiveCatalogSubmission.offersSubmission(
+                catalogDiveSiteID: site.catalogDiveSiteID,
+                openDiveMapReferenceID: site.openDiveMapReferenceID
+            )
+        }
+    }
+
+    private var siteReference: String {
+        switch boundSite {
+        case .catalog(let site):
+            site.id.uuidString
+        case .user(let site):
+            site.id.uuidString
+        }
     }
 
     private var fallbackCoordinate: DiveCoordinate? {
@@ -52,6 +78,14 @@ struct DiveSiteEditSheet: View {
                     clearsListRowBackgrounds: true,
                     showsCountryPicker: $showsCountryPicker
                 )
+                if offersCatalogSubmission {
+                    CatalogSubmissionSection(
+                        kind: .diveSite,
+                        isOn: $submitToGoDive,
+                        isReady: GoDiveCatalogSubmission.canSubmitDiveSite(draft: draft),
+                        attachment: $submissionAttachment
+                    )
+                }
             }
             .scrollContentBackground(.hidden)
             .listStyle(.plain)
@@ -66,7 +100,7 @@ struct DiveSiteEditSheet: View {
                     AppGlassProminentDoneButton(
                         action: saveChanges,
                         accessibilityIdentifier: DiveSiteEditPresentation.doneAccessibilityIdentifier,
-                        isEnabled: canSave
+                        isEnabled: canSave && !isFinishingSave
                     )
                 }
             }
@@ -89,7 +123,12 @@ struct DiveSiteEditSheet: View {
     }
 
     private func saveChanges() {
-        guard canSave else { return }
+        guard !isFinishingSave, canSave else { return }
+        let draftSnapshot = draft
+        let wantsSubmission = submitToGoDive && offersCatalogSubmission
+        let attachment = submissionAttachment
+        let reference = siteReference
+        isFinishingSave = true
 
         Task { @MainActor in
             do {
@@ -98,13 +137,13 @@ struct DiveSiteEditSheet: View {
                     let previousLat = site.latCoords
                     let previousLon = site.longCoords
                     let parsed = DiveSiteFormValidation.parsedCoordinate(
-                        latitudeText: draft.latitudeText,
-                        longitudeText: draft.longitudeText
+                        latitudeText: draftSnapshot.latitudeText,
+                        longitudeText: draftSnapshot.longitudeText
                     )
                     let coordsChanged = parsed?.latitude != previousLat || parsed?.longitude != previousLon
                     try DiveActivitySiteAssociation.applyCatalogSiteEdits(
                         to: site,
-                        draft: draft,
+                        draft: draftSnapshot,
                         modelContext: modelContext,
                         persistImmediately: false
                     )
@@ -119,13 +158,13 @@ struct DiveSiteEditSheet: View {
                     let previousLat = site.latCoords
                     let previousLon = site.longCoords
                     let parsed = DiveSiteFormValidation.parsedCoordinate(
-                        latitudeText: draft.latitudeText,
-                        longitudeText: draft.longitudeText
+                        latitudeText: draftSnapshot.latitudeText,
+                        longitudeText: draftSnapshot.longitudeText
                     )
                     let coordsChanged = parsed?.latitude != previousLat || parsed?.longitude != previousLon
                     try DiveActivitySiteAssociation.applyUserSiteEdits(
                         to: site,
-                        draft: draft,
+                        draft: draftSnapshot,
                         modelContext: modelContext,
                         persistImmediately: false
                     )
@@ -139,8 +178,18 @@ struct DiveSiteEditSheet: View {
                 }
                 try modelContext.save()
                 onSaved()
-                dismiss()
+                let submission = wantsSubmission
+                    ? GoDiveCatalogSubmission.diveSiteMessage(
+                        draft: draftSnapshot,
+                        attachment: attachment,
+                        reference: reference
+                    )
+                    : nil
+                GoDiveMailComposePresentation.presentAfterSave(submission) {
+                    dismiss()
+                }
             } catch {
+                isFinishingSave = false
                 saveErrorMessage = error.localizedDescription
             }
         }

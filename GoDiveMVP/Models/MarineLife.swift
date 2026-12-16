@@ -44,6 +44,15 @@ final class MarineLife {
     var habitatBehavior: String = ""
     var diverReaction: String = ""
 
+    /// JSON list of **`user-marine-life-…`** ids this official species replaces.
+    /// CloudKit-safe storage even though the catalog store is local.
+    var replacesUserReferencesData: Data? = nil
+    @Transient
+    var replacesUserReferences: [String] {
+        get { AppSwiftDataCloudKitArrayStorage.decodeStringList(replacesUserReferencesData) }
+        set { replacesUserReferencesData = AppSwiftDataCloudKitArrayStorage.encodeStringList(newValue) }
+    }
+
     init(
         uuid: String,
         commonName: String,

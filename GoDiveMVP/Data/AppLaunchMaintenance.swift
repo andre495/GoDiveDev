@@ -61,6 +61,8 @@ enum AppLaunchMaintenance: Sendable {
         context.autosaveEnabled = true
         do {
             _ = await CatalogCDNRefresh.refreshIfNeeded(modelContext: context)
+            try CatalogPromotionSwap.applyStoredMarineLifePromotions(modelContext: context)
+            try CatalogPromotionSwap.applyCurrentDiveSitePromotions(modelContext: context)
             try DiveActivityOpenDiveMapSiteBackfill.backfillIfNeeded(modelContext: context)
             try DiveProfileTrackBackfill.backfillIfNeeded(modelContext: context)
             try SnorkelSwimTrackBackfill.backfillIfNeeded(modelContext: context)

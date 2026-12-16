@@ -10,11 +10,20 @@ struct FieldGuideMarineLifeAddSheet: View {
 
     @State private var form = FieldGuideMarineLifeAddPresentation.FormValues()
     @State private var saveErrorMessage: String?
+    @State private var submitToGoDive = false
+    @State private var submissionAttachment: GoDiveCatalogSubmission.Attachment?
+    @State private var isFinishingSave = false
 
     var body: some View {
         NavigationStack {
             Form {
                 FieldGuideMarineLifeFormContent(form: $form)
+                CatalogSubmissionSection(
+                    kind: .marineLife,
+                    isOn: $submitToGoDive,
+                    isReady: GoDiveCatalogSubmission.canSubmitMarineLife(form: form),
+                    attachment: $submissionAttachment
+                )
             }
             .scrollContentBackground(.hidden)
             .listStyle(.plain)
@@ -29,7 +38,7 @@ struct FieldGuideMarineLifeAddSheet: View {
                     AppGlassProminentDoneButton(
                         action: saveSpecies,
                         accessibilityIdentifier: "FieldGuide.AddSpeciesSheet.Done",
-                        isEnabled: FieldGuideMarineLifeAddPresentation.canSave(form)
+                        isEnabled: canConfirm && !isFinishingSave
                     )
                 }
             }
@@ -50,8 +59,15 @@ struct FieldGuideMarineLifeAddSheet: View {
         )
     }
 
+    private var canConfirm: Bool {
+        guard FieldGuideMarineLifeAddPresentation.canSave(form) else { return false }
+        guard submitToGoDive else { return true }
+        return GoDiveCatalogSubmission.canSubmitMarineLife(form: form)
+    }
+
     private func saveSpecies() {
-        guard FieldGuideMarineLifeAddPresentation.canSave(form) else { return }
+        guard !isFinishingSave, canConfirm else { return }
+        isFinishingSave = true
 
         let species = FieldGuideMarineLifeAddPresentation.makeMarineLife(from: form)
         modelContext.insert(species)
@@ -59,8 +75,18 @@ struct FieldGuideMarineLifeAddSheet: View {
         do {
             try modelContext.save()
             onSaved(species.uuid)
-            dismiss()
+            let submission = submitToGoDive
+                ? GoDiveCatalogSubmission.marineLifeMessage(
+                    form: form,
+                    attachment: submissionAttachment,
+                    reference: species.uuid
+                )
+                : nil
+            GoDiveMailComposePresentation.presentAfterSave(submission) {
+                dismiss()
+            }
         } catch {
+            isFinishingSave = false
             saveErrorMessage = error.localizedDescription
         }
     }

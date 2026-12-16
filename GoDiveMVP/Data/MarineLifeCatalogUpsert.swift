@@ -52,6 +52,12 @@ enum MarineLifeCatalogUpsert: Sendable {
             try modelContext.save()
         }
 
+        _ = try CatalogPromotionSwap.applyMarineLife(
+            CatalogPromotionSwap.marineLifePromotions(in: dtos),
+            modelContext: modelContext,
+            persist: true
+        )
+
         return Outcome(upsertedCount: upserted, prunedCount: pruned)
     }
 
@@ -75,6 +81,7 @@ enum MarineLifeCatalogUpsert: Sendable {
         destination.abundance = source.abundance
         destination.habitatBehavior = source.habitatBehavior
         destination.diverReaction = source.diverReaction
+        destination.replacesUserReferences = source.replacesUserReferences
         destination.ownership = .catalog
     }
 

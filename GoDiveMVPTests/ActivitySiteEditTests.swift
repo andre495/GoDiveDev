@@ -62,6 +62,33 @@ struct ActivitySiteEditTests {
     }
 
     @Test @MainActor
+    func apply_linksExistingUserSite() throws {
+        let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
+        let context = ModelContext(container)
+        let profile = UserProfile(appleUserIdentifier: "site-edit-user", displayName: "Diver")
+        context.insert(profile)
+        let userSite = UserDiveSite(siteName: "House Reef", country: "Bonaire", owner: profile)
+        context.insert(userSite)
+        let dive = DiveActivityManualCreation.makeBlankActivity()
+        dive.owner = profile
+        context.insert(dive)
+        try context.save()
+
+        #expect(
+            ActivitySiteEdit.change(confirmed: .userSite(id: userSite.id), query: "House Reef")
+                == .replace(.userSite(id: userSite.id))
+        )
+        try ActivitySiteEdit.apply(
+            .replace(.userSite(id: userSite.id)),
+            to: dive,
+            modelContext: context
+        )
+        #expect(dive.diveSiteID == userSite.id)
+        #expect(dive.siteName == "House Reef")
+        #expect(try context.fetchCount(FetchDescriptor<DiveSite>()) == 0)
+    }
+
+    @Test @MainActor
     func apply_createsUserSite_forSnorkel() throws {
         let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
         let context = ModelContext(container)

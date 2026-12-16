@@ -104,6 +104,12 @@ enum SnorkelActivityManualCreation {
             descriptor.fetchLimit = 1
             guard let site = try modelContext.fetch(descriptor).first else { return }
             DiveActivitySiteAssociation.link(activity, to: site, modelContext: modelContext)
+        case .userSite(let siteID):
+            guard let site = try DiveLinkedSiteResolver.existingUserDiveSite(
+                id: siteID,
+                modelContext: modelContext
+            ) else { return }
+            DiveActivitySiteAssociation.link(activity, to: site)
         case .referenceSite(let referenceID):
             _ = try DiveActivitySiteAssociation.linkOpenDiveMapReference(
                 referenceID: referenceID,
@@ -125,6 +131,7 @@ enum SnorkelActivityManualCreation {
                 latCoords: parsed?.latitude,
                 longCoords: parsed?.longitude,
                 waterType: draft.waterType,
+                id: draft.catalogSubmissionSiteID ?? UUID(),
                 modelContext: modelContext,
                 persistImmediately: false
             )

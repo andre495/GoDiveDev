@@ -91,8 +91,12 @@ struct ActivitySiteEditSheet: View {
             guard !didStartSiteCatalogLoad else { return }
             didStartSiteCatalogLoad = true
             let container = modelContext.container
+            let ownerProfileID = AccountSession.shared.currentProfile?.id
             Task { @MainActor in
-                catalogSites = await ManualSnorkelSiteCatalog.load(container: container)
+                catalogSites = await ManualSnorkelSiteCatalog.load(
+                    container: container,
+                    ownerProfileID: ownerProfileID
+                )
             }
         }
         .accessibilityIdentifier(ActivitySiteEdit.sheetAccessibilityIdentifier)

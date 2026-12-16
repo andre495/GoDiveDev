@@ -430,10 +430,12 @@ enum DiveActivitySiteAssociation {
         longCoords: Double?,
         waterType: DiveWaterType = .saltwater,
         owner: UserProfile? = nil,
+        id: UUID = UUID(),
         modelContext: ModelContext,
         persistImmediately: Bool = true
     ) throws -> UserDiveSite {
         let site = UserDiveSite(
+            id: id,
             siteName: siteName,
             country: DiveSiteFormValidation.sanitizedPlaceField(country),
             region: DiveSiteFormValidation.sanitizedPlaceField(region),
@@ -461,6 +463,7 @@ enum DiveActivitySiteAssociation {
         latCoords: Double?,
         longCoords: Double?,
         waterType: DiveWaterType = .saltwater,
+        id: UUID = UUID(),
         modelContext: ModelContext,
         persistImmediately: Bool = true
     ) throws -> UserDiveSite {
@@ -473,6 +476,7 @@ enum DiveActivitySiteAssociation {
             longCoords: longCoords,
             waterType: waterType,
             owner: activity.owner,
+            id: id,
             modelContext: modelContext,
             persistImmediately: false
         )

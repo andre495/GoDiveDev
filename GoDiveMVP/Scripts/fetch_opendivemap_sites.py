@@ -48,6 +48,38 @@ def fetch_all_sites(*, page_size: int, timeout: float) -> list[dict]:
     return rows
 
 
+def preserve_local_promotions(rows: list[dict], *, output_path: str) -> list[dict]:
+    """Keep submission swap links, and GoDive-authored sites OpenDiveMap does not return."""
+    try:
+        with open(output_path, encoding="utf-8") as handle:
+            existing = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return rows
+    if not isinstance(existing, list):
+        return rows
+
+    promotions_by_id: dict[str, list] = {}
+    local_only: list[dict] = []
+    fetched_ids = {row.get("id") for row in rows}
+    for row in existing:
+        if not isinstance(row, dict):
+            continue
+        site_id = row.get("id")
+        refs = row.get("replacesUserReferences")
+        if not isinstance(site_id, str) or not site_id:
+            continue
+        if isinstance(refs, list) and refs:
+            promotions_by_id[site_id] = refs
+            if site_id not in fetched_ids:
+                local_only.append(row)
+
+    for row in rows:
+        refs = promotions_by_id.get(row.get("id"))
+        if refs:
+            row["replacesUserReferences"] = refs
+    return rows + local_only
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Fetch OpenDiveMap dive sites.")
     parser.add_argument(
@@ -66,6 +98,7 @@ def main() -> int:
         print(f"Fetch failed: {exc}", file=sys.stderr)
         return 1
 
+    rows = preserve_local_promotions(rows, output_path=args.output)
     rows.sort(key=lambda row: (row.get("name") or "").lower())
     output_path = args.output
     with open(output_path, "w", encoding="utf-8") as handle:

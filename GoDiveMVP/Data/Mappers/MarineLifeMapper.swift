@@ -12,7 +12,7 @@ enum MarineLifeMapper {
       maxDepth: maxDepth
     )
 
-    return MarineLife(
+    let life = MarineLife(
       uuid: dto.uuid,
       commonName: dto.commonName,
       featureImageURL: dto.featureImage ?? "",
@@ -34,6 +34,8 @@ enum MarineLifeMapper {
       habitatBehavior: dto.habitatBehavior ?? "",
       diverReaction: dto.diverReaction ?? ""
     )
+    life.replacesUserReferences = dto.replacesUserReferences ?? []
+    return life
   }
 
   nonisolated static func normalizedCategoryID(_ raw: String?) -> String {

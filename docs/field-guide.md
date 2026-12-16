@@ -46,6 +46,8 @@ Tagged species appear on the media carousel, in dive overview chips, on Home hig
 
 Tap **+** on Field Guide chrome to add a **user-owned** catalog entry (custom species not in the bundled set). User entries persist across app updates. On a custom species detail page, tap **Edit** to change name, taxonomy, and description in the same full-height blue form. Bundled Field Guide species are read-only — **Edit** does not appear.
 
+Turn on **Submit to GoDive** to email that species for catalog review. A common name and a description are required to send it; a photo or video is optional. The species stays in your Field Guide either way. If GoDive adds it to the catalog, the official species replaces yours.
+
 ## Links from elsewhere
 
 - **Home** and **Explore** species lists open the same species detail.  
