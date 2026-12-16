@@ -229,6 +229,13 @@ struct LogbookView: View {
             }
             .onReceive(
                 NotificationCenter.default
+                    .publisher(for: .diveSiteLinksDidChange)
+                    .receive(on: RunLoop.main)
+            ) { _ in
+                handleActivitySiteDidChange()
+            }
+            .onReceive(
+                NotificationCenter.default
                     .publisher(for: .goDiveFriendGraphDidChange)
                     .receive(on: RunLoop.main)
             ) { _ in
@@ -1031,6 +1038,11 @@ struct LogbookView: View {
     /// Trip create / auto-link does not change **`activities.count`**, so rebuild grouping here.
     private func handleTripGroupingDidChange() {
         scheduleLogbookCacheRefresh(includeDuplicateScan: false)
+    }
+
+    /// Site or activity-name edits do not change **`activities.count`**. Returning to the list also skips a cache rebuild.
+    private func handleActivitySiteDidChange() {
+        scheduleLogbookCacheRefresh()
     }
 
     private func handleActivitiesCountChange() {

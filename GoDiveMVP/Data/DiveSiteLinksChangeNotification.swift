@@ -1,7 +1,7 @@
 import Foundation
 
 extension Notification.Name {
-    /// Posted after dive ↔ site links change (import reuse, duplicate site consolidation).
+    /// Posted after an activity name or dive ↔ site link changes (name edit, import reuse, duplicate site consolidation).
     nonisolated static let diveSiteLinksDidChange = Notification.Name("GoDive.diveSiteLinksDidChange")
 }
 

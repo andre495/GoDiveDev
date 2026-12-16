@@ -356,4 +356,12 @@ struct ManualSnorkelSiteMatchingTests {
         #expect(parts.hour == 15)
         #expect(parts.minute == 45)
     }
+
+    @Test func siteNameKeyboardUsesReturnKey_coordinatePadsKeepDoneBar() {
+        #expect(ManualActivitySiteField.siteName.keepsKeyboardDoneAccessory == false)
+        #expect(ManualActivitySiteField.region.keepsKeyboardDoneAccessory == false)
+        #expect(ManualActivitySiteField.bodyOfWater.keepsKeyboardDoneAccessory == false)
+        #expect(ManualActivitySiteField.latitude.keepsKeyboardDoneAccessory == true)
+        #expect(ManualActivitySiteField.longitude.keepsKeyboardDoneAccessory == true)
+    }
 }

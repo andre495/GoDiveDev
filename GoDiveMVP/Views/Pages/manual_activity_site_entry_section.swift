@@ -6,6 +6,16 @@ enum ManualActivitySiteField: Hashable {
     case bodyOfWater
     case latitude
     case longitude
+
+    /// Decimal pad has no return key. Text keyboards use the keyboard check instead of a Done bar.
+    var keepsKeyboardDoneAccessory: Bool {
+        switch self {
+        case .latitude, .longitude:
+            return true
+        case .siteName, .region, .bodyOfWater:
+            return false
+        }
+    }
 }
 
 /// Catalog name field, suggestions, and create-site form shared by manual dive and snorkel entry.
@@ -180,12 +190,16 @@ struct ManualActivitySiteEntrySection: View {
                 TextField("Region", text: $newSiteDraft.region)
                     .focused(focusedField, equals: .region)
                     .textInputAutocapitalization(.words)
+                    .submitLabel(.done)
+                    .onSubmit { focusedField.wrappedValue = nil }
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("\(accessibilityPrefix).NewSite.Region")
 
                 TextField("Body of water", text: $newSiteDraft.bodyOfWater)
                     .focused(focusedField, equals: .bodyOfWater)
                     .textInputAutocapitalization(.words)
+                    .submitLabel(.done)
+                    .onSubmit { focusedField.wrappedValue = nil }
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("\(accessibilityPrefix).NewSite.BodyOfWater")
 

@@ -67,13 +67,15 @@ struct ManualDiveEntrySheet: View {
                         accessibilityIdentifier: DiveActivityManualCreation.doneAccessibilityIdentifier
                     )
                 }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") {
-                        focusedField = nil
+                if focusedField?.keepsKeyboardDoneAccessory == true {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("Done") {
+                            focusedField = nil
+                        }
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(AppTheme.Colors.tabSelected)
                     }
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(AppTheme.Colors.tabSelected)
                 }
             }
         }

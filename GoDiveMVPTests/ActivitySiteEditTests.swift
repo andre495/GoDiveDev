@@ -134,4 +134,40 @@ struct ActivitySiteEditTests {
         #expect(snorkel.siteName == "Salt Pier")
         #expect(try context.fetchCount(FetchDescriptor<DiveSite>()) == 1)
     }
+
+    @Test @MainActor
+    func apply_postsSiteLinksDidChange_whenNameOrSiteChanges() throws {
+        let container = try AppSwiftDataSchema.makeContainer(isStoredInMemoryOnly: true)
+        let context = ModelContext(container)
+        let site = DiveSite(siteName: "Hilma Hooker", country: "Bonaire", waterType: .saltwater)
+        context.insert(site)
+        let dive = DiveActivityManualCreation.makeBlankActivity(siteName: "Salt Pier")
+        context.insert(dive)
+        try context.save()
+
+        final class Counter: @unchecked Sendable { var value = 0 }
+        let counter = Counter()
+        let token = NotificationCenter.default.addObserver(
+            forName: .diveSiteLinksDidChange,
+            object: nil,
+            queue: nil
+        ) { _ in
+            counter.value += 1
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        try ActivitySiteEdit.apply(.unchanged, to: dive, modelContext: context)
+        #expect(counter.value == 0)
+
+        try ActivitySiteEdit.apply(.replace(.existingSite(id: site.id)), to: dive, modelContext: context)
+        #expect(counter.value == 1)
+        #expect(dive.siteName == "Hilma Hooker")
+
+        try ActivitySiteEdit.apply(.rename("Morning boat"), to: dive, modelContext: context)
+        #expect(counter.value == 2)
+
+        try ActivitySiteEdit.apply(.clear, to: dive, modelContext: context)
+        #expect(counter.value == 3)
+        #expect(dive.siteName == nil)
+    }
 }

@@ -48,11 +48,9 @@ enum ActivitySiteEdit {
         case .clear:
             activity.diveSiteID = nil
             activity.siteName = nil
-            try modelContext.save()
         case .rename(let name):
             activity.diveSiteID = nil
             activity.siteName = name
-            try modelContext.save()
         case .replace(let selection):
             try applyReplacement(
                 selection,
@@ -60,8 +58,10 @@ enum ActivitySiteEdit {
                 modelContext: modelContext,
                 reference: reference
             )
-            try modelContext.save()
         }
+        try modelContext.save()
+        // Logbook rows are a snapshot; without this they keep the previous name until relaunch.
+        DiveSiteLinksChangeNotification.post()
     }
 
     @MainActor

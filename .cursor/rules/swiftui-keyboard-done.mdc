@@ -10,28 +10,34 @@ For **every** SwiftUI text entry control (`TextEditor`, `TextField`, multi-line 
 
 1. **Drive focus with `@FocusState`** — `Bool` for a single field, or an `enum` + optional (`Field?`) when one screen has multiple fields.
 2. **Bind the control** with `.focused($yourFocusBinding)` (or `.focused($binding, equals: .someCase)` for enums).
-3. **Add a keyboard accessory** on the **screen root** (the outermost view that owns that field — same chain as `.toolbar` / navigation):
+3. **Dismiss with the keyboard’s own return key** when that keyboard has one (the blue check from **`.submitLabel(.done)`**). Do **not** also put a Done button above the keyboard.
+
+```swift
+TextField("Name", text: $name)
+    .focused($focusedField, equals: .name)
+    .submitLabel(.done)
+    .onSubmit { focusedField = nil }
+```
+
+4. **Add a keyboard accessory only when the keyboard has no return key** (decimal pad, number pad, phone pad), on the screen root:
 
 ```swift
 .toolbar {
-    ToolbarItemGroup(placement: .keyboard) {
-        Spacer()
-        Button("Done") {
-            // single field:
-            isFocused = false
-            // or multi-field:
-            // focusedField = nil
+    if focusedField?.keepsKeyboardDoneAccessory == true {
+        ToolbarItemGroup(placement: .keyboard) {
+            Spacer()
+            Button("Done") {
+                focusedField = nil
+            }
+            .font(.body.weight(.semibold))
+            .foregroundStyle(AppTheme.Colors.tabSelected)
         }
-        .font(.body.weight(.semibold))
-        .foregroundStyle(AppTheme.Colors.tabSelected)
     }
 }
 ```
 
-Use **`ToolbarItemGroup(placement: .keyboard)`** so iOS shows the bar **above** the keyboard.
+**Do not** rely on the user swiping the keyboard away as the only dismissal path. The return key, or the accessory on pad keyboards, must clear focus (`false` / `nil`).
 
-**Do not** rely on the user swiping the keyboard away as the only dismissal path; **Done** must clear focus (`false` / `nil`), which dismisses the keyboard.
-
-**Exception — modal sheets with a confirmation Done:** Skip the keyboard accessory when the sheet already has a top **Done** (or equivalent confirmation action) that clears focus and dismisses/saves — e.g. **`DiveActivityNotesEditSheet`** / **`SnorkelActivityNotesEditSheet`**. Do not add a second Done above the keyboard on those screens.
+A sheet’s top **Done** saves and dismisses the sheet. It is not a substitute for dismissing the keyboard. Notes sheets that already skip the accessory (**`DiveActivityNotesEditSheet`** / **`SnorkelActivityNotesEditSheet`**) stay that way.
 
 Prefer this SwiftUI **focus** approach over `UIApplication` / `resignFirstResponder` unless focus APIs cannot be applied to that control.
