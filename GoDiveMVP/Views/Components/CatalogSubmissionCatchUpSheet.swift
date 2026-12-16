@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// One-time picker for custom sites and species already saved on this iPhone.
+/// Blue overview-panel sheet: search-result rows, Cancel, and a glass Submit.
 struct CatalogSubmissionCatchUpSheet: View {
     let page: CatalogSubmissionCatchUp.Page
     var onDismiss: () -> Void
@@ -18,93 +19,94 @@ struct CatalogSubmissionCatchUpSheet: View {
         !CatalogSubmissionCatchUp.selectableIDs(in: page.items).isEmpty
     }
 
+    private var separatorForeground: Color {
+        AppTheme.Colors.textPrimary.opacity(GlobalSearchResultListRowLayout.separatorOpacity)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: AppTheme.Spacing.md) {
-            Text("Submit to GoDive")
-                .font(AppTheme.Typography.headerPageTitle.weight(.bold))
-                .foregroundStyle(AppTheme.Colors.primaryText)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, AppTheme.Spacing.lg)
+        NavigationStack {
+            VStack(alignment: .leading, spacing: AppTheme.Spacing.sm) {
+                Text("These sites and species are only on this iPhone. Select any you want GoDive to review for the catalog.")
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.Colors.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, AppTheme.Spacing.lg)
 
-            Text("These sites and species are only on this iPhone. Select any you want GoDive to review for the catalog.")
-                .font(.body)
-                .foregroundStyle(AppTheme.Colors.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, AppTheme.Spacing.lg)
-
-            List {
-                Button(action: toggleSelectAll) {
-                    rowLabel(
-                        title: "Select all",
-                        subtitle: canSelectAll ? "Sites and species that can be submitted" : "None of these can be submitted yet",
-                        isOn: selectAllIsOn
-                    )
-                }
-                .buttonStyle(.plain)
-                .disabled(!canSelectAll)
-                .accessibilityIdentifier("CatalogSubmissionCatchUp.SelectAll")
-
-                ForEach(page.items) { item in
-                    Button {
-                        selection = CatalogSubmissionCatchUp.selectionAfterToggle(
-                            selection: selection,
-                            id: item.id,
-                            items: page.items
-                        )
-                    } label: {
-                        rowLabel(title: item.title, subtitle: item.subtitle, isOn: selection.contains(item.id))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!item.canSubmit)
-                    .accessibilityIdentifier("CatalogSubmissionCatchUp.Row.\(item.id)")
-                }
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-        }
-        .padding(.top, AppTheme.Spacing.sm)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background {
-            AppTheme.Colors.screenBackgroundGradient
-                .ignoresSafeArea(edges: .all)
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            HStack {
-                Button(action: onDismiss) {
-                    Image(systemName: "xmark")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(AppTheme.Colors.primaryText)
-                        .frame(width: 44, height: 44)
-                }
-                .accessibilityLabel("Dismiss")
-                .accessibilityIdentifier("CatalogSubmissionCatchUp.Dismiss")
-                Spacer()
-            }
-            .padding(.horizontal, AppTheme.Spacing.sm)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: AppTheme.Spacing.sm) {
                 if let submitError {
                     Text(verbatim: submitError)
                         .font(.footnote)
                         .foregroundStyle(AppTheme.Colors.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, AppTheme.Spacing.lg)
                 }
-                Button(action: submit) {
-                    Text(isSubmitting ? "Submitting…" : "Submit to GoDive")
-                        .frame(maxWidth: .infinity)
+
+                List {
+                    Button(action: toggleSelectAll) {
+                        selectionRow(
+                            title: "Select all",
+                            subtitle: canSelectAll
+                                ? "Sites and species that can be submitted"
+                                : "None of these can be submitted yet",
+                            systemName: "checklist",
+                            isOn: selectAllIsOn
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!canSelectAll || isSubmitting)
+                    .opacity(canSelectAll ? 1 : 0.45)
+                    .accessibilityIdentifier("CatalogSubmissionCatchUp.SelectAll")
+                    .catalogSubmissionCatchUpListRow()
+
+                    ForEach(page.items) { item in
+                        Button {
+                            selection = CatalogSubmissionCatchUp.selectionAfterToggle(
+                                selection: selection,
+                                id: item.id,
+                                items: page.items
+                            )
+                        } label: {
+                            selectionRow(
+                                title: item.title,
+                                subtitle: item.subtitle,
+                                systemName: CatalogSubmissionCatchUpSheet.symbolName(for: item.kind),
+                                isOn: selection.contains(item.id)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!item.canSubmit || isSubmitting)
+                        .opacity(item.canSubmit ? 1 : 0.45)
+                        .accessibilityIdentifier("CatalogSubmissionCatchUp.Row.\(item.id)")
+                        .catalogSubmissionCatchUpListRow()
+                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(AppTheme.Colors.accentDeep)
-                .controlSize(.large)
-                .disabled(isSubmitting || !hasPendingSelection)
-                .accessibilityIdentifier("CatalogSubmissionCatchUp.Submit")
+                .listStyle(.plain)
+                .listSectionSpacing(0)
+                .listRowSpacing(0)
+                .scrollContentBackground(.hidden)
+                .background(Color.clear)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(.horizontal, AppTheme.Spacing.lg)
-            .padding(.top, AppTheme.Spacing.sm)
-            .padding(.bottom, AppTheme.Spacing.md)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .navigationTitle("Submit to GoDive")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    AppGlassToolbarCancelButton(
+                        action: onDismiss,
+                        accessibilityIdentifier: "CatalogSubmissionCatchUp.Dismiss"
+                    )
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    AppGlassProminentDoneButton(
+                        action: submit,
+                        accessibilityIdentifier: "CatalogSubmissionCatchUp.Submit",
+                        title: isSubmitting ? "Submitting…" : "Submit",
+                        isEnabled: !isSubmitting && hasPendingSelection
+                    )
+                }
+            }
         }
+        .diveActivityOverviewPanelModalSheetPresentation()
         .accessibilityIdentifier("CatalogSubmissionCatchUp.Sheet")
     }
 
@@ -149,22 +151,59 @@ struct CatalogSubmissionCatchUpSheet: View {
         }
     }
 
-    private func rowLabel(title: String, subtitle: String, isOn: Bool) -> some View {
-        HStack(alignment: .center, spacing: AppTheme.Spacing.md) {
-            Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                .font(.title3)
-                .foregroundStyle(isOn ? AppTheme.Colors.accent : AppTheme.Colors.secondaryText)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.body)
-                    .foregroundStyle(AppTheme.Colors.primaryText)
-                Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(AppTheme.Colors.secondaryText)
-            }
-            Spacer(minLength: 0)
+    private func selectionRow(
+        title: String,
+        subtitle: String,
+        systemName: String,
+        isOn: Bool
+    ) -> some View {
+        GlobalSearchResultListRow(
+            title: title,
+            subtitle: subtitle,
+            titleForeground: AppTheme.Colors.textPrimary,
+            subtitleForeground: AppTheme.Colors.secondaryText,
+            separatorForeground: separatorForeground,
+            trailingSymbolName: TaggingSheetSelectionPresentation.selectionSystemName(isSelected: isOn),
+            trailingSymbolIsActive: isOn
+        ) {
+            leadingSymbol(systemName)
         }
-        .contentShape(Rectangle())
+    }
+
+    private func leadingSymbol(_ systemName: String) -> some View {
+        RoundedRectangle(
+            cornerRadius: GlobalSearchResultListRowLayout.artworkCornerRadius,
+            style: .continuous
+        )
+        .fill(AppTheme.Colors.textPrimary.opacity(0.08))
+        .overlay {
+            Image(systemName: systemName)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(AppTheme.Colors.textPrimary.opacity(0.85))
+        }
+        .accessibilityHidden(true)
+    }
+
+    private static func symbolName(for kind: CatalogSubmissionCatchUp.Kind) -> String {
+        switch kind {
+        case .marineLife: "fish.fill"
+        case .diveSite: "mappin.and.ellipse"
+        }
+    }
+}
+
+private extension View {
+    func catalogSubmissionCatchUpListRow() -> some View {
+        listRowSeparator(.hidden)
+            .listSectionSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .listRowInsets(
+                EdgeInsets(
+                    top: 0,
+                    leading: AppTheme.Spacing.lg,
+                    bottom: 0,
+                    trailing: AppTheme.Spacing.lg
+                )
+            )
     }
 }

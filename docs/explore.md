@@ -55,7 +55,7 @@ You can also create sites during dive import, from manual dive entry’s new-sit
 
 Turn on **Submit to GoDive** to send the site for catalog review. A name and a map location are required. The site stays in your log either way. If GoDive adds it to the catalog, that official site replaces yours. The same option is on **Edit** for a site you created.
 
-After **What's new**, that one-time page also lists sites you already created. A site needs a location before it can be selected.
+After **What's new**, that one-time blue sheet also lists sites you already created. A site needs a location before it can be selected.
 
 ## Edit a dive site
 

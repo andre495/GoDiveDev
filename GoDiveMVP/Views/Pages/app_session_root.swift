@@ -279,7 +279,7 @@ struct AppSessionRootView: View {
                 releaseNotes = nil
             }
         }
-        .fullScreenCover(item: $catchUpPage, onDismiss: {
+        .sheet(item: $catchUpPage, onDismiss: {
             CatalogSubmissionCatchUp.markCompleted()
         }) { page in
             CatalogSubmissionCatchUpSheet(page: page) {
