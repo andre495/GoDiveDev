@@ -20,7 +20,9 @@ enum SettingsPresentation: Sendable {
     enum Garmin {
         nonisolated static let sectionTitle = "Garmin"
         nonisolated static let infoMessage =
-            "Connect your Garmin account so GoDive can import dives and snorkels from Garmin Connect."
+            "Connect your Garmin account so GoDive can import snorkels from Garmin Connect."
+        nonisolated static let snorkelOnlyMessage =
+            "Only snorkels can be imported. Garmin does not share dive activities."
         nonisolated static let connectTitle = "Connect Garmin"
         nonisolated static let disconnectTitle = "Disconnect Garmin"
         nonisolated static let connectedStatus = "Connected"
@@ -30,7 +32,7 @@ enum SettingsPresentation: Sendable {
         nonisolated static let historyRowTitle = "Import past activities"
         nonisolated static let historyPromptTitle = "Past Garmin activities"
         nonisolated static let historyPromptMessage =
-            "New dives and snorkels are imported on their own. These choices only bring in older activities."
+            "New snorkels are imported on their own. These choices only bring in older snorkels."
         nonisolated static let historyAllTitle = "Import all past activities"
         nonisolated static let historyChooseTitle = "Choose activities"
         nonisolated static let historyFailureMessage = "Couldn't start that Garmin import. Try again."

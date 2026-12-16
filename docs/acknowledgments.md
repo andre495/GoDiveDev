@@ -36,7 +36,7 @@ Sites you create manually or from import-only names are stored locally on your d
 | Source | Used for |
 |--------|----------|
 | **[Garmin FIT SDK](https://github.com/garmin/fit-swift-sdk)** (Garmin) | Reading **`.fit`** files from supported Garmin dive computers |
-| **[Garmin Connect](https://www.garmin.com/)** (Activity API) | Optional **Settings → Garmin** connection. GoDive downloads dive and snorkel FIT files you choose to connect. Garmin tokens stay on our servers; your Garmin password does not. See the [Privacy Policy](privacy-and-data.md). |
+| **[Garmin Connect](https://www.garmin.com/)** (Activity API) | Optional **Settings → Garmin** connection. GoDive downloads snorkel FIT files you choose to connect. Garmin does not share dive activities on that connection. Garmin tokens stay on our servers; your Garmin password does not. See the [Privacy Policy](privacy-and-data.md). |
 | **Garmin product photography** ([Garmin](https://www.garmin.com/)) | Onboarding **Monitor equipment** micro-demo hero and list thumbnail (**Descent™ Mk3i** product image, bundled under **`Resources/OnboardingPhotos/`**) |
 | **[UDDF 3.2](https://www.standardsproject.org/)** (Universal Dive Data Format) | Reading **`.uddf`** exports (e.g. MacDive, Subsurface, and other UDDF-compatible apps) |
 

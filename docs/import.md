@@ -23,6 +23,8 @@ GoDive imports dive logs from industry-standard files. Original files are **not*
 
 After a **single-dive** import, GoDive usually navigates to the new dive. **Multi-dive UDDF** files show a summary alert (dives imported, duplicates skipped, sites created) — open individual dives from Logbook.
 
+You can also export a `.fit` file from another app and choose **GoDive** in the iOS share sheet. GoDive saves a scuba dive or a snorkel, and leaves any other FIT activity out of the log with an explanation. A saved activity offers the same banner as a Garmin import, so you can open it.
+
 ## Import options
 
 Before the file picker, you can set:

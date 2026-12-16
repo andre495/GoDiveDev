@@ -17,6 +17,12 @@ struct SettingsGarminSection: View {
                 infoMessage: SettingsPresentation.Garmin.infoMessage
             )
 
+            Text(SettingsPresentation.Garmin.snorkelOnlyMessage)
+                .font(.footnote)
+                .foregroundStyle(AppTheme.Colors.tabUnselected)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
             Button(action: primaryAction) {
                 HStack(spacing: AppTheme.Spacing.sm) {
                     Text(buttonTitle)

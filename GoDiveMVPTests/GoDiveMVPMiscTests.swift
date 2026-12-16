@@ -355,6 +355,10 @@ struct GoDiveMVPMiscTests {
             }
             @Test func settingsPresentation_exposesSettingTitlesAndInfoCopy() {
                 #expect(SettingsPresentation.pageTitle == "Settings")
+                #expect(SettingsPresentation.Garmin.infoMessage.contains("snorkels"))
+                #expect(!SettingsPresentation.Garmin.infoMessage.contains("dives"))
+                #expect(SettingsPresentation.Garmin.snorkelOnlyMessage.contains("Only snorkels"))
+                #expect(SettingsPresentation.Garmin.historyPromptMessage.contains("snorkels"))
                 #expect(SettingsPresentation.Preferences.sectionTitle == "Preferences")
                 #expect(SettingsPresentation.ActivitySharing.sectionTitle == "Activity Sharing")
                 #expect(SettingsPresentation.Advanced.sectionTitle == "Advanced")

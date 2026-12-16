@@ -113,7 +113,7 @@ Canonical fields stored in **metric** (m, °C, psi where applicable); UI formats
 ## Dive file import
 
 - **Logbook → +** hub: **FIT dive**, **FIT snorkel** (Garmin swim/snorkel), **UDDF** (MacDive etc.), **manual dive** and **manual snorkel** (the name field searches the OpenDiveMap catalog and a tap links that site; **Save site** when the name has no match, map preview; **Done** saves the activity), **Connect device** (placeholder).
-- **FIT:** **`FitDiveFileDecoder`** → **`DiveActivity`** or **`SnorkelActivity`**; scuba validates single-gas diving sessions.
+- **FIT:** **`FitDiveFileDecoder`** → **`DiveActivity`** or **`SnorkelActivity`**; scuba validates single-gas diving sessions. A `.fit` file shared from another app opens GoDive and is saved as a dive or snorkel. Settings → Garmin says the Connect import is snorkels only.
 - **UDDF:** **`UddfDiveFileDecoder`**; may import multiple dives per file; MacDive import guide for bulk.
 - **Options per import:** create dive sites, attach library media, duplicate detection (**`DiveActivityDuplicateMatcher`**).
 - **Post-import:** chained dive numbers, auto-link equipment with **`autoAdd`**, optional auto-renumber, site association, buddy consolidation. A Garmin FIT file’s watch name matches or creates a **Computer** locker item (manufacturer Garmin); dives link that item, snorkels only add it to the locker.

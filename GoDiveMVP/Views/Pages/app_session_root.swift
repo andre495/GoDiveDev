@@ -18,6 +18,9 @@ struct AppSessionRootView: View {
     @State private var didPingGarminThisSession = false
     @State private var garminSession = GarminConnectSession()
     @State private var garminImportBanner = GarminImportBannerCenter.shared
+    @State private var pendingSharedFitURL: URL?
+    @State private var isImportingSharedFit = false
+    @State private var sharedFitImportMessage: String?
     @State private var releaseNotes: ReleaseNotesPresentationPage?
 
     private var showsBootstrapOverlay: Bool {
@@ -155,11 +158,22 @@ struct AppSessionRootView: View {
             await GoDiveEmulatorTestSignIn.runLaunchSignInIfNeeded(modelContext: modelContext)
             #endif
             presentPendingFriendInviteIfNeeded()
+            startSharedFitImportIfReady()
         }
         .onOpenURL { url in
+            if SharedFitFileImport.isIncomingFitFile(url) {
+                pendingSharedFitURL = url
+                startSharedFitImportIfReady()
+                return
+            }
             guard !GarminOAuthReturnRouter.shared.receive(url) else { return }
             GoDiveFriendInviteDeepLinkStore.shared.handleIncomingURL(url)
             presentPendingFriendInviteIfNeeded()
+        }
+        .alert("Import", isPresented: sharedFitImportAlertPresented) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(sharedFitImportMessage ?? SharedFitFileImport.neitherMessage)
         }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
             guard let url = activity.webpageURL else { return }
@@ -173,6 +187,7 @@ struct AppSessionRootView: View {
                 presentPendingFriendInviteIfNeeded()
                 checkGarminForNewActivities()
                 presentReleaseNotesIfNeeded()
+                startSharedFitImportIfReady()
             } else {
                 garminImportBanner.resetSession()
             }
@@ -384,6 +399,44 @@ struct AppSessionRootView: View {
     private func importStagedGarminFiles() {
         let context = modelContext
         Task { await GarminInboxImportSync.importStagedFiles(modelContext: context) }
+    }
+
+    private var sharedFitImportAlertPresented: Binding<Bool> {
+        Binding(
+            get: { sharedFitImportMessage != nil },
+            set: { isPresented in
+                if !isPresented { sharedFitImportMessage = nil }
+            }
+        )
+    }
+
+    /// Imports a `.fit` file opened from another app once a profile is available.
+    private func startSharedFitImportIfReady() {
+        guard !isImportingSharedFit, let url = pendingSharedFitURL else { return }
+        guard accountSession.currentProfile != nil else {
+            if !accountSession.isRestoringSession, !accountSession.isSignedIn, sharedFitImportMessage == nil {
+                sharedFitImportMessage = SharedFitFileImport.signInMessage
+            }
+            return
+        }
+        pendingSharedFitURL = nil
+        isImportingSharedFit = true
+        let context = modelContext
+        let attachMedia = UserDefaults.standard.bool(forKey: AppUserSettings.autoUploadMediaToActivitiesKey)
+        Task {
+            let result = await SharedFitFileImport.importFile(
+                at: url,
+                modelContext: context,
+                attachMedia: attachMedia
+            )
+            isImportingSharedFit = false
+            if let inserted = result.inserted {
+                garminImportBanner.noteImportFinished(inserted: [inserted])
+            } else if !result.userMessage.isEmpty {
+                sharedFitImportMessage = result.userMessage
+            }
+            startSharedFitImportIfReady()
+        }
     }
 
     private func presentPendingFriendInviteIfNeeded() {
