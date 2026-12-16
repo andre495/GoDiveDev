@@ -223,6 +223,150 @@ struct PhotosSpeciesCaptionTests {
         #expect(targets.contains(PhotosSpeciesCaptionCatchUpTarget(localIdentifier: "SNORKEL-ASSET", commonName: "Local Goby")))
         #expect(targets.count == 2)
     }
+
+    @Test func applyingSeveralEditsKeepsEachName() {
+        let caption = PhotosSpeciesCaptionText.applying(
+            [
+                PhotosSpeciesCaptionEdit(commonName: "French Angelfish", adding: true),
+                PhotosSpeciesCaptionEdit(commonName: "Queen Angelfish", adding: true),
+            ],
+            to: "Reef morning"
+        )
+        #expect(caption == "Reef morning\nFrench Angelfish\nQueen Angelfish")
+    }
+
+    @Test func catchUpAddBesideARemovalIsDropped() {
+        let edits = PhotosSpeciesCaptionText.editsToApply(
+            [
+                PhotosSpeciesCaptionEdit(commonName: "French Angelfish", adding: false),
+                PhotosSpeciesCaptionEdit(commonName: "French Angelfish", adding: true, fromCatchUp: true),
+                PhotosSpeciesCaptionEdit(commonName: "Queen Angelfish", adding: true, fromCatchUp: true),
+            ],
+            catchUpBlockedNames: ["french angelfish"]
+        )
+        #expect(edits.map(\.commonName) == ["French Angelfish", "Queen Angelfish"])
+        #expect(edits.map(\.adding) == [false, true])
+    }
+
+    @Test func secondTagKeepsTheNameAlreadyWritten() async {
+        let library = CaptionLibrarySpy(caption: nil, stickyRead: true)
+        let queue = PhotosSpeciesCaptionQueue(client: library, retryDelay: .zero)
+        let first = await queue.apply(
+            localIdentifier: "A",
+            edits: [PhotosSpeciesCaptionEdit(commonName: "French Angelfish", adding: true)]
+        )
+        let second = await queue.apply(
+            localIdentifier: "A",
+            edits: [PhotosSpeciesCaptionEdit(commonName: "Queen Angelfish", adding: true)]
+        )
+        #expect(first == .applied)
+        #expect(second == .applied)
+        #expect(library.reads == 1)
+        #expect(library.writtenCaptions == [
+            "French Angelfish",
+            "French Angelfish\nQueen Angelfish",
+        ])
+        #expect(library.writePriorities == [.userInitiated, .userInitiated])
+    }
+
+    @Test func tagArrivingDuringTheLibraryReadStillMerges() async {
+        let gate = CaptionReadGate()
+        let library = CaptionLibrarySpy(caption: nil, stickyRead: true, readGate: gate)
+        let queue = PhotosSpeciesCaptionQueue(client: library, retryDelay: .zero)
+        async let first = queue.apply(
+            localIdentifier: "A",
+            edits: [PhotosSpeciesCaptionEdit(commonName: "French Angelfish", adding: true)]
+        )
+        await gate.waitUntilBlocked()
+        async let second = queue.apply(
+            localIdentifier: "A",
+            edits: [PhotosSpeciesCaptionEdit(commonName: "Queen Angelfish", adding: true)]
+        )
+        await gate.release()
+        let firstResult = await first
+        let secondResult = await second
+        #expect(firstResult == .applied)
+        #expect(secondResult == .applied)
+        #expect(library.reads == 1)
+        #expect(library.writtenCaptions.last == "French Angelfish\nQueen Angelfish")
+    }
+
+    @Test func catchUpDoesNotPutBackASpeciesTheUserRemoved() async {
+        let library = CaptionLibrarySpy(caption: "French Angelfish", stickyRead: false)
+        let queue = PhotosSpeciesCaptionQueue(client: library, retryDelay: .zero)
+        let removed = await queue.apply(
+            localIdentifier: "A",
+            edits: [PhotosSpeciesCaptionEdit(commonName: "French Angelfish", adding: false)]
+        )
+        let catchUp = await queue.apply(
+            localIdentifier: "A",
+            edits: [
+                PhotosSpeciesCaptionEdit(commonName: "French Angelfish", adding: true, fromCatchUp: true)
+            ]
+        )
+        #expect(removed == .applied)
+        #expect(catchUp == .applied)
+        #expect(library.writtenCaptions == [nil])
+        let again = await queue.apply(
+            localIdentifier: "A",
+            edits: [PhotosSpeciesCaptionEdit(commonName: "French Angelfish", adding: true)]
+        )
+        #expect(again == .applied)
+        #expect(library.writtenCaptions == [nil, "French Angelfish"])
+    }
+
+    @Test func catchUpWriteStaysAtUtilityPriority() async {
+        let library = CaptionLibrarySpy(caption: nil, stickyRead: false)
+        let queue = PhotosSpeciesCaptionQueue(client: library, retryDelay: .zero)
+        let result = await queue.apply(
+            localIdentifier: "A",
+            edits: [
+                PhotosSpeciesCaptionEdit(commonName: "French Angelfish", adding: true, fromCatchUp: true)
+            ]
+        )
+        #expect(result == .applied)
+        #expect(library.writePriorities == [.utility])
+    }
+
+    @Test func failedCaptionWriteRetriesOnce() async {
+        let library = CaptionLibrarySpy(caption: nil, stickyRead: false, failNextWrites: 1)
+        let queue = PhotosSpeciesCaptionQueue(client: library, retryDelay: .zero)
+        let result = await queue.apply(
+            localIdentifier: "A",
+            edits: [PhotosSpeciesCaptionEdit(commonName: "French Angelfish", adding: true)]
+        )
+        #expect(result == .applied)
+        #expect(library.writeAttempts == 2)
+        #expect(library.reads == 1)
+        #expect(library.writtenCaptions == ["French Angelfish"])
+    }
+
+    @Test func captionWriteStopsAfterTheSecondFailure() async {
+        let library = CaptionLibrarySpy(caption: nil, stickyRead: false, failNextWrites: 5)
+        let queue = PhotosSpeciesCaptionQueue(client: library, retryDelay: .zero)
+        let result = await queue.apply(
+            localIdentifier: "A",
+            edits: [PhotosSpeciesCaptionEdit(commonName: "French Angelfish", adding: true)]
+        )
+        #expect(result == .failed)
+        #expect(library.writeAttempts == 2)
+        #expect(library.writtenCaptions.isEmpty)
+    }
+
+    @Test func missingPhotoIsNotWritten() async {
+        let library = CaptionLibrarySpy(
+            caption: nil,
+            stickyRead: false,
+            forcedRead: .missingAsset
+        )
+        let queue = PhotosSpeciesCaptionQueue(client: library, retryDelay: .zero)
+        let result = await queue.apply(
+            localIdentifier: "A",
+            edits: [PhotosSpeciesCaptionEdit(commonName: "French Angelfish", adding: true)]
+        )
+        #expect(result == .missingAsset)
+        #expect(library.writeAttempts == 0)
+    }
 }
 
 private func captionCatchUpDefaults(named name: String) -> UserDefaults {
@@ -271,6 +415,114 @@ private nonisolated struct CaptionCatchUpRecorder: PhotosSpeciesCaptionCatchUpWr
             throw CaptionCatchUpTestError.failed
         case .results(let results):
             return results
+        }
+    }
+}
+
+private nonisolated final class CaptionLibrarySpy: PhotosSpeciesCaptionLibraryClient, @unchecked Sendable {
+    private struct State {
+        var caption: String?
+        var reads = 0
+        var writeAttempts = 0
+        var failNextWrites: Int
+        var writtenCaptions: [String?] = []
+        var writePriorities: [TaskPriority] = []
+    }
+
+    private let state: OSAllocatedUnfairLock<State>
+    private let stickyRead: Bool
+    private let original: String?
+    private let forcedRead: PhotosSpeciesCaptionLibraryRead?
+    private let readGate: CaptionReadGate?
+
+    init(
+        caption: String?,
+        stickyRead: Bool,
+        failNextWrites: Int = 0,
+        forcedRead: PhotosSpeciesCaptionLibraryRead? = nil,
+        readGate: CaptionReadGate? = nil
+    ) {
+        self.stickyRead = stickyRead
+        self.original = caption
+        self.forcedRead = forcedRead
+        self.readGate = readGate
+        self.state = OSAllocatedUnfairLock(
+            initialState: State(caption: caption, failNextWrites: failNextWrites)
+        )
+    }
+
+    var reads: Int { state.withLock { $0.reads } }
+    var writeAttempts: Int { state.withLock { $0.writeAttempts } }
+    var writtenCaptions: [String?] { state.withLock { $0.writtenCaptions } }
+    var writePriorities: [TaskPriority] { state.withLock { $0.writePriorities } }
+
+    nonisolated func readCaption(
+        localIdentifier: String,
+        priority: TaskPriority
+    ) async -> PhotosSpeciesCaptionLibraryRead {
+        _ = (localIdentifier, priority)
+        state.withLock { $0.reads += 1 }
+        if let readGate {
+            await readGate.block()
+        }
+        if let forcedRead { return forcedRead }
+        if stickyRead { return .caption(original) }
+        return .caption(state.withLock { $0.caption })
+    }
+
+    nonisolated func writeCaption(
+        _ caption: String?,
+        localIdentifier: String,
+        priority: TaskPriority
+    ) async -> PhotosSpeciesCaptionLibraryApplyResult {
+        _ = localIdentifier
+        let failed = state.withLock { state -> Bool in
+            state.writeAttempts += 1
+            state.writePriorities.append(priority)
+            if state.failNextWrites > 0 {
+                state.failNextWrites -= 1
+                return true
+            }
+            state.caption = caption
+            state.writtenCaptions.append(caption)
+            return false
+        }
+        return failed ? .failed : .applied
+    }
+}
+
+private actor CaptionReadGate {
+    private var hold = true
+    private var blocked = 0
+    private var releaseWaiters: [CheckedContinuation<Void, Never>] = []
+    private var enteredWaiters: [CheckedContinuation<Void, Never>] = []
+
+    func block() async {
+        blocked += 1
+        let entered = enteredWaiters
+        enteredWaiters.removeAll()
+        for waiter in entered {
+            waiter.resume()
+        }
+        guard hold else { return }
+        await withCheckedContinuation { continuation in
+            releaseWaiters.append(continuation)
+        }
+    }
+
+    func waitUntilBlocked() async {
+        if blocked > 0 { return }
+        await withCheckedContinuation { continuation in
+            enteredWaiters.append(continuation)
+        }
+    }
+
+    func release() {
+        hold = false
+        let pending = releaseWaiters
+        releaseWaiters.removeAll()
+        for waiter in pending {
+            waiter.resume()
         }
     }
 }
