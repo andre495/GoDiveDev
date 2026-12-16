@@ -77,7 +77,7 @@ Tap **+** (or the empty-state **Log Your First Dive** button) to open **Add acti
 
 === "Add it yourself"
 
-    **Manual entry** — create a dive without a file. The date includes the time. The site is a name field: leave it blank for no site, or type to search catalog sites and sites you created. Matching sites show under the field; tap one to link it. If that name matches nothing, **Can't find a site? Create a new one.** opens country, region, body of water, water type, and a map. **Save site** stores that site. **Submit to GoDive** on that form emails it for catalog review when the name and location are filled in. **Done** saves the dive.
+    **Manual entry** — create a dive without a file. The date includes the time. The site is a name field: leave it blank for no site, or type to search catalog sites and sites you created. Matching sites show under the field; tap one to link it. If that name matches nothing, **Can't find a site? Create a new one.** opens country, region, body of water, water type, and a map. **Save site** stores that site. **Submit to GoDive** on that form sends it for catalog review when the name and location are filled in. **Done** saves the dive.
 
 On a dive import, you can choose whether to **create dive sites** from import data and whether to **attach photos** from your library for that session.
 
@@ -89,7 +89,7 @@ On a dive import, you can choose whether to **create dive sites** from import da
 
 === "Add it yourself"
 
-    **Manual entry** opens **New Snorkel**. The date uses the same calendar as a trip, plus a time. The site is a name field: leave it blank for no site, or type to search the same sites as scuba. Matching sites show under the field; tap one to link it. If that name matches nothing, **Can't find a site? Create a new one.** opens country, region, body of water, water type, and a map. **Save site** stores that site. **Submit to GoDive** on that form emails it for catalog review when the name and location are filled in. **Done** saves the snorkel. A chosen catalog site shows on a map preview.
+    **Manual entry** opens **New Snorkel**. The date uses the same calendar as a trip, plus a time. The site is a name field: leave it blank for no site, or type to search the same sites as scuba. Matching sites show under the field; tap one to link it. If that name matches nothing, **Can't find a site? Create a new one.** opens country, region, body of water, water type, and a map. **Save site** stores that site. **Submit to GoDive** on that form sends it for catalog review when the name and location are filled in. **Done** saves the snorkel. A chosen catalog site shows on a map preview.
 
 ## Delete an activity
 

@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 /// Opt-in catalog review written to a private Firestore document.
 ///
 /// The phone uploads an optional photo or video to Storage, then writes the
-/// catalog fields and that storage path. A Cloud Function emails **`reviewInbox`**.
+/// catalog fields and that storage path. A Cloud Function files a GitHub review issue.
 /// The document has no account id.
 nonisolated enum GoDiveCatalogSubmission: Sendable {
 
@@ -75,7 +75,7 @@ nonisolated enum GoDiveCatalogSubmission: Sendable {
     }
 
     nonisolated static var attachmentTooLargeMessage: String {
-        "That file is over \(attachmentMegabyteLimit) MB, so it cannot be emailed. Try a smaller photo or a shorter video."
+        "That file is over \(attachmentMegabyteLimit) MB, so it cannot be sent. Try a smaller photo or a shorter video."
     }
 
     nonisolated static let unreadableAttachmentMessage = "That photo or video could not be attached."

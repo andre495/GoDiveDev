@@ -1908,6 +1908,6 @@ exports.purgeExpiredGarminInbox = onSchedule(
   }
 );
 
-const { emailCatalogSubmission } = require("./catalogSubmissionMail");
-exports.emailCatalogSubmission = emailCatalogSubmission;
+const { fileCatalogSubmissionIssue } = require("./catalogSubmissionMail");
+exports.fileCatalogSubmissionIssue = fileCatalogSubmissionIssue;
 
