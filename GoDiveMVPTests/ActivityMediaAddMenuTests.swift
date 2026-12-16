@@ -75,7 +75,7 @@ struct ActivityMediaAddMenuTests {
 
         let added = ActivityMediaAddMenuPresentation.overlayState(
             forAutoScan: DiveLibraryMediaAutoAttach.Outcome(
-                attachedCount: 3,
+                attachedCount: 13,
                 skippedAlreadyLinked: 1,
                 skippedNoCaptureDate: 0,
                 authorizationDenied: false
@@ -83,14 +83,40 @@ struct ActivityMediaAddMenuTests {
         )
         #expect(
             added == .importing(
-                completed: 3,
-                total: 3,
-                stage: ActivityMediaAddMenuPresentation.scanCompleteStage
+                completed: 13,
+                total: 0,
+                stage: "13 items added."
+            )
+        )
+        #expect(
+            ActivityMediaAddMenuPresentation.addedItemsMessage(count: 1) == "1 item added."
+        )
+        #expect(!DiveMediaImportProgressPresentation.showsDeterminateProgress(total: 0))
+        #expect(
+            DiveMediaImportProgressPresentation.noticeIsPrimaryMessage(completed: 13, total: 0)
+        )
+        #expect(DiveMediaImportProgressPresentation.overlayTitle(total: 0) == "Media scan")
+
+        let scanning = ActivityMediaAddMenuPresentation.scanningOverlayState
+        #expect(
+            scanning == .importing(
+                completed: 0,
+                total: ActivityMediaAddMenuPresentation.scanningProgressTotal,
+                stage: ActivityMediaAddMenuPresentation.scanningStage
+            )
+        )
+        #expect(
+            DiveMediaImportProgressPresentation.showsIndeterminateProgress(
+                total: ActivityMediaAddMenuPresentation.scanningProgressTotal
+            )
+        )
+        #expect(
+            !DiveMediaImportProgressPresentation.showsDeterminateProgress(
+                total: ActivityMediaAddMenuPresentation.scanningProgressTotal
             )
         )
         #expect(DiveMediaImportProgressPresentation.showsDeterminateProgress(total: 3))
         #expect(DiveMediaImportProgressPresentation.overlayTitle(total: 3) == "Adding media")
-        #expect(DiveMediaImportProgressPresentation.overlayTitle(total: 0) == "Media scan")
     }
 
     @Test

@@ -31,6 +31,16 @@ enum DiveMediaImportProgressPresentation: Sendable {
         total > 0
     }
 
+    /// Library scan before any match count exists. A negative total must not draw "0 of 1".
+    static func showsIndeterminateProgress(total: Int) -> Bool {
+        total < 0
+    }
+
+    /// Scan result such as "13 items added": the stage string is the headline, with no fraction.
+    static func noticeIsPrimaryMessage(completed: Int, total: Int) -> Bool {
+        total == 0 && completed > 0
+    }
+
     static func overlayTitle(total: Int) -> String {
         total > 0 ? "Adding media" : "Media scan"
     }

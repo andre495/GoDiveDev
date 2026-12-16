@@ -10,13 +10,7 @@ enum ActivityMediaManualAddCoordinator: Sendable {
         apply: @escaping (DiveMediaImportOverlayState) -> Void,
         scan: () async -> DiveLibraryMediaAutoAttach.Outcome
     ) async {
-        apply(
-            .importing(
-                completed: 0,
-                total: 1,
-                stage: ActivityMediaAddMenuPresentation.scanningStage
-            )
-        )
+        apply(ActivityMediaAddMenuPresentation.scanningOverlayState)
         await Task.yield()
         let outcome = await scan()
         let next = ActivityMediaAddMenuPresentation.overlayState(forAutoScan: outcome)

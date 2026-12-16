@@ -17,29 +17,42 @@ struct DiveMediaImportProgressOverlay: View {
                 case .hidden:
                     EmptyView()
                 case .importing(let completed, let total, let stage):
-                    Text(DiveMediaImportProgressPresentation.overlayTitle(total: total))
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(AppTheme.Colors.textPrimary)
-                    if DiveMediaImportProgressPresentation.showsDeterminateProgress(total: total) {
-                        ProgressView(
-                            value: DiveMediaImportProgressPresentation.progressFraction(
-                                completed: completed,
-                                total: total
-                            ),
-                            total: 1.0
-                        )
-                        .tint(AppTheme.Colors.accent)
-                        Text(DiveMediaImportProgressPresentation.countLabel(completed: completed, total: total))
+                    if DiveMediaImportProgressPresentation.noticeIsPrimaryMessage(
+                        completed: completed,
+                        total: total
+                    ) {
+                        Text(verbatim: stage)
                             .font(.title3.weight(.semibold))
                             .foregroundStyle(AppTheme.Colors.textPrimary)
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                            .animation(.linear(duration: 0.08), value: completed)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text(DiveMediaImportProgressPresentation.overlayTitle(total: total))
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(AppTheme.Colors.textPrimary)
+                        if DiveMediaImportProgressPresentation.showsDeterminateProgress(total: total) {
+                            ProgressView(
+                                value: DiveMediaImportProgressPresentation.progressFraction(
+                                    completed: completed,
+                                    total: total
+                                ),
+                                total: 1.0
+                            )
+                            .tint(AppTheme.Colors.accent)
+                            Text(DiveMediaImportProgressPresentation.countLabel(completed: completed, total: total))
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(AppTheme.Colors.textPrimary)
+                                .monospacedDigit()
+                                .contentTransition(.numericText())
+                                .animation(.linear(duration: 0.08), value: completed)
+                        } else if DiveMediaImportProgressPresentation.showsIndeterminateProgress(total: total) {
+                            ProgressView()
+                                .tint(AppTheme.Colors.accent)
+                        }
+                        Text(verbatim: stage)
+                            .font(.body)
+                            .foregroundStyle(AppTheme.Colors.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text(verbatim: stage)
-                        .font(.body)
-                        .foregroundStyle(AppTheme.Colors.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
                 case .failed(let message):
                     Text("Could not add media")
                         .font(.title3.weight(.semibold))
