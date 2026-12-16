@@ -78,6 +78,18 @@ Once everything finishes, GoDive opens to Home with your dives ready.
 
 New accounts skip this sync screen and go straight through the onboarding steps described above.
 
+### What's new
+
+After you update GoDive, the first launch shows a **What's new** page highlighting what changed:
+
+- Full-screen blue gradient with the GoDive logo, **What's new** title, and the current version number
+- Each feature appears as a **bold name** followed by a short description
+- Tap **Continue** to dismiss
+
+If you skipped several updates, all missed releases appear together on one scrollable page, grouped by version number.
+
+Brand-new accounts skip this page — it only appears for returning users who update the app. After What's new, a one-time **Submit to GoDive** page may list custom species and sites already on your iPhone so you can offer them for catalog review (see [Field Guide](field-guide.md#add-your-own-species) and [Explore](explore.md#add-a-dive-site)).
+
 ### Permissions
 
 Permissions for **Contacts** and **Photos** are requested during new-account onboarding (after profile setup, before the optional import slide).
