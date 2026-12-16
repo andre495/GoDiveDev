@@ -55,6 +55,8 @@ You can also create sites during dive import, from manual dive entry’s new-sit
 
 Turn on **Submit to GoDive** to email the site for catalog review. A name and a map location are required to send it. The site stays in your log either way. If GoDive adds it to the catalog, that official site replaces yours. The same option is on **Edit** for a site you created.
 
+After **What's new**, that one-time page also lists sites you already created. A site needs a location before it can be selected.
+
 ## Edit a dive site
 
 On a **user-created** catalog site’s detail page, tap **Edit** to open the same blue form and change the site name, place fields (including the country picker), water type, entry, environment, max depth, and coordinates. Sites from the preloaded OpenDiveMap list are read-only — **Edit** does not appear. **Dives logged here**, marine life, and tagged media stay on the detail pages — they are not edited in this sheet. Star rating stays on the detail header.

@@ -22,6 +22,9 @@ struct AppSessionRootView: View {
     @State private var isImportingSharedFit = false
     @State private var sharedFitImportMessage: String?
     @State private var releaseNotes: ReleaseNotesPresentationPage?
+    @State private var catchUpPage: CatalogSubmissionCatchUp.Page?
+    @State private var queuedCatchUp: CatalogSubmissionCatchUp.Page?
+    @State private var didStartCatchUpLoad = false
 
     private var showsBootstrapOverlay: Bool {
         AppSessionBootstrapPresentation.showsLaunchOverlay(
@@ -67,6 +70,44 @@ struct AppSessionRootView: View {
             || accountSession.showsPostSignUpPermissions
             || accountSession.showsPostSignUpImportOffer
             || accountSession.showsPostSignUpOnboardingImport
+    }
+
+    private func presentCatchUpIfNeeded() {
+        guard !didStartCatchUpLoad, catchUpPage == nil else { return }
+        guard accountSession.showsMainAppShell, !showsBootstrapOverlay else { return }
+        guard !GoDiveUnitTestHost.isActive() else { return }
+        if isInNewAccountSetup {
+            CatalogSubmissionCatchUp.markCompleted()
+            didStartCatchUpLoad = true
+            return
+        }
+        if CatalogSubmissionCatchUp.isCompleted() {
+            didStartCatchUpLoad = true
+            return
+        }
+        didStartCatchUpLoad = true
+        let container = modelContext.container
+        let ownerProfileID = accountSession.currentProfile?.id
+        Task { @MainActor in
+            let items = await CatalogSubmissionCatchUp.load(
+                container: container,
+                ownerProfileID: ownerProfileID
+            )
+            guard CatalogSubmissionCatchUp.shouldPresent(
+                isCompleted: false,
+                isNewAccountSetup: false,
+                itemCount: items.count
+            ) else {
+                CatalogSubmissionCatchUp.markCompleted()
+                return
+            }
+            let page = CatalogSubmissionCatchUp.Page(items: items)
+            if releaseNotes == nil {
+                catchUpPage = page
+            } else {
+                queuedCatchUp = page
+            }
+        }
     }
 
     private func presentReleaseNotesIfNeeded() {
@@ -187,6 +228,7 @@ struct AppSessionRootView: View {
                 presentPendingFriendInviteIfNeeded()
                 checkGarminForNewActivities()
                 presentReleaseNotesIfNeeded()
+                presentCatchUpIfNeeded()
                 startSharedFitImportIfReady()
             } else {
                 garminImportBanner.resetSession()
@@ -197,11 +239,13 @@ struct AppSessionRootView: View {
                 ReleaseNotesPresentation.markSeen(
                     marketingVersion: SettingsPresentation.VersionFooter.marketingVersion()
                 )
+                CatalogSubmissionCatchUp.markCompleted()
             }
         }
         .onChange(of: showsBootstrapOverlay) { _, isShowing in
             if !isShowing {
                 presentReleaseNotesIfNeeded()
+                presentCatchUpIfNeeded()
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -224,9 +268,22 @@ struct AppSessionRootView: View {
             ReleaseNotesPresentation.markSeen(
                 marketingVersion: SettingsPresentation.VersionFooter.marketingVersion()
             )
+            if let queuedCatchUp {
+                self.queuedCatchUp = nil
+                Task { @MainActor in
+                    catchUpPage = queuedCatchUp
+                }
+            }
         }) { notes in
             ReleaseNotesSheet(page: notes) {
                 releaseNotes = nil
+            }
+        }
+        .fullScreenCover(item: $catchUpPage, onDismiss: {
+            CatalogSubmissionCatchUp.markCompleted()
+        }) { page in
+            CatalogSubmissionCatchUpSheet(page: page) {
+                catchUpPage = nil
             }
         }
         .onChange(of: accountSession.showsSignInCelebration) { _, showsCelebration in

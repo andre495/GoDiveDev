@@ -23,8 +23,18 @@ enum GoDiveMailComposePresentation {
         _ message: GoDiveCatalogSubmission.Message,
         onFinish: @escaping () -> Void
     ) {
+        present(message, reportingSend: { _ in onFinish() })
+    }
+
+    /// **`true`** when Mail sent or saved the message, or when Mail is unavailable and the mailto link opened.
+    /// **`false`** when the person cancels the composer.
+    @MainActor
+    static func present(
+        _ message: GoDiveCatalogSubmission.Message,
+        reportingSend: @escaping (_ didSend: Bool) -> Void
+    ) {
         guard message.recipient == GoDiveCatalogSubmission.reviewInbox else {
-            onFinish()
+            reportingSend(false)
             return
         }
         guard MFMailComposeViewController.canSendMail(),
@@ -32,7 +42,7 @@ enum GoDiveMailComposePresentation {
             if let url = GoDiveCatalogSubmission.mailtoURL(for: message) {
                 UIApplication.shared.open(url)
             }
-            onFinish()
+            reportingSend(true)
             return
         }
 
@@ -49,9 +59,9 @@ enum GoDiveMailComposePresentation {
             )
         }
 
-        let coordinator = Coordinator {
+        let coordinator = Coordinator { didSend in
             activeCoordinator = nil
-            onFinish()
+            reportingSend(didSend)
         }
         activeCoordinator = coordinator
         composer.mailComposeDelegate = coordinator
@@ -88,9 +98,9 @@ enum GoDiveMailComposePresentation {
     }
 
     private final class Coordinator: NSObject, MFMailComposeViewControllerDelegate {
-        private let onFinish: () -> Void
+        private let onFinish: (Bool) -> Void
 
-        init(onFinish: @escaping () -> Void) {
+        init(onFinish: @escaping (Bool) -> Void) {
             self.onFinish = onFinish
         }
 
@@ -99,10 +109,10 @@ enum GoDiveMailComposePresentation {
             didFinishWith result: MFMailComposeResult,
             error: Error?
         ) {
-            _ = result
             _ = error
+            let didSend = result == .sent || result == .saved
             controller.dismiss(animated: true) { [onFinish] in
-                onFinish()
+                onFinish(didSend)
             }
         }
     }
