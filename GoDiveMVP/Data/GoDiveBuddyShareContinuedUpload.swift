@@ -195,6 +195,15 @@ enum GoDiveBuddyShareContinuedUpload {
         }
     }
 
+    /// Drops a finished activity from the system progress total before the next one starts.
+    @MainActor
+    static func releaseTrackedActivity(activityID: UUID) {
+        guard trackedOwners.removeValue(forKey: activityID) != nil else { return }
+        if foregroundActivityID == activityID {
+            foregroundActivityID = trackedOwners.keys.first
+        }
+    }
+
     nonisolated private static func handle(_ task: BGTask) {
         guard let continued = task as? BGContinuedProcessingTask else {
             task.setTaskCompleted(success: false)
@@ -342,7 +351,14 @@ enum GoDiveBuddyShareContinuedUpload {
         var completed = 0
         var total = 0
         var fraction: Double?
-        for activityID in trackedOwners.keys {
+        // The system total is the activity uploading now, not every activity waiting behind it.
+        let activityIDs: [UUID]
+        if let foregroundActivityID, trackedOwners[foregroundActivityID] != nil {
+            activityIDs = [foregroundActivityID]
+        } else {
+            activityIDs = Array(trackedOwners.keys.prefix(1))
+        }
+        for activityID in activityIDs {
             if let counts = GoDiveSharedMediaUploadProgressStore.itemCounts(for: activityID) {
                 completed += max(0, counts.completed)
                 total += max(0, counts.total)

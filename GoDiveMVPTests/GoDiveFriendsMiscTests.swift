@@ -1577,6 +1577,79 @@ struct GoDiveFriendsMiscTests {
                     finishingGeneration: 4
                 ))
             }
+
+            @Test func sharedMediaUploadQueue_runsOneActivityThenAdmitsTheNext() {
+                let first = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+                let second = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+                let third = UUID(uuidString: "00000000-0000-0000-0000-000000000003")!
+                let policy = GoDiveSharedMediaUploadQueuePolicy.self
+
+                #expect(policy.decide(
+                    runningActivityID: nil,
+                    waiting: [],
+                    activityID: first,
+                    userInitiated: false,
+                    replaceExisting: true
+                ) == .startNow)
+
+                let backgroundSecond = policy.decide(
+                    runningActivityID: first,
+                    waiting: [],
+                    activityID: second,
+                    userInitiated: false,
+                    replaceExisting: true
+                )
+                #expect(backgroundSecond == .wait(queue: [
+                    .init(activityID: second, userInitiated: false),
+                ]))
+
+                let userJumpsAhead = policy.decide(
+                    runningActivityID: first,
+                    waiting: [.init(activityID: second, userInitiated: false)],
+                    activityID: third,
+                    userInitiated: true,
+                    replaceExisting: true
+                )
+                #expect(userJumpsAhead == .wait(queue: [
+                    .init(activityID: third, userInitiated: true),
+                    .init(activityID: second, userInitiated: false),
+                ]))
+
+                #expect(policy.decide(
+                    runningActivityID: first,
+                    waiting: [],
+                    activityID: first,
+                    userInitiated: true,
+                    replaceExisting: true
+                ) == .replaceRunning)
+                #expect(policy.decide(
+                    runningActivityID: first,
+                    waiting: [],
+                    activityID: first,
+                    userInitiated: true,
+                    replaceExisting: false
+                ) == .leaveExisting)
+                #expect(policy.decide(
+                    runningActivityID: first,
+                    waiting: [.init(activityID: second, userInitiated: false)],
+                    activityID: second,
+                    userInitiated: false,
+                    replaceExisting: false
+                ) == .leaveExisting)
+
+                let promoted = policy.orderedWaiting(
+                    waiting: [
+                        .init(activityID: third, userInitiated: true),
+                        .init(activityID: second, userInitiated: false),
+                    ],
+                    activityID: second,
+                    userInitiated: true
+                )
+                #expect(promoted == [
+                    .init(activityID: third, userInitiated: true),
+                    .init(activityID: second, userInitiated: true),
+                ])
+            }
             @Test func tripSharePushPresentation_parsesUserInfo() {
                 let target = GoDiveTripSharePushPresentation.target(
                     fromUserInfo: [

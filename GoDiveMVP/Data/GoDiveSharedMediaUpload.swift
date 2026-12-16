@@ -7,9 +7,10 @@ import os
 ///
 /// Phase one never touches the expensive exports — it uploads stored 256 px preview bytes and
 /// checkpoints publish state after **every** item, so an interrupted publish resumes where it
-/// stopped instead of re-uploading. Content jobs carry only a Photos identifier; the queue exports
-/// one item at a time (4096 px JPEG / 1080p MP4) and uploads the previous file while the next
-/// one exports. Firestore is patched when the pass finishes.
+/// stopped instead of re-uploading. Content jobs carry only a Photos identifier. One activity
+/// uploads at a time; the next starts when that upload finishes. Within the activity, the queue
+/// exports one item at a time (4096 px JPEG / 1080p MP4) and uploads the previous file while the
+/// next one exports. Firestore is patched when the pass finishes.
 enum GoDiveSharedMediaUpload: Sendable {
     nonisolated private static let log = Logger(subsystem: "PrimoSoftware.GoDiveMVP", category: "FriendShareMediaUpload")
 
@@ -867,7 +868,7 @@ enum GoDiveSharedMediaUpload: Sendable {
     }
 }
 
-/// A finished attempt may clear the queue slot only when it is still the attempt stored there.
+/// A finished attempt may clear the running slot only when it is still the attempt stored there.
 /// An older attempt that ends after a newer share replaced it must not drop the upload that is still running.
 enum GoDiveSharedMediaUploadQueueSlot: Sendable {
     nonisolated static func shouldRelease(storedGeneration: UInt64?, finishingGeneration: UInt64) -> Bool {
@@ -875,25 +876,125 @@ enum GoDiveSharedMediaUploadQueueSlot: Sendable {
     }
 }
 
-/// Serializes background content-tier uploads per activity.
+/// One full-size upload runs at a time. The next activity starts when that one finishes.
+/// A new share of the activity already uploading replaces that upload immediately.
+/// A share the person just started waits ahead of background republish work.
+enum GoDiveSharedMediaUploadQueuePolicy: Sendable {
+    struct Entry: Equatable, Sendable {
+        var activityID: UUID
+        var userInitiated: Bool
+    }
+
+    enum Decision: Equatable, Sendable {
+        case startNow
+        case replaceRunning
+        case leaveExisting
+        case wait(queue: [Entry])
+    }
+
+    nonisolated static func decide(
+        runningActivityID: UUID?,
+        waiting: [Entry],
+        activityID: UUID,
+        userInitiated: Bool,
+        replaceExisting: Bool
+    ) -> Decision {
+        if runningActivityID == activityID {
+            return replaceExisting ? .replaceRunning : .leaveExisting
+        }
+        if waiting.contains(where: { $0.activityID == activityID }), !replaceExisting {
+            return .leaveExisting
+        }
+        if runningActivityID == nil, waiting.isEmpty {
+            return .startNow
+        }
+        return .wait(queue: orderedWaiting(
+            waiting: waiting,
+            activityID: activityID,
+            userInitiated: userInitiated
+        ))
+    }
+
+    /// User-started shares wait ahead of background republish. An earlier user-started share keeps its place.
+    nonisolated static func orderedWaiting(
+        waiting: [Entry],
+        activityID: UUID,
+        userInitiated: Bool
+    ) -> [Entry] {
+        var queue = waiting
+        let entry = Entry(activityID: activityID, userInitiated: userInitiated)
+        if let index = queue.firstIndex(where: { $0.activityID == activityID }) {
+            let existing = queue[index]
+            if userInitiated, !existing.userInitiated {
+                queue.remove(at: index)
+                let insertAt = queue.firstIndex(where: { !$0.userInitiated }) ?? queue.endIndex
+                queue.insert(entry, at: insertAt)
+            } else {
+                queue[index] = entry
+            }
+            return queue
+        }
+        if userInitiated {
+            let insertAt = queue.firstIndex(where: { !$0.userInitiated }) ?? queue.endIndex
+            queue.insert(entry, at: insertAt)
+        } else {
+            queue.append(entry)
+        }
+        return queue
+    }
+}
+
+/// Runs one activity's full-size upload at a time.
 actor GoDiveSharedMediaUploadQueue {
     static let shared = GoDiveSharedMediaUploadQueue()
 
-    private struct Slot {
-        let generation: UInt64
-        let task: Task<Void, Never>
+    private struct Work {
+        var generation: UInt64
+        var ownerUID: String
+        var activityID: UUID
+        var jobs: [GoDiveSharedMediaUpload.ContentUploadJob]
+        var userDefaults: UserDefaults
+        var userInitiated: Bool
     }
 
-    private var tasks: [String: Slot] = [:]
-    private var nextGeneration: UInt64 = 0
+    private struct Running {
+        var work: Work
+        var task: Task<Void, Never>
+    }
 
-    func cancel(activityID: UUID) {
-        let key = activityID.uuidString
-        tasks[key]?.task.cancel()
-        tasks[key] = nil
-        Task { @MainActor in
-            await notifyIdleStateIfNeeded()
+    private var running: Running?
+    private var waiting: [Work] = []
+    private var nextGeneration: UInt64 = 0
+    private var finishWaiters: [UUID: [CheckedContinuation<Void, Never>]] = [:]
+    private var startGates: [UInt64: CheckedContinuation<Bool, Never>] = [:]
+    private var releasedGenerations: Set<UInt64> = []
+    /// Generations whose finish must not start the next activity (cancel or replace owns that).
+    private var retiredGenerations: Set<UInt64> = []
+
+    func cancel(activityID: UUID) async {
+        let wasWaiting = waiting.contains { $0.activityID == activityID }
+        waiting.removeAll { $0.activityID == activityID }
+        if wasWaiting {
+            resumeWaiters(for: activityID)
         }
+        if let active = running, active.work.activityID == activityID {
+            let generation = active.work.generation
+            retiredGenerations.insert(generation)
+            active.task.cancel()
+            allowStart(generation: generation)
+            await active.task.value
+            retiredGenerations.remove(generation)
+            releasedGenerations.remove(generation)
+            guard running?.work.generation == generation else {
+                noteIdleIfNeeded()
+                return
+            }
+            running = nil
+            resumeWaiters(for: activityID)
+            await GoDiveBuddyShareContinuedUpload.releaseTrackedActivity(activityID: activityID)
+            await startNextIfIdle()
+        }
+        noteIdleIfNeeded()
     }
 
     func scheduleContentPhase(
@@ -905,70 +1006,117 @@ actor GoDiveSharedMediaUploadQueue {
         replaceExisting: Bool = true
     ) async {
         guard !jobs.isEmpty else { return }
-        let key = activityID.uuidString
-        if !replaceExisting, tasks[key] != nil { return }
-        nextGeneration += 1
-        let generation = nextGeneration
-        tasks[key]?.task.cancel()
-        let task = Task {
-            await GoDiveSharedMediaUpload.performContentPhase(
+        let decision = GoDiveSharedMediaUploadQueuePolicy.decide(
+            runningActivityID: running?.work.activityID,
+            waiting: waiting.map {
+                GoDiveSharedMediaUploadQueuePolicy.Entry(
+                    activityID: $0.activityID,
+                    userInitiated: $0.userInitiated
+                )
+            },
+            activityID: activityID,
+            userInitiated: userInitiated,
+            replaceExisting: replaceExisting
+        )
+        switch decision {
+        case .leaveExisting:
+            return
+        case .startNow:
+            await start(makeWork(
                 ownerUID: ownerUID,
                 activityID: activityID,
                 jobs: jobs,
                 userDefaults: userDefaults,
-                attemptGeneration: generation
-            )
-            await GoDiveSharedMediaUploadQueue.shared.releaseTask(forKey: key, generation: generation)
-        }
-        tasks[key] = Slot(generation: generation, task: task)
-        Task { @MainActor in
-            GoDiveBuddyShareBackgroundUpload.beginBackgroundExecution()
-        }
-        if userInitiated {
-            let allows = GoDiveSharedMediaUpload.allowsContentUpload(userDefaults: userDefaults)
-            await GoDiveBuddyShareContinuedUpload.trackUserInitiatedUpload(
+                userInitiated: userInitiated
+            ))
+        case .replaceRunning:
+            waiting.removeAll { $0.activityID == activityID }
+            if let active = running {
+                let generation = active.work.generation
+                retiredGenerations.insert(generation)
+                active.task.cancel()
+                allowStart(generation: generation)
+                await active.task.value
+                retiredGenerations.remove(generation)
+                releasedGenerations.remove(generation)
+            }
+            await start(makeWork(
                 ownerUID: ownerUID,
                 activityID: activityID,
-                jobCount: jobs.count,
-                allowsContentUpload: allows
+                jobs: jobs,
+                userDefaults: userDefaults,
+                userInitiated: userInitiated
+            ))
+        case .wait(let queue):
+            let work = makeWork(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                jobs: jobs,
+                userDefaults: userDefaults,
+                userInitiated: userInitiated
             )
+            var stored = Dictionary(uniqueKeysWithValues: waiting.map { ($0.activityID, $0) })
+            stored[activityID] = work
+            waiting = queue.compactMap { stored[$0.activityID] }
+            Task { @MainActor in
+                GoDiveBuddyShareBackgroundUpload.beginBackgroundExecution()
+            }
+            if running == nil {
+                await startNextIfIdle()
+            }
         }
     }
 
     func pendingActivityIDs(among ids: [UUID]) -> [UUID] {
-        ids.filter { tasks[$0.uuidString] != nil }
+        ids.filter { hasPendingUpload(for: $0) }
     }
 
     func awaitUploadFinished(for activityID: UUID) async {
-        guard let uploadTask = tasks[activityID.uuidString]?.task else { return }
-        await uploadTask.value
+        if let task = running?.task, running?.work.activityID == activityID {
+            await task.value
+            return
+        }
+        guard waiting.contains(where: { $0.activityID == activityID }) else { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            guard waiting.contains(where: { $0.activityID == activityID })
+                    || running?.work.activityID == activityID
+            else {
+                continuation.resume()
+                return
+            }
+            finishWaiters[activityID, default: []].append(continuation)
+        }
     }
 
     func hasPendingUpload(for activityID: UUID) -> Bool {
-        tasks[activityID.uuidString] != nil
+        running?.work.activityID == activityID
+            || waiting.contains { $0.activityID == activityID }
     }
 
     /// True when a newer content pass replaced this attempt and is still queued.
     func hasSupersedingAttempt(activityID: UUID, generation: UInt64?) -> Bool {
-        guard let generation, let slot = tasks[activityID.uuidString] else { return false }
-        return slot.generation != generation
+        guard let generation else { return false }
+        if let running, running.work.activityID == activityID {
+            return running.work.generation != generation
+        }
+        if let queued = waiting.first(where: { $0.activityID == activityID }) {
+            return queued.generation != generation
+        }
+        return false
     }
 
     func hasAnyPendingUpload() -> Bool {
-        !tasks.isEmpty
+        running != nil || !waiting.isEmpty
     }
 
-    /// Waits for the in-flight content-tier upload for one activity (bounded wait).
+    /// Waits for this activity's content upload, including time spent waiting for the activity ahead of it.
     func awaitPendingUpload(
         for activityID: UUID,
         timeoutNanoseconds: UInt64 = 180_000_000_000
     ) async {
-        let key = activityID.uuidString
-        guard let uploadTask = tasks[key]?.task else { return }
-
         await withTaskGroup(of: Void.self) { group in
             group.addTask {
-                await uploadTask.value
+                await self.awaitUploadFinished(for: activityID)
             }
             group.addTask {
                 try? await Task.sleep(nanoseconds: timeoutNanoseconds)
@@ -978,12 +1126,120 @@ actor GoDiveSharedMediaUploadQueue {
         }
     }
 
-    private func releaseTask(forKey key: String, generation: UInt64) {
+    private func makeWork(
+        ownerUID: String,
+        activityID: UUID,
+        jobs: [GoDiveSharedMediaUpload.ContentUploadJob],
+        userDefaults: UserDefaults,
+        userInitiated: Bool
+    ) -> Work {
+        nextGeneration += 1
+        return Work(
+            generation: nextGeneration,
+            ownerUID: ownerUID,
+            activityID: activityID,
+            jobs: jobs,
+            userDefaults: userDefaults,
+            userInitiated: userInitiated
+        )
+    }
+
+    private func start(_ work: Work) async {
+        let ownerUID = work.ownerUID
+        let activityID = work.activityID
+        let jobs = work.jobs
+        let userDefaults = work.userDefaults
+        let generation = work.generation
+        let task = Task {
+            let allowed = await self.waitForStart(generation: generation)
+            if allowed, !Task.isCancelled {
+                await GoDiveSharedMediaUpload.performContentPhase(
+                    ownerUID: ownerUID,
+                    activityID: activityID,
+                    jobs: jobs,
+                    userDefaults: userDefaults,
+                    attemptGeneration: generation
+                )
+            }
+            guard !Task.isCancelled else { return }
+            await self.didFinish(activityID: activityID, generation: generation)
+        }
+        running = Running(work: work, task: task)
+        Task { @MainActor in
+            GoDiveBuddyShareBackgroundUpload.beginBackgroundExecution()
+        }
+        if work.userInitiated {
+            let allows = GoDiveSharedMediaUpload.allowsContentUpload(userDefaults: userDefaults)
+            await GoDiveBuddyShareContinuedUpload.trackUserInitiatedUpload(
+                ownerUID: ownerUID,
+                activityID: activityID,
+                jobCount: jobs.count,
+                allowsContentUpload: allows
+            )
+        }
+        allowStart(generation: generation)
+    }
+
+    /// The upload task waits here until progress tracking for this attempt is in place.
+    /// A cancel or replace resumes the wait so the task can exit without starting the export.
+    private func waitForStart(generation: UInt64) async -> Bool {
+        if releasedGenerations.remove(generation) != nil {
+            return running?.work.generation == generation
+        }
+        guard running?.work.generation == generation else { return false }
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            if releasedGenerations.remove(generation) != nil {
+                continuation.resume(returning: running?.work.generation == generation)
+                return
+            }
+            guard running?.work.generation == generation else {
+                continuation.resume(returning: false)
+                return
+            }
+            startGates[generation] = continuation
+        }
+    }
+
+    private func allowStart(generation: UInt64) {
+        let allowed = running?.work.generation == generation
+        if let continuation = startGates.removeValue(forKey: generation) {
+            continuation.resume(returning: allowed)
+        } else if allowed {
+            releasedGenerations.insert(generation)
+        }
+    }
+
+    private func startNextIfIdle() async {
+        guard running == nil, !waiting.isEmpty else { return }
+        let next = waiting.removeFirst()
+        await start(next)
+    }
+
+    private func didFinish(activityID: UUID, generation: UInt64) async {
+        if retiredGenerations.remove(generation) != nil { return }
+        let storedGeneration: UInt64? = running?.work.activityID == activityID
+            ? running?.work.generation
+            : nil
         guard GoDiveSharedMediaUploadQueueSlot.shouldRelease(
-            storedGeneration: tasks[key]?.generation,
+            storedGeneration: storedGeneration,
             finishingGeneration: generation
         ) else { return }
-        tasks[key] = nil
+        running = nil
+        resumeWaiters(for: activityID)
+        await GoDiveBuddyShareContinuedUpload.releaseTrackedActivity(activityID: activityID)
+        await startNextIfIdle()
+        noteIdleIfNeeded()
+    }
+
+    private func resumeWaiters(for activityID: UUID) {
+        let waiters = finishWaiters.removeValue(forKey: activityID) ?? []
+        for waiter in waiters {
+            waiter.resume()
+        }
+    }
+
+    private func noteIdleIfNeeded() {
+        guard running == nil, waiting.isEmpty else { return }
         Task { @MainActor in
             await notifyIdleStateIfNeeded()
         }
