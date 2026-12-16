@@ -48,7 +48,7 @@ Tap **+** on Field Guide chrome to add a **user-owned** catalog entry (custom sp
 
 Turn on **Submit to GoDive** to email that species for catalog review. A common name and a description are required to send it; a photo or video is optional. The species stays in your Field Guide either way. If GoDive adds it to the catalog, the official species replaces yours.
 
-After **What's new**, a one-time page lists custom species and sites already on this iPhone. Select one, several, or **Select all**, then **Submit to GoDive**. **Dismiss** at the top left skips it. A species needs a description before it can be selected.
+After [What's new](getting-started.md#whats-new), a one-time page lists custom species and sites already on this iPhone. Select one, several, or **Select all**, then **Submit to GoDive**. **Dismiss** at the top left skips it. A species needs a description before it can be selected.
 
 ## Links from elsewhere
 
