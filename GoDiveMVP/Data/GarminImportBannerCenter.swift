@@ -83,16 +83,19 @@ final class GarminImportBannerCenter {
             return
         }
         guard let activity = ready.first else { return }
-        dismissedReadyIDs.insert(activity.id)
-        ready.removeAll { $0.id == activity.id }
+        dismissReady(activity.id)
     }
 
     func openFront() -> LogbookRoute? {
-        guard phase != nil else { return nil }
         guard case .ready(let activity) = phase else { return nil }
-        dismissedReadyIDs.insert(activity.id)
-        ready.removeAll { $0.id == activity.id }
+        dismissReady(activity.id)
         return GarminImportBannerPresentation.route(for: activity)
+    }
+
+    /// Reassign `ready` so the banner view refreshes. In-place `removeAll` does not publish a change.
+    private func dismissReady(_ id: UUID) {
+        dismissedReadyIDs.insert(id)
+        ready = ready.filter { $0.id != id }
     }
 
     func resetSession() {

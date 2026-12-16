@@ -16,7 +16,7 @@ struct ReleaseNotesSheet: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
             AppTheme.Colors.screenBackgroundGradient
-                .ignoresSafeArea()
+                .ignoresSafeArea(edges: .all)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Button("Continue", action: onContinue)
@@ -105,18 +105,5 @@ struct ReleaseNotesSheet: View {
         var detail = AttributedString(feature.detail)
         detail.font = .body
         return Text(name + separator + detail)
-    }
-}
-
-extension View {
-    /// Full-screen what's-new page. System `.large` edge-attaches on iOS 26; opaque app background instead of frosted sheet chrome.
-    func releaseNotesFullScreenPresentation() -> some View {
-        presentationDetents([.large])
-            .presentationDragIndicator(.hidden)
-            .presentationCornerRadius(0)
-            .presentationBackground {
-                AppTheme.Colors.screenBackgroundGradient
-                    .ignoresSafeArea()
-            }
     }
 }

@@ -220,7 +220,7 @@ struct AppSessionRootView: View {
             .presentationDetents([.medium])
             .presentationDragIndicator(.visible)
         }
-        .sheet(item: $releaseNotes, onDismiss: {
+        .fullScreenCover(item: $releaseNotes, onDismiss: {
             ReleaseNotesPresentation.markSeen(
                 marketingVersion: SettingsPresentation.VersionFooter.marketingVersion()
             )
@@ -228,7 +228,6 @@ struct AppSessionRootView: View {
             ReleaseNotesSheet(page: notes) {
                 releaseNotes = nil
             }
-            .releaseNotesFullScreenPresentation()
         }
         .onChange(of: accountSession.showsSignInCelebration) { _, showsCelebration in
             if showsCelebration {
