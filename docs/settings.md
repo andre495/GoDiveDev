@@ -93,7 +93,7 @@ When **on**, full-quality shared photos and videos **upload** only on Wi‑Fi. T
 
 ### Show upload Live Activity
 
-When **on** (default), leaving GoDive while buddy media is uploading shows that progress on the Lock Screen and in the Dynamic Island. Dismissing it hides the progress and the upload keeps going. Tap it to open that activity’s settings. Turning it **off** hides the progress too. An upload is treated as stopped only after the network has been down and no new bytes have arrived for 3 minutes. A slow transfer that is still connected keeps going.
+When **on** (default), leaving GoDive while buddy media is uploading shows that progress on the Lock Screen and in the Dynamic Island. Full-size media uploads one activity at a time; the progress count is for that activity, not the whole log. Dismissing it hides the progress and the upload keeps going. Tap it to open that activity’s settings. Turning it **off** hides the progress too. An upload is treated as stopped only after the network has been down and no new bytes have arrived for 3 minutes. A slow transfer that is still connected keeps going.
 
 ### Contribute sightings to community
 

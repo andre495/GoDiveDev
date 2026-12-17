@@ -181,6 +181,10 @@ Display name, activity interests, and optional profile photo may be sent to Fire
 
 When **Contribute sightings to community** is on, anonymized SiteReports and sightings may be uploaded to Firebase (and used to refresh catalog similarity data) as described in §5. These contributions are not your dive log and do not include your identity or media.
 
+### Catalog submissions (Submit to GoDive)
+
+When you turn on **Submit to GoDive** on a custom species or dive site you created, GoDive uploads that catalog entry — name, description, and other catalog fields — to Firebase Firestore for review. An optional photo or video (up to 8 MB) is stored in Firebase Storage alongside the submission. Sign in with Apple is required to submit; the review record does not include your account id. Submissions are reviewed by GoDive to consider adding to the catalog; approved entries may replace your custom item with an official catalog entry.
+
 ### Garmin Connect (optional)
 
 **Settings → Garmin → Connect Garmin** lets you sign in to Garmin so GoDive can import snorkels from Garmin Connect. Garmin does not share dive activities on that connection. You sign in on Garmin’s site. GoDive does not receive your Garmin password. Use of that connection is also subject to [Garmin’s privacy policy](https://www.garmin.com/en-US/privacy/).

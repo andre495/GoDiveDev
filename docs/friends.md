@@ -100,7 +100,7 @@ Your own full logbook on your devices (and private iCloud sync) is unchanged —
 
 ## Background uploads
 
-Buddy-share uploads continue while GoDive is in the background for a limited time. While one is running, GoDive shows progress on the Lock Screen unless **Settings → Activity Sharing → Show upload Live Activity** is off. A full-size upload stops on its own only after the network has been down and no new bytes have arrived for 3 minutes. A slow transfer that is still connected keeps going. An upload that was interrupted continues the next time you open GoDive. Finished photos and videos stay finished. If **Upload media on wifi only** is on, the full clips wait until Wi‑Fi returns, then continue on their own. **Retry** is for a clip that failed on its own.
+Buddy-share uploads continue while GoDive is in the background for a limited time. Full-size media uploads one shared activity at a time, then starts the next. While one is uploading, GoDive shows progress on the Lock Screen and Dynamic Island — that count is for the current activity, not the whole log — unless **Settings → Activity Sharing → Show upload Live Activity** is off. A full-size upload stops on its own only after the network has been down and no new bytes have arrived for 3 minutes. A slow transfer that is still connected keeps going. An upload that was interrupted continues the next time you open GoDive. Finished photos and videos stay finished. If **Upload media on wifi only** is on, the full clips wait until Wi‑Fi returns, then continue on their own. **Retry** is for a clip that failed on its own.
 
 ## @mentions in notes
 

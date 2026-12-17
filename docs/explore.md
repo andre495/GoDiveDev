@@ -53,9 +53,9 @@ Tap **+** (trailing on Explore chrome) to open the full-height blue form (no gra
 
 You can also create sites during dive import, from manual dive entry’s new-site path, or when a dive has GPS but no matching catalog name.
 
-Turn on **Submit to GoDive** to send the site for catalog review. A name and a map location are required. The site stays in your log either way. If GoDive adds it to the catalog, that official site replaces yours. The same option is on **Edit** for a site you created.
+Turn on **Submit to GoDive** to send the site for catalog review. Sign in with Apple is required to submit; a photo or video over 8 MB cannot be sent. A name and a map location are required; an optional photo or video is stored on GoDive's servers for review (your account is not included in the review record). The site stays in your log either way. If GoDive adds it to the catalog, that official site replaces yours. The same option is on **Edit** for a site you created.
 
-After **What's new**, that one-time blue sheet also lists sites you already created. A site needs a location before it can be selected.
+After **What's new**, that **For review** blue sheet also lists sites you already created. A site needs a location before it can be selected.
 
 ## Edit a dive site
 
