@@ -46,9 +46,9 @@ Tagged species appear on the media carousel, in dive overview chips, on Home hig
 
 Tap **+** on Field Guide chrome to add a **user-owned** catalog entry (custom species not in the bundled set). User entries persist across app updates. On a custom species detail page, tap **Edit** to change name, taxonomy, and description in the same full-height blue form. Bundled Field Guide species are read-only — **Edit** does not appear.
 
-Turn on **Submit to GoDive** to send that species for catalog review. A common name and a description are required; a photo or video is optional. The species stays in your Field Guide either way. If GoDive adds it to the catalog, the official species replaces yours.
+Turn on **Submit to GoDive** to send that species for catalog review. Sign in with Apple is required to submit; a photo or video over 8 MB cannot be sent. A common name and a description are required; an optional photo or video is stored on GoDive's servers for review (your account is not included in the review record). The species stays in your Field Guide either way. If GoDive adds it to the catalog, the official species replaces yours.
 
-After **What's new**, a one-time blue sheet lists custom species and sites already on this iPhone. Select one, several, or **Select all**, then **Submit**. **Cancel** skips it. A species needs a description before it can be selected.
+After **What's new**, a **For review** blue sheet lists custom species and sites already on this iPhone. Select one, several, or **Select all**, then **Submit**. **Cancel** skips it. A species needs a description before it can be selected.
 
 ## Links from elsewhere
 
